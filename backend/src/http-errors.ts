@@ -17,7 +17,7 @@ export class SafeExceptionsFilter extends BaseExceptionFilter {
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
-      if (status === 400 || status === 404) {
+      if (status === 400 || status === 404 || status === 503) {
         return super.catch(new HttpException(STATUS_CODES[status]!, status), host);
       }
       if (status >= 400 && status < 500) return super.catch(exception, host);

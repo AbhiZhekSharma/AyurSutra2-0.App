@@ -438,6 +438,17 @@ test('unexpected application errors return a generic HTTP 500 response', async (
   } finally {
     auth.login = originalLogin;
   }
+  const { AccountMail } = require('../dist/auth/account-mail');
+  const { ServiceUnavailableException } = require('@nestjs/common');
+  const mail = app.get(AccountMail);
+  const originalAccept = mail.accept;
+  mail.accept = async () => { throw new ServiceUnavailableException('Synthetic private provider detail'); };
+  try {
+    const response = await request('/auth/reset/request', 503, { body: { email: testEmail('mail-down') } });
+    assert.deepEqual(response.data, { statusCode: 503, message: 'Service Unavailable' });
+  } finally {
+    mail.accept = originalAccept;
+  }
 });
 
 test('login throttles repeated attempts for an account and preserves other accounts', async () => {
