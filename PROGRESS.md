@@ -1,5 +1,9 @@
 # AyurSutra 2.0 — Project Progress
 
+## Windows launcher verification, 2026-12-03
+
+Both independent launches passed. Installed Chrome rendered both loopback addresses and all three synthetic role dashboards. Scoped shutdown and persistence of the existing synthetic care journey passed. The final status check reported healthy services. See TESTING.md for the checks performed.
+
 ## CI checkpoint, 2026-12-03
 
 - Added a GitHub Actions workflow for pull requests and pushes to `main` and `Main)`. It installs dependencies from the locks, audits dependencies, scans source, builds both apps, and runs migrations, integration tests, and the browser journey against a disposable PostgreSQL database.
