@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, Leaf, LoaderCircle, LockKeyhole, MailCheck } from 'lucide-react';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/language';
@@ -12,7 +13,7 @@ export default function AccountLink({ purpose }: { purpose: 'reset' | 'verify' }
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const [error, setError] = useState<'invalid' | 'limit' | 'failed'>();
+  const [error, setError] = useState<'invalid' | 'limit' | 'offline' | 'failed'>();
   useEffect(() => {
     function openLink() {
       if (!window.location.hash) return;
@@ -40,7 +41,7 @@ export default function AccountLink({ purpose }: { purpose: 'reset' | 'verify' }
       const response = token ? await apiFetch(`/api/v1/auth/${purpose}/confirm`, verification ? { token } : { token, password }) :
         await apiFetch(`/api/v1/auth/${purpose}/request`, { email });
       if (!response.ok) {
-        setError(response.status === 429 ? 'limit' : response.status === 400 && token ? 'invalid' : 'failed');
+        setError(response.status === 429 ? 'limit' : response.status === 503 ? 'offline' : response.status === 400 && token ? 'invalid' : 'failed');
         return;
       }
       setPassword('');
@@ -48,20 +49,27 @@ export default function AccountLink({ purpose }: { purpose: 'reset' | 'verify' }
     } catch { setError('failed'); }
     finally { setBusy(false); }
   }
-  return <main className="mx-auto max-w-md space-y-5 p-6"><LanguageSwitch/>
-    <h1 className="text-3xl font-semibold">{title}</h1>
-    {done ? <p role="status">{token ? complete : sent}</p> :
-      <form onSubmit={submit} className="space-y-4">
+  return <main className="account-shell">
+    <header className="account-header">
+      <Link to="/" className="wellness-brand"><span className="wellness-brand-icon"><Leaf aria-hidden="true"/></span>AyurSutra</Link>
+      <LanguageSwitch/>
+    </header>
+    <section className="account-card" aria-labelledby="account-title">
+    <span className="auth-lock">{verification ? <MailCheck aria-hidden="true"/> : <LockKeyhole aria-hidden="true"/>}</span>
+    <h1 id="account-title">{title}</h1>
+    {done ? <p className="workflow-feedback" role="status">{token ? complete : sent}</p> :
+      <form onSubmit={submit} aria-busy={busy} className="space-y-4">
         {token && verification && <p>{hi ? 'अपने ईमेल पते की पुष्टि करने के लिए नीचे बटन दबाएँ।' : 'Select the button below to confirm your email address.'}</p>}
         {token && !verification && <label className="block">{hi ? 'नया पासवर्ड (12–128 अक्षर)' : 'New password (12–128 characters)'}
           <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} className="block border rounded p-2 w-full"/></label>}
         {!token && <label className="block">{hi ? 'ईमेल' : 'Email'}<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} className="block border rounded p-2 w-full"/></label>}
-        <button disabled={busy} className="bg-emerald-700 text-white rounded p-3">{token ? (verification ? verifyTitle : hi ? 'पासवर्ड बदलें' : 'Change password') : (hi ? 'लिंक भेजें' : 'Send link')}</button>
+        <button disabled={busy} className="premium-button">{busy && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true"/>}{token ? (verification ? verifyTitle : hi ? 'पासवर्ड बदलें' : 'Change password') : (hi ? 'लिंक भेजें' : 'Send link')}</button>
       </form>}
-    {error && <p role="alert">{error === 'limit' ? (hi ? 'कुछ देर बाद फिर कोशिश करें।' : 'Too many requests. Please try again later.') :
+    {error && <p className="workflow-feedback is-error" role="alert">{error === 'offline' ? (hi ? 'ईमेल सेवा अभी उपलब्ध नहीं है। कुछ देर बाद फिर कोशिश करें।' : 'Email delivery is temporarily unavailable. Please try again later.') : error === 'limit' ? (hi ? 'कुछ देर बाद फिर कोशिश करें।' : 'Too many requests. Please try again later.') :
       error === 'invalid' ? (hi ? 'यह लिंक अमान्य है या इसकी अवधि समाप्त हो गई है।' : 'This link is invalid or has expired.') :
       (hi ? 'अनुरोध पूरा नहीं हुआ। फिर कोशिश करें।' : 'Request failed. Please try again.')}</p>}
     {((token && error) || (done && !token)) && <button className="underline" onClick={() => { setToken(''); setDone(false); setError(undefined); setPassword(''); }}>{hi ? 'नया लिंक अनुरोध करें' : 'Request another link'}</button>}
-    <p><Link to="/portal" className="underline">{hi ? 'साइन इन पर लौटें' : 'Back to sign in'}</Link></p>
+    <Link to="/portal" className="wellness-back"><ArrowLeft aria-hidden="true"/>{hi ? 'साइन इन पर लौटें' : 'Back to sign in'}</Link>
+    </section>
   </main>;
 }

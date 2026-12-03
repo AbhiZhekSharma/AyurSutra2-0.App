@@ -20,7 +20,21 @@ Reviewed PROJECT_CONTEXT.md and ROADMAP.md against current source.
 | Database management | Loopback Studio, exact volume/VHDX inventory, local dump/restore verification and handbook |
 | Dependencies | Reviewed package updates and scoped overrides; installs reported zero vulnerabilities |
 | CI and production | Local preparation and release review remain; no GitHub execution, deployment or independent certification claimed |
-| Account recovery and external reminders | No email/SMS provider or password-recovery policy is configured. Unsupported phone/biometric controls were not copied from the reference |
+| Account recovery and external reminders | Password reset and email verification support local pickup and optional provider delivery. Medication reminders run in the portal. External reminder delivery remains a separate workflow. |
 
 Externally delivered recovery/reminders, consent/retention policy, independent privacy/security/accessibility/translation reviews and deployment approval remain release gates. Do not label these complete based on visual work or synthetic tests.
 
+
+## Workflow coverage, 2026-12-04
+
+The frontend route inventory includes the public landing, portal, reset, email verification and unknown-route fallback. The backend inventory includes platform health, auth and invitations, admin, profiles/catalog, booking/availability, care, notifications and dashboard routes. The decorated controllers expose 59 routes, and CSRF issuance is also registered directly. The Prisma schema has 20 models with 11 applied migrations in the isolated rehearsal. Review evidence is grouped below.
+
+| Surface | Coverage and finding |
+| --- | --- |
+| Landing and unknown routes | Portal links and section anchors, Hindi mobile landing, not-found recovery and keyboard checks. Native horizontal phase scrolling remains available. |
+| Sign-in, reset and verify | Registration, role routing, sessions, logout and explicit email-link confirmation are exercised with synthetic accounts. Recovery and verification now share the portal visual language and announce errors without putting provider details in the UI. |
+| Patient and doctor workspace | Doctor profile, availability, real slots, appointment actions, treatment records and inbox use live APIs. Repaired the pending-doctor welcome link, which previously targeted an unmounted appointments section. Portal section links now move keyboard focus. Patient directory results omit practitioner sign-in emails. |
+| Admin workspace | Credential approval and account status transitions, operational summaries, invitation, audit and catalog boundaries are covered by browser or PostgreSQL integration tests. |
+| Persistence, readiness and recovery | Fresh migrations, concurrency, isolation, append-only audit behavior, private archive creation and the existing isolated restore drill. Process liveness and database readiness have separate probes. |
+
+Automated coverage samples important workflows and accessibility states. It does not exhaust every individual control, input combination, device, or assistive technology. Product and legal owners still need to establish when consent or notice acknowledgments are required, which policy version to record, withdrawal and export workflows, and retention/deletion rules. Account email ownership and doctor credential approval are independent of those decisions.

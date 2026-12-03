@@ -4,7 +4,7 @@ import { apiFetch } from '@/lib/api';
 
 type Slot = { startsAt: string; endsAt: string };
 type Appointment = Slot & { id: string; doctorId: string; status: string; closureKind: string | null; closureReason: string | null; treatmentPlan?: { id: string } | null };
-type Doctor = { id: string; email: string; doctorProfile: { displayName: string; specializations: string[] } | null };
+type Doctor = { id: string; doctorProfile: { displayName: string; specializations: string[] } | null };
 type Closure = 'CANCELLED' | 'REJECTED';
 const activeStatuses = ['REQUESTED', 'CONFIRMED'];
 const dateLabel = (value: string) => new Date(value).toLocaleString(undefined, {
@@ -93,6 +93,9 @@ export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [actionFailed, setActionFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const refresh = useCallback(async () => {
     const [appointments, practitioners] = await Promise.all([
@@ -103,18 +106,20 @@ export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
   }, [role]);
 
   useEffect(() => {
-    refresh().catch((error: Error) => setMessage(error.message)).finally(() => setLoading(false));
-  }, [refresh]);
+    refresh().catch(() => setLoadFailed(true)).finally(() => setLoading(false));
+  }, [refresh, reloadKey]);
 
   async function act(path: string, body: unknown) {
     setBusy(true);
     setMessage('');
+    setActionFailed(false);
     try {
       await request(path, body);
       await refresh();
       setMessage('Appointment saved.');
       return true;
     } catch (error) {
+      setActionFailed(true);
       setMessage((error as Error).message);
       return false;
     } finally {
@@ -123,22 +128,29 @@ export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" aria-busy={loading || busy}>
       <h2 className="text-xl font-semibold">{copy("Appointments")}</h2>
       {loading && <p role="status">{copy("Loading appointments…")}</p>}
-      {role === 'PATIENT' && (
+      {loadFailed && <div className="workflow-feedback is-error" role="alert">
+        {copy('Unable to load appointments.')} <button type="button" className="underline" onClick={() => {
+          setLoadFailed(false);
+          setLoading(true);
+          setReloadKey(key => key + 1);
+        }}>{copy('Retry')}</button>
+      </div>}
+      {!loadFailed && role === 'PATIENT' && (
         <div className="space-y-2">
           <label className="block">{copy("Verified practitioner")}
             <select className="w-full rounded border p-2" value={doctorId} onChange={(event) => setDoctor(event.target.value)}>
               <option value="">{copy("Choose a practitioner")}</option>
-              {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.doctorProfile?.displayName ?? doctor.email}</option>)}
+              {doctors.map((doctor) => <option key={doctor.id} value={doctor.id}>{doctor.doctorProfile?.displayName ?? (copy('Practitioner') + ' · ' + doctor.id.slice(0, 8))}</option>)}
             </select>
           </label>
           {!loading && doctors.length === 0 && <p>{copy("No verified practitioners are available.")}</p>}
           {doctorId && <SlotPicker key={doctorId} doctorId={doctorId} busy={busy} onSubmit={(slot) => act('', { doctorId, ...slot })}/>}
         </div>
       )}
-      {!loading && rows.length === 0 && <p>{copy("No appointments to display.")}</p>}
+      {!loading && !loadFailed && rows.length === 0 && <p>{copy("No appointments to display.")}</p>}
       {rows.map((appointment) => (
         <article key={appointment.id} className="space-y-2 rounded border p-3">
           <p>{dateLabel(appointment.startsAt)}</p>
@@ -175,7 +187,7 @@ export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
           </form>}
         </article>
       ))}
-      {message && <p role="status">{copy(message)}</p>}
+      {message && <p className={'workflow-feedback ' + (actionFailed ? 'is-error' : '')} role={actionFailed ? 'alert' : 'status'}>{copy(message)}</p>}
     </section>
   );
 }

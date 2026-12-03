@@ -17,7 +17,7 @@ const configuredUrl = process.env.TEST_DATABASE_URL ??
   parseEnv(readFileSync(new URL('../../backend/.env', import.meta.url), 'utf8')).DATABASE_URL;
 const databaseUrl = new URL(configuredUrl);
 assert.ok(['postgresql:', 'postgres:'].includes(databaseUrl.protocol) && databaseUrl.hostname === '127.0.0.1' &&
-  databaseUrl.port === '5432' && ['/ayursutra', '/ayursutra_test'].includes(databaseUrl.pathname) &&
+  (process.env.TEST_DATABASE_URL ? databaseUrl.pathname === '/ayursutra_test' : databaseUrl.port === '5432' && databaseUrl.pathname === '/ayursutra') &&
   !databaseUrl.search && !databaseUrl.hash, 'Browser tests require the dedicated local PostgreSQL database');
 databaseUrl.pathname = '/ayursutra_test';
 process.env.DATABASE_URL = databaseUrl.href;
@@ -130,6 +130,10 @@ try {
   const therapy = await db.therapyType.create({ data: {
     name: `Synthetic therapy ${runId.slice(0, 8)}`, phase: 'PRADHANAKARMA', durationMinutes: 30,
   } });
+  await login(doctor, doctorRecord.email, 'Doctor');
+  await doctor.getByRole('link', { name: 'Review your profile' }).click();
+  assert.ok(await doctor.locator('#portal-profile').evaluate(element => element === document.activeElement));
+  await action(doctor, doctor.getByRole('button', { name: 'Sign out', exact: true }), '/auth/logout', 204);
   await login(admin, adminRecord.email, 'Admin');
   admin.on('dialog', (dialog) => dialog.accept());
   const doctorCard = admin.locator('article').filter({ hasText: doctorRecord.email });
@@ -240,6 +244,14 @@ try {
   assert.ok(await mobile.getByLabel('पासवर्ड').evaluate((input) => input === document.activeElement));
   await checkAccessibility(mobile, 'Mobile');
   await screenshot(mobile, 'hindi-mobile-sign-in');
+  await mobile.getByRole('link', { name: 'पासवर्ड भूल गए?' }).click();
+  await mobile.getByRole('heading', { name: 'पासवर्ड रीसेट करें' }).waitFor();
+  await checkAccessibility(mobile, 'Hindi recovery');
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await mobile.goto(origin + '/an-unknown-page');
+  await mobile.getByRole('heading', { name: 'पृष्ठ नहीं मिला' }).waitFor();
+  await mobile.getByRole('link', { name: 'मुख्य पृष्ठ पर लौटें' }).click();
+  await mobile.getByRole('heading', { name: 'पंचकर्म अपॉइंटमेंट' }).waitFor();
   assert.deepEqual(issues.filter(({ kind }) => kind !== 'console-warning'), []);
   console.log('Chrome portal workflow passed. Screenshots and sanitized browser diagnostics:', screenshots);
 } finally {

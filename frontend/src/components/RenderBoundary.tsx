@@ -7,11 +7,12 @@ export default class RenderBoundary extends Component<{ children: ReactNode }, {
   componentDidCatch(_error: Error, _info: ErrorInfo) { console.error('AyurSutra could not render this view.'); }
   render() {
     if (!this.state.failed) return this.props.children;
-    return <main className="min-h-screen grid place-items-center p-6"><section className="max-w-md rounded-3xl bg-white p-8 space-y-4" role="alert">
-      <h1 className="text-2xl font-semibold">Let’s reconnect your care</h1>
-      <p>This view could not load. Reload the application to try again.</p>
-      <button className="rounded-xl bg-emerald-800 text-white px-5 py-3" onClick={() => window.location.reload()}>Reload application</button>
-      <a className="block underline" href="/">Back to home</a>
+    const hi = document.documentElement.lang === 'hi';
+    return <main className="account-shell"><section className="account-card" role="alert">
+      <h1>{hi ? 'यह पृष्ठ नहीं खुल सका' : 'This view could not load'}</h1>
+      <p>{hi ? 'फिर कोशिश करने के लिए पृष्ठ दोबारा लोड करें।' : 'Reload the application to try again.'}</p>
+      <button className="premium-button" onClick={() => window.location.reload()}>{hi ? 'दोबारा लोड करें' : 'Reload application'}</button>
+      <a className="wellness-back" href="/">{hi ? 'मुख्य पृष्ठ पर लौटें' : 'Back to home'}</a>
     </section></main>;
   }
 }

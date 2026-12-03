@@ -45,6 +45,8 @@ const hindi: Record<string, string> = {
   "Retry": "फिर से कोशिश करें",
   "Choose a time": "समय चुनें",
   "No available times in this search.": "इस खोज में कोई समय उपलब्ध नहीं है।",
+  "Practitioner": "चिकित्सक",
+  "Unable to load appointments.": "अपॉइंटमेंट लोड नहीं हो सके।",
   "Loading appointments…": "अपॉइंटमेंट लोड हो रहे हैं…",
   "Choose a practitioner": "चिकित्सक चुनें",
   "No verified practitioners are available.": "कोई सत्यापित चिकित्सक उपलब्ध नहीं है।",

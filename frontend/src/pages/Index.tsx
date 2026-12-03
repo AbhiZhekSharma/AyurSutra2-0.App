@@ -22,7 +22,7 @@ export default function Index() {
       <Link to="/" className="wellness-brand"><span className="wellness-brand-icon"><Leaf aria-hidden="true"/></span><span>AyurSutra<small>{hi ? 'आयुर्वेद · देखभाल · जुड़ाव' : 'AYURVEDA · CARE · CONNECTION'}</small></span></Link>
       <nav aria-label={hi ? 'मुख्य नेविगेशन' : 'Main navigation'} className="public-nav"><a href="#care">{hi ? 'देखभाल' : 'Our approach'}</a><a href="#journey">{hi ? 'पंचकर्म' : 'Panchakarma'}</a><Link to="/portal">{hi ? 'साइन इन' : 'Sign in'}<ArrowUpRight aria-hidden="true" size={15}/></Link></nav><LanguageSwitch/>
     </header>
-    <section id="main-content" className="landing-hero page-container">
+    <section id="main-content" tabIndex={-1} className="landing-hero page-container">
       <div className="hero-copy">
         <p className="eyebrow"><span/>{hi ? 'प्राचीन ज्ञान। जुड़ी हुई देखभाल।' : 'ANCIENT WISDOM. CONNECTED CARE.'}</p>
         <h1>{hi ? 'पंचकर्म अपॉइंटमेंट' : <>Rooted in nature.<br/><em>Centered on you.</em></>}</h1>
@@ -30,14 +30,14 @@ export default function Index() {
         <div className="hero-actions"><Link to="/portal" className="premium-button">{hi ? 'पोर्टल खोलें' : 'Open portal'}<ArrowRight aria-hidden="true" size={18}/></Link><a href="#journey" className="text-link">{hi ? 'अपनी यात्रा समझें' : 'Explore the journey'}<ArrowUpRight aria-hidden="true" size={17}/></a></div>
         <div className="hero-assurances"><span><ShieldCheck aria-hidden="true"/>{hi ? 'सत्यापित चिकित्सक' : 'Verified practitioners'}</span><span><Check aria-hidden="true"/>{hi ? 'अपने देखभाल रिकॉर्ड' : 'Your own care records'}</span></div>
       </div>
-      <div className="hero-garden"><span className="garden-caption">{hi ? 'प्रकृति से प्रेरित। आपके लिए।' : 'A little closer to balance.'}</span><BotanicalArt/><div className="garden-note"><span className="icon-tile"><Sprout aria-hidden="true"/></span><div><strong>{hi ? 'हर पड़ाव पर साथ' : 'Care, at every stage'}</strong><p>{hi ? 'तैयारी से आगे की देखभाल तक' : 'From preparation to follow-up'}</p></div></div><span className="garden-index">AYURSUTRA / {hi ? 'संपूर्ण देखभाल' : 'MINDFUL CARE'}</span></div>
+      <div className="hero-garden"><BotanicalArt/><div className="garden-note"><span className="icon-tile"><Sprout aria-hidden="true"/></span><div><strong>{hi ? 'हर पड़ाव पर साथ' : 'Care, at every stage'}</strong><p>{hi ? 'तैयारी से आगे की देखभाल तक' : 'From preparation to follow-up'}</p></div></div></div>
     </section>
     <section id="care" className="care-values page-container" aria-label={hi ? 'देखभाल की सुविधाएँ' : 'Care features'}>
       {([
         [CalendarDays, hi ? 'आपके समय का सम्मान' : 'Make time for your care', hi ? 'वास्तविक उपलब्धता देखें। अपॉइंटमेंट बुक करें और समय बदलें।' : 'Real availability. Clear scheduling. Appointments that fit your day.'],
         [ClipboardList, hi ? 'एक जुड़ी हुई उपचार यात्रा' : 'One connected journey', hi ? 'उपचार योजनाएँ, लक्षण, प्रिस्क्रिप्शन और रिमाइंडर साथ में।' : 'Treatment plans, symptoms, prescriptions, and reminders, together.'],
         [ShieldCheck, hi ? 'सोच-समझकर दी गई पहुँच' : 'Thoughtful by design', hi ? 'रोगी, चिकित्सक और व्यवस्थापक की स्पष्ट जिम्मेदारियाँ।' : 'Clear boundaries for patients, practitioners, and clinic teams.'],
-      ] as const).map(([Icon,title,description], i) => <article key={title}><span className="feature-index">0{i+1}</span><Icon aria-hidden="true"/><h2>{title}</h2><p>{description}</p></article>)}
+      ] as const).map(([Icon,title,description]) => <article key={title}><Icon aria-hidden="true"/><h2>{title}</h2><p>{description}</p></article>)}
     </section>
     <section id="journey" className="journey-story page-container">
       <div className="section-intro"><div><p className="eyebrow">{hi ? 'पंचकर्म की तीन अवस्थाएँ' : 'THE PANCHAKARMA JOURNEY'}</p><h2>{hi ? 'हर चरण में देखभाल।' : <>A thoughtful path.<br/><em>One step at a time.</em></>}</h2></div><p>{hi ? 'आपकी योजना आपके चिकित्सक बनाते हैं। AyurSutra हर चरण को व्यवस्थित और स्पष्ट रखता है।' : 'Your practitioner shapes your treatment. AyurSutra keeps every stage organized, visible, and connected.'}</p></div>

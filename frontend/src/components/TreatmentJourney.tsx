@@ -35,6 +35,7 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -43,19 +44,21 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
       role === 'DOCTOR' ? request<Appointment[]>('/api/v1/appointments') : Promise.resolve([]),
     ]).then(([journeys, visits]) => {
       if (current) { setPlans(journeys); setAppointments(visits); }
-    }).catch((error: Error) => { if (current) setMessage(error.message); });
+    }).catch((error: Error) => { if (current) { setFailed(true); setMessage(error.message); } });
     return () => { current = false; };
   }, [role, version]);
 
   async function save(path: Path, body: unknown) {
     setBusy(true);
     setMessage('');
+    setFailed(false);
     try {
       await request(path, body);
       setVersion((previous) => previous + 1);
       setMessage('Saved.');
       return true;
     } catch (error) {
+      setFailed(true);
       setMessage((error as Error).message);
       return false;
     } finally {
@@ -78,8 +81,9 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
   return (
     <section className="space-y-4 border-t pt-4">
       <h2 className="text-xl font-semibold">{copy("Treatment journey")}</h2>
-      <p role="status">{copy(message || (!plans ? 'Loading treatment plans…' : ''))}</p>
-      <button type="button" className="underline" onClick={() => { setMessage(''); setVersion((previous) => previous + 1); }}>{copy("Refresh treatment journey")}</button>
+      {message ? <p className={'workflow-feedback ' + (failed ? 'is-error' : '')} role={failed ? 'alert' : 'status'}>{copy(message)}</p> :
+        !plans && <p role="status">{copy('Loading treatment plans…')}</p>}
+      <button type="button" className="underline" onClick={() => { setMessage(''); setFailed(false); setVersion((previous) => previous + 1); }}>{copy("Refresh treatment journey")}</button>
       {plans?.length === 0 && <p>{copy("No treatment plans yet.")}</p>}
       {role === 'DOCTOR' && eligible.length > 0 && (
         <form className="space-y-2" onSubmit={submit('/api/v1/care')}>

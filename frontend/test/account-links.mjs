@@ -6,13 +6,13 @@ export async function checkReset(browser, origin, user, oldPassword, password) {
   const previous = await browser.newPage();
   try {
     await previous.goto(origin + '/portal');
-    await previous.getByLabel('Email').fill(user.email);
+    await previous.getByLabel('Email', { exact: true }).fill(user.email);
     await previous.getByLabel('Password', { exact: true }).fill(oldPassword);
     await previous.getByRole('button', { name: 'Sign in', exact: true }).click();
     await previous.getByRole('heading', { name: 'Patient portal' }).waitFor();
     await page.goto(origin + '/portal');
     await page.getByRole('link', { name: 'Forgot password?' }).click();
-    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Email', { exact: true }).fill(user.email);
     await page.getByRole('button', { name: 'Send link' }).click();
     await page.getByText(/check your email for a new link/i).waitFor();
     const url = await mailbox.takeLink(user.email, 'reset');
@@ -26,12 +26,12 @@ export async function checkReset(browser, origin, user, oldPassword, password) {
     await previous.reload();
     await previous.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
     await page.getByRole('link', { name: 'Back to sign in' }).click();
-    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Email', { exact: true }).fill(user.email);
     await page.getByLabel('Password', { exact: true }).fill(oldPassword);
     const rejected = page.waitForResponse(response => response.url().endsWith('/auth/login'));
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     assert.equal((await rejected).status(), 401);
-    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Email', { exact: true }).fill(user.email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('heading', { name: 'Patient portal' }).waitFor();
@@ -42,12 +42,12 @@ export async function checkVerification(browser, origin, user, password) {
   const page = await browser.newPage();
   try {
     await page.goto(origin + '/portal');
-    await page.getByLabel('Email').fill(user.email);
+    await page.getByLabel('Email', { exact: true }).fill(user.email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('link', { name: 'Verify email' }).click();
     async function issue() {
-      await page.getByLabel('Email').fill(user.email);
+      await page.getByLabel('Email', { exact: true }).fill(user.email);
       await page.getByRole('button', { name: 'Send link' }).click();
       await page.getByText(/check your email for a new link/i).waitFor();
       return mailbox.takeLink(user.email, 'verify');
@@ -59,7 +59,7 @@ export async function checkVerification(browser, origin, user, password) {
     await page.getByRole('button', { name: 'Verify email' }).click();
     await page.getByRole('alert').filter({ hasText: 'invalid or has expired' }).waitFor();
     await page.getByRole('button', { name: 'Request another link' }).click();
-    await page.getByLabel('Email').waitFor();
+    await page.getByLabel('Email', { exact: true }).waitFor();
     await page.goto(fresh);
     await page.getByRole('button', { name: 'Verify email' }).waitFor();
     await page.goto(origin + '/portal');

@@ -32,16 +32,13 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .hero-garden { position: relative; background: hsl(130 16% 92%); border-radius: 48% 48% 16px 16px; min-height: 520px; display: grid; place-items: center; }
 .botanical-art { width: 100%; height: auto; display: block; }
 .hero-garden .botanical-art { width: 100%; max-height: 510px; }
-.garden-caption { position: absolute; top: 35px; left: 0; right: 0; text-align: center; font-family: Georgia, serif; font-style: italic; font-size: 16px; z-index: 1; }
 .garden-note { position: absolute; bottom: 36px; left: -25px; display: flex; gap: 12px; align-items: center; padding: 18px 22px; border-radius: 13px; background: hsl(48 33% 99% / .95); box-shadow: 0 10px 40px hsl(156 30% 18% / .09); border: 1px solid hsl(0 0% 100%); }
 .garden-note strong { font-size: 13px; font-weight: 600; }
 .garden-note p { font-size: 11px; margin-top: 4px; color: hsl(var(--ay-muted)); }
 .icon-tile { display: grid; place-items: center; background: hsl(var(--ay-sage)); padding: 12px; border-radius: 10px; }
-.garden-index { position: absolute; right: 18px; bottom: 14px; font-size: 8px; letter-spacing: 1.8px; }
 .care-values { display: grid; grid-template-columns: repeat(3, 1fr); gap: 50px; padding-block: 42px; border-top: 1px solid hsl(var(--ay-line)); border-bottom: 1px solid hsl(var(--ay-line)); }
 .care-values article { position: relative; padding-right: 20px; }
 .care-values svg { width: 24px; margin-bottom: 20px; color: hsl(var(--ay-green)); stroke-width: 1.5; }
-.feature-index { float: right; font-family: Georgia, serif; font-size: 12px; color: hsl(var(--ay-muted)); }
 .care-values h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
 .care-values p { font-size: 13px; line-height: 1.8; color: hsl(var(--ay-muted)); max-width: 290px; }
 .journey-story { padding-block: 90px; }
@@ -259,7 +256,7 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
   .portal-sidebar > .wellness-brand, .sidebar-caption, .sidebar-note, .sidebar-foot { display: none; }
   .portal-menu { display: flex; justify-content: space-around; gap: 3px; }
   .portal-menu a { flex: 1; flex-direction: column; gap: 5px; padding: 8px 3px; font-size: 8px; min-height: 50px; text-align: center; line-height: 1.3; }
-  .portal-menu a:nth-child(5) { display: none; }
+  .portal-menu a[href="#portal-workspace"] { display: none; }
   .portal-menu svg { width: 18px; height: 18px; }
   .premium-portal .wellness-dashboard .wellness-brandbar { min-height: 70px; }
   .dashboard-heading { align-items: flex-start; }
@@ -289,3 +286,36 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
   @keyframes botanical-sway { from { transform: rotate(-1deg); } to { transform: rotate(1deg); } }
 }
 
+
+.account-shell {
+  min-height: 100dvh;
+  padding: clamp(18px, 4vw, 48px);
+  color: hsl(var(--ay-ink));
+  background: radial-gradient(ellipse at 85% 0%, hsl(113 30% 91%), transparent 55%), hsl(45 33% 97%);
+}
+.account-header { max-width: 1050px; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.account-card {
+  display: grid;
+  justify-items: start;
+  gap: 18px;
+  max-width: 475px;
+  margin: clamp(38px, 10vh, 96px) auto 0;
+  padding: clamp(20px, 5vw, 40px);
+  background: white;
+  border: 1px solid hsl(var(--ay-line));
+  border-radius: 25px;
+  box-shadow: 0 20px 55px hsl(156 30% 21% / .09);
+}
+.account-card h1 { font-family: Georgia, serif; font-size: clamp(28px, 6vw, 40px); line-height: 1.1; letter-spacing: -.025em; }
+.account-card form { width: 100%; }
+.account-card input { margin-top: 7px; min-height: 46px; border: 1px solid hsl(var(--ay-line)); border-radius: 11px; font-size: 16px; }
+.account-card button:disabled { opacity: .65; cursor: wait; }
+.account-card .wellness-back { margin: 0; }
+.workflow-feedback { width: 100%; padding: 12px 15px; border: 1px solid #b8d8c9; border-radius: 12px; background: #eff8f3; color: #214b3c; }
+.workflow-feedback.is-error { background: #fff4ef; border-color: #ebbfac; color: #7b3021; }
+.premium-portal [id^="portal-"][tabindex="-1"]:focus-visible { outline: 2px solid #287059; outline-offset: 4px; }
+.premium-portal [id^="portal-"] { scroll-margin-block: 16px 95px; }
+.account-shell :focus-visible { outline: 2px solid #287059; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .account-card, .workflow-feedback { animation: care-enter .24s ease-out both; }
+}

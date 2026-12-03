@@ -42,15 +42,30 @@ export default function Portal() {
   const [roleIntent, setRoleIntent] = useState<User['role']>('PATIENT');
   const [visiblePassword, setVisiblePassword] = useState(false);
   const [activeSection, setActiveSection] = useState('portal-overview');
+  const [failed, setFailed] = useState(false);
+  const pendingDoctor = user?.role === 'DOCTOR' && !user.verifiedAt;
+  const welcomeTarget = pendingDoctor ? 'portal-profile' : 'portal-appointments';
+
+  function showSection(target: string) {
+    const destination = document.getElementById(target);
+    if (!destination) return;
+    const detail = destination.querySelector('details');
+    if (detail) detail.open = true;
+    destination.focus({ preventScroll: true });
+    setActiveSection(target);
+  }
 
   useEffect(() => {
     api('me').then(setUser).catch((error: Error) => {
-      if (error.message !== 'Invalid credentials or expired session') setMessage('Care services are temporarily unavailable. Please retry sign in.');
+      if (error.message !== 'Invalid credentials or expired session') {
+        setFailed(true);
+        setMessage('Care services are temporarily unavailable. Please retry sign in.');
+      }
     }).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    const expired = () => { setUser(null); setPassword(''); setMessage('Your session expired. Please sign in again.'); };
+    const expired = () => { setUser(null); setPassword(''); setFailed(true); setMessage('Your session expired. Please sign in again.'); };
     window.addEventListener(apiSessionEvent, expired);
     return () => window.removeEventListener(apiSessionEvent, expired);
   }, []);
@@ -68,6 +83,7 @@ export default function Portal() {
     event.preventDefault();
     setBusy(true);
     setMessage('');
+    setFailed(false);
     try {
       if (mode === 'register') {
         await api('register', {email, password});
@@ -84,6 +100,7 @@ export default function Portal() {
       }
       setPassword('');
     } catch (error) {
+      setFailed(true);
       setMessage((error as Error).message);
     } finally {
       setBusy(false);
@@ -93,11 +110,13 @@ export default function Portal() {
   async function signOut(path: 'logout' | 'logout-all') {
     setBusy(true);
     setMessage('');
+    setFailed(false);
     try {
       await api(path, {});
       setUser(null);
       setVisiblePassword(false);
     } catch {
+      setFailed(true);
       setMessage('Unable to sign out. Retry.');
     } finally {
       setBusy(false);
@@ -118,11 +137,7 @@ export default function Portal() {
             ['portal-notices', Bell, hindi ? 'सूचनाएँ' : 'Notifications'],
             ['portal-workspace', PanelsTopLeft, hindi ? 'सभी उपकरण' : 'All care tools'],
             ['portal-account', UserRound, hindi ? 'खाता' : 'Account'],
-          ] as const).filter(([target]) => !(user.role === 'DOCTOR' && !user.verifiedAt && ['portal-appointments', 'portal-journey'].includes(target))).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={activeSection === target ? 'location' : undefined} onClick={() => {
-            setActiveSection(target);
-            const detail = document.getElementById(target)?.querySelector('details');
-            if (detail) detail.open = true;
-          }}><Icon aria-hidden="true"/><span>{label}</span></a>)}
+          ] as const).filter(([target]) => !(pendingDoctor && ['portal-appointments', 'portal-journey'].includes(target))).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={activeSection === target ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>)}
         </nav>
         <div className="sidebar-note"><Sprout aria-hidden="true"/><strong>{hindi ? 'छोटे कदम। निरंतर देखभाल।' : 'Small steps. Connected care.'}</strong><p>{hindi ? 'आपकी उपचार यात्रा, आपके चिकित्सक के साथ।' : 'Your treatment journey, together with your practitioner.'}</p></div>
         <span className="sidebar-foot">{hindi ? 'आयुर्वेद से प्रेरित' : 'ROOTED IN AYURVEDA'}</span>
@@ -135,24 +150,24 @@ export default function Portal() {
         {loading ? <p role="status">{hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}</p> : user ? (
           <>
             <div className="dashboard-heading"><div><p className="eyebrow">{hindi ? 'आपसे जुड़ा हुआ' : 'CONNECTED TO YOU'}</p><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
-            <section className="welcome-garden"><div><p className="eyebrow">{hindi ? 'नमस्ते, स्वागत है' : 'NAMASTE, WELCOME BACK'}</p><h1>{user.role === 'PATIENT' ? (hindi ? 'आपकी सेहत का एक शांत स्थान।' : 'A calmer space for your care.') : user.role === 'DOCTOR' ? (hindi ? 'हर रोगी, हर पड़ाव पर साथ।' : 'Thoughtful care starts with you.') : (hindi ? 'बेहतर देखभाल के पीछे आपकी टीम।' : 'Good care begins behind the scenes.')}</h1><p>{user.role === 'ADMIN' ? (hindi ? 'चिकित्सक सत्यापन, क्लिनिक और संचालन का प्रबंधन करें।' : 'Keep practitioners, clinics, and daily operations connected.') : (hindi ? 'अपॉइंटमेंट, उपचार और अगले कदम, एक ही जगह।' : 'Appointments, treatment journeys, and the next step. All in one place.')}</p><a href="#portal-appointments" className="welcome-action">{user.role === 'ADMIN' ? (hindi ? 'चिकित्सकों का प्रबंधन' : 'Manage practitioners') : (hindi ? 'अपॉइंटमेंट देखें' : 'View appointments')}<ArrowUpRight aria-hidden="true" size={16}/></a></div><BotanicalArt/></section>
+            <section className="welcome-garden"><div><p className="eyebrow">{hindi ? 'नमस्ते, स्वागत है' : 'NAMASTE, WELCOME BACK'}</p><h1>{user.role === 'PATIENT' ? (hindi ? 'आपकी सेहत का एक शांत स्थान।' : 'A calmer space for your care.') : user.role === 'DOCTOR' ? (hindi ? 'हर रोगी, हर पड़ाव पर साथ।' : 'Thoughtful care starts with you.') : (hindi ? 'बेहतर देखभाल के पीछे आपकी टीम।' : 'Good care begins behind the scenes.')}</h1><p>{user.role === 'ADMIN' ? (hindi ? 'चिकित्सक सत्यापन, क्लिनिक और संचालन का प्रबंधन करें।' : 'Keep practitioners, clinics, and daily operations connected.') : (hindi ? 'अपॉइंटमेंट, उपचार और अगले कदम, एक ही जगह।' : 'Appointments, treatment journeys, and the next step. All in one place.')}</p><a href={'#' + welcomeTarget} onClick={() => showSection(welcomeTarget)} className="welcome-action">{pendingDoctor ? (hindi ? 'प्रोफ़ाइल देखें' : 'Review your profile') : user.role === 'ADMIN' ? (hindi ? 'चिकित्सकों का प्रबंधन' : 'Manage practitioners') : (hindi ? 'अपॉइंटमेंट देखें' : 'View appointments')}<ArrowUpRight aria-hidden="true" size={16}/></a></div><BotanicalArt/></section>
             <div id="portal-overview" tabIndex={-1}><Suspense fallback={<p role="status">{hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}</p>}><DashboardSummary key={user.id}/></Suspense></div>
             <div id="portal-notices" tabIndex={-1}><NotificationInbox key={user.id}/></div>
             <div id="portal-workspace" tabIndex={-1} className="space-y-5">
-            {user.role === 'ADMIN' ? <><div id="portal-appointments" className="workspace-section"><AdminDoctors/></div><div className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" className="workspace-section"><CatalogManager/></div><div className="workspace-section"><AuditPanel/></div></> : (
+            {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div className="workspace-section"><AuditPanel/></div></> : (
               <>
-                <div id="portal-profile" className="workspace-section"><ProfileEditor key={user.id} role={user.role}/></div>
+                <div id="portal-profile" tabIndex={-1} className="workspace-section"><ProfileEditor key={user.id} role={user.role}/></div>
                 {user.role === 'DOCTOR' && !user.verifiedAt ? <p>{copy('Appointment and availability tools unlock after an admin verifies your credentials.')}</p> : (
                   <>
-                    <div id="portal-appointments" className="workspace-section"><Appointments role={user.role}/></div>
+                    <div id="portal-appointments" tabIndex={-1} className="workspace-section"><Appointments role={user.role}/></div>
                     {user.role === 'DOCTOR' && <div className="workspace-section"><Availability/></div>}
-                    <div id="portal-journey" className="workspace-section"><TreatmentJourney role={user.role}/></div>
+                    <div id="portal-journey" tabIndex={-1} className="workspace-section"><TreatmentJourney role={user.role}/></div>
                   </>
                 )}
               </>
             )}
             </div>
-            <div id="portal-account" className="session-controls"><div className="account-identity"><span className="account-avatar"><UserRound aria-hidden="true"/></span><div><strong>{hindi ? 'आपका खाता' : 'Your account'}</strong><p>{user.email}</p></div></div><div className="flex flex-wrap gap-4">
+            <div id="portal-account" tabIndex={-1} className="session-controls"><div className="account-identity"><span className="account-avatar"><UserRound aria-hidden="true"/></span><div><strong>{hindi ? 'आपका खाता' : 'Your account'}</strong><p>{user.email}</p></div></div><div className="flex flex-wrap gap-4">
               {user.emailVerifiedAt ? <span>{hindi ? 'ईमेल सत्यापित है' : 'Email verified'}</span> :
                 <a href="/account/verify" className="underline">{hindi ? 'ईमेल सत्यापित करें' : 'Verify email'}</a>}
               <button className="underline" disabled={busy} onClick={() => signOut('logout')}>{hindi ? 'साइन आउट करें' : 'Sign out'}</button>
@@ -160,7 +175,7 @@ export default function Portal() {
             </div></div>
           </>
         ) : (
-          <form id="auth-form" onSubmit={submit} className="space-y-4" key={mode}>
+          <form id="auth-form" aria-busy={busy} onSubmit={submit} className="space-y-4" key={mode}>
             <span className="auth-lock"><LockKeyhole aria-hidden="true"/></span>
             <p className="eyebrow">{hindi ? 'आपकी देखभाल से जुड़ें' : 'WELCOME TO YOUR CARE SPACE'}</p>
             <h2 className="text-xl font-semibold">{hindi ? hindiFormTitle[mode] : formTitle[mode]}</h2>
@@ -194,7 +209,7 @@ export default function Portal() {
             )}
           </form>
         )}
-        {message && <p role="status">{copy(message)}</p>}
+        {message && <p className={'workflow-feedback ' + (failed ? 'is-error' : '')} role={failed ? 'alert' : 'status'}>{copy(message)}</p>}
         <a href="/" className="wellness-back"><ArrowLeft aria-hidden="true"/>{hindi ? 'मुख्य पृष्ठ पर लौटें' : 'Back to home'}</a>
       </section>
     </main>

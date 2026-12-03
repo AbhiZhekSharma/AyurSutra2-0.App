@@ -4,7 +4,7 @@
 **Tagline**: Bridging Ancient Ayurvedic Wisdom with Modern Technology.
 **Origin**: Smart India Hackathon 2025 — Problem Statement `SIH25023` (Panchakarma therapy scheduling and patient treatment management).
 **Original Repository**: https://github.com/AbhiZhekSharma/AyurSutra.App
-**Current Baseline Version**: `v0.5` (unverified runtime baseline)
+**Original Handover Version**: `v0.5`. Current verification lives in PROGRESS.md and TESTING.md.
 **Handover Context Captured**: 2026-11-25
 
 ---

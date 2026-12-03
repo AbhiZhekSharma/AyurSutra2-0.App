@@ -137,3 +137,9 @@ Built the NestJS API and Caddy frontend, and used a separate migration tools ima
 ## Frontend dependency remediation, 2026-12-04
 
 Scoped ESLint's cross-spawn to 7.1.2 and advanced the existing glob override to 14.0.7. The lockfile changed only those package entries. A clean install reported zero vulnerabilities, and strict lint, type checking, and the production build passed.
+
+## Release engineering and workflow audit, 2026-12-04
+
+Pinned the GitHub Actions dependencies and corrected Vite production mode in the workflow. The CI steps were exercised locally with an ephemeral PostgreSQL database. Hosted execution remains pending. Added optional production account email, retained the local inbox, and added guarded process/readiness probes, structured production response logs, and a private backup job.
+
+Audited the active frontend routes, backend controllers and persistence workflows. Improved bilingual recovery and fallback screens, keyboard focus and appointment/treatment feedback. Fixed the pending practitioner shortcut and removed sign-in email addresses from the booking directory. See docs/REQUIREMENTS_AUDIT.md for coverage and remaining consent, provider and manual review work.

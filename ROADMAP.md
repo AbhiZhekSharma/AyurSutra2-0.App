@@ -75,6 +75,8 @@ The 2026-11-28 iteration includes a complete botanical landing, split authentica
 
 ## Phase 7: DevOps, CI/CD, Observability & Production Readiness Verification
 
+The local rehearsal verified separate database roles and HTTPS restore recovery. The workflow uses pinned GitHub Actions and a fresh PostgreSQL service. Hosted execution, provisioned email, operational scheduling and independent reviews remain release gates.
+
 Local management, a complete DEVELOPER_HANDBOOK.md, checksum verification, dependency remediation and an isolated backup/restore drill are implemented. GitHub execution, production infrastructure and independent review remain release gates; no push or deployment has been performed.
 - **Objective**: Prepare repeatable builds, security scanning, backups, and deployment readiness.
 - **Tasks**:

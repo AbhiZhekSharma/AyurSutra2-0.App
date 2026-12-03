@@ -4,6 +4,10 @@
 
 **Recovery and design update, 2026-11-28**: Inspected the supplied Figma site in installed Chrome, restored the local services, and implemented a complete botanical landing, split authentication and role workspaces with mobile navigation and live charts. The persistent launcher serves compiled assets and checks their availability. Frontend build, TypeScript, zero-warning lint, 22 PostgreSQL checks and the expanded Chrome journey passed. Both full dependency audits reported zero vulnerabilities. See `DEVELOPER_HANDBOOK.md` for management and `docs/REQUIREMENTS_AUDIT.md` for requirements and policy-dependent gaps.
 
+## Release rehearsal update, 2026-12-04
+
+The earlier results below are historical. The current baseline includes 11 migrations, the HTTPS packaging and restore rehearsal, a scoped dependency fix, account email transport, and rollout checks in TESTING.md. A clean GitHub-hosted run, provider credentials and sender verification, consent/retention decisions, real infrastructure and independent reviews remain open.
+
 ## Completed Features
 
 - Patient self-registration, verified doctor and admin access, scoped profiles and dashboards, admin invitations and doctor verification.
