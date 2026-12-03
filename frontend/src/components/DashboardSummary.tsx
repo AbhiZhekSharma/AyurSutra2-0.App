@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiChangeEvent, apiFetch } from '@/lib/api';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useLanguage } from '@/lib/language';
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import { RefreshCw, Activity, Building2, CalendarDays, CheckCheck } from 'lucide-react';
@@ -23,6 +24,7 @@ type Summary = Operational | Pending | Clinical;
 
 export default function DashboardSummary() {
   const language = useLanguage();
+  const narrow = useIsMobile(640);
   const hindi = language === 'hi';
   const [summary, setSummary] = useState<Summary>();
   const [message, setMessage] = useState('');
@@ -62,7 +64,7 @@ export default function DashboardSummary() {
     {!summary && !message && <p role="status">{hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}</p>}
     {message && <p role="alert">{hindi ? 'सारांश लोड नहीं हो सका।' : message}</p>}
     {summary?.role === 'DOCTOR' && summary.verificationPending && <p>{hindi ? 'सत्यापन के बाद सारांश उपलब्ध होगा।' : 'Practice overview will be available after verification.'}</p>}
-    {counts.length > 0 && <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    {counts.length > 0 && <dl className="summary-stats grid grid-cols-2 gap-2 sm:grid-cols-3" tabIndex={narrow ? 0 : undefined} aria-labelledby="overview-heading">
       {counts.map(([label, count], index) => <div key={label} className="summary-stat rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-emerald-950">
         <dt className="text-sm"><span className="stat-icon">{[<CalendarDays key="a"/>,<CheckCheck key="b"/>,<Activity key="c"/>,<Building2 key="d"/>][index % 4]}</span>{hindi ? hindiLabels[label] ?? label : label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{count.toLocaleString(language)}</dd>
       </div>)}

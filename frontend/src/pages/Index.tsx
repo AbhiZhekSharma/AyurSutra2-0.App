@@ -2,11 +2,13 @@ import { Link } from 'react-router-dom';
 import { SosBar } from '@/components/medical/SosBar';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import BotanicalArt from '@/components/BotanicalArt';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useLanguage } from '@/lib/language';
 import { ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, ShieldCheck, Leaf, Sprout, HeartPulse, Stethoscope, Check } from 'lucide-react';
 
 export default function Index() {
   const hi = useLanguage() === 'hi';
+  const narrow = useIsMobile(640);
   const phases = hi ? [
     ['पूर्वकर्म', 'सोच-समझकर तैयारी', 'आपके चिकित्सक द्वारा तय की गई तैयारी और शुरुआती देखभाल।'],
     ['प्रधानकर्म', 'हर सत्र में देखभाल', 'समन्वित चिकित्सा सत्र और चिकित्सक के साथ नियमित संवाद।'],
@@ -40,8 +42,8 @@ export default function Index() {
       ] as const).map(([Icon,title,description]) => <article key={title}><Icon aria-hidden="true"/><h2>{title}</h2><p>{description}</p></article>)}
     </section>
     <section id="journey" className="journey-story page-container">
-      <div className="section-intro"><div><p className="eyebrow">{hi ? 'पंचकर्म की तीन अवस्थाएँ' : 'THE PANCHAKARMA JOURNEY'}</p><h2>{hi ? 'हर चरण में देखभाल।' : <>A thoughtful path.<br/><em>One step at a time.</em></>}</h2></div><p>{hi ? 'आपकी योजना आपके चिकित्सक बनाते हैं। AyurSutra हर चरण को व्यवस्थित और स्पष्ट रखता है।' : 'Your practitioner shapes your treatment. AyurSutra keeps every stage organized, visible, and connected.'}</p></div>
-      <ol className="phase-cards">{phases.map(([name,title,text],i) => <li key={name}><span className="phase-number">0{i+1}</span>{[<Sprout key="a" aria-hidden="true"/>,<HeartPulse key="b" aria-hidden="true"/>,<Leaf key="c" aria-hidden="true"/>][i]}<p className="eyebrow">{name}</p><h3>{title}</h3><p>{text}</p></li>)}</ol>
+      <div className="section-intro"><div><p className="eyebrow">{hi ? 'पंचकर्म की तीन अवस्थाएँ' : 'THE PANCHAKARMA JOURNEY'}</p><h2 id="journey-title">{hi ? 'हर चरण में देखभाल।' : <>A thoughtful path.<br/><em>One step at a time.</em></>}</h2></div><p>{hi ? 'आपकी योजना आपके चिकित्सक बनाते हैं। AyurSutra हर चरण को व्यवस्थित और स्पष्ट रखता है।' : 'Your practitioner shapes your treatment. AyurSutra keeps every stage organized, visible, and connected.'}</p></div>
+      <ol className="phase-cards" tabIndex={narrow ? 0 : undefined} aria-labelledby="journey-title">{phases.map(([name,title,text],i) => <li key={name}><span className="phase-number">0{i+1}</span>{[<Sprout key="a" aria-hidden="true"/>,<HeartPulse key="b" aria-hidden="true"/>,<Leaf key="c" aria-hidden="true"/>][i]}<p className="eyebrow">{name}</p><h3>{title}</h3><p>{text}</p></li>)}</ol>
     </section>
     <section className="care-invitation page-container"><div><Stethoscope aria-hidden="true"/><p className="eyebrow">{hi ? 'आपकी देखभाल, एक ही जगह' : 'YOUR CARE, IN ONE PLACE'}</p><h2>{hi ? 'अपनी अगली शुरुआत करें।' : 'Make space for feeling better.'}</h2><p>{hi ? 'रोगी, चिकित्सक और क्लिनिक टीम के लिए एक साझा पोर्टल।' : 'A shared space for patients, practitioners, and the people behind every clinic.'}</p></div><Link to="/portal" className="premium-button light">{hi ? 'शुरू करें' : 'Start your journey'}<ArrowRight aria-hidden="true" size={18}/></Link></section>
     <footer className="public-footer page-container"><div><strong>AyurSutra</strong><p>{hi ? 'प्राचीन आयुर्वेदिक ज्ञान और आधुनिक तकनीक को जोड़ता है।' : 'Bridging ancient Ayurvedic wisdom with modern technology.'}</p></div><div><Link to="/portal">{hi ? 'देखभाल पोर्टल' : 'Care portal'}</Link><SosBar/></div><p className="footer-note">{hi ? 'उपचार संबंधी निर्णय योग्य चिकित्सक लेते हैं।' : 'Clinical decisions belong to qualified practitioners.'}</p></footer>

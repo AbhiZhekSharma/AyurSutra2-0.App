@@ -58,3 +58,5 @@ The earlier results below are historical. The current baseline includes 11 migra
 ## Release verification follow-up, 2026-12-04
 
 The suspension regression now covers password reset and email-verification links, including successful confirmation for a separate account. The packaged liveness endpoint remained healthy during a controlled outage of the isolated rehearsal database. Readiness reported a sanitized 503 and recovered after PostgreSQL restarted. The backup helper produced a private archive that restored into a separate database with matching migration checksums and representative profile data. The audit trigger remained enabled.
+
+Installed Edge passed the synthetic role suite and 390-pixel keyboard and axe checks on all three dashboards. The checks caught and confirmed the fix for keyboard access to horizontal metric lists. Broader assistive-technology and device coverage remains open.

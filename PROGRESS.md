@@ -147,3 +147,5 @@ Audited the active frontend routes, backend controllers and persistence workflow
 ## Checkout and release verification, 2026-12-04
 
 The three reported files were already included in local commit 2047165. Extended the database regression to cover both reset and verification links and confirm an unrelated account retains its own link. Verified packaged readiness through a deliberate outage of the isolated rehearsal database, and restored an archive produced by the backup helper into a new synthetic database.
+
+Fixed keyboard access for horizontal mobile dashboard metrics and landing-page phase cards. The expanded Edge checks passed for the patient, doctor and admin workspaces.

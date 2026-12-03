@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { chromium } from 'playwright-core';
@@ -224,6 +225,21 @@ try {
   assert.equal((await db.appointment.findUniqueOrThrow({ where: { id: extra.id } })).status, 'CANCELLED');
   assert.equal((await db.therapySession.count({ where: { planId: plan.id } })), 1);
 
+  for (const role of ['Patient', 'Doctor', 'Admin']) {
+    const page = pages[role];
+    await page.setViewportSize({ width: 390, height: 844 });
+    const account = page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: 'Account' });
+    await account.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'portal-account', role);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), role + ' mobile width');
+    const metrics = page.locator('.summary-stats');
+    await metrics.focus();
+    assert.ok(await metrics.evaluate(element => element === document.activeElement && element.tabIndex === 0), role + ' mobile metrics focus');
+    await checkAccessibility(page, role + ' mobile');
+    await page.setViewportSize({ width: 1360, height: 960 });
+  }
+
   await action(patient, patient.getByRole('button', { name: 'Sign out', exact: true }), '/auth/logout', 204);
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
   await login(patient, patientEmail, 'Patient');
@@ -236,6 +252,9 @@ try {
   await mobile.getByRole('heading', { name: 'पंचकर्म अपॉइंटमेंट' }).waitFor();
   await mobile.keyboard.press('Tab');
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const phases = mobile.locator('.phase-cards');
+  await phases.focus();
+  assert.ok(await phases.evaluate(element => element === document.activeElement && element.tabIndex === 0));
   await screenshot(mobile, 'hindi-mobile-landing');
   await mobile.getByRole('link', { name: 'पोर्टल खोलें' }).click();
   await mobile.getByRole('heading', { name: 'साइन इन करें' }).waitFor();
@@ -253,7 +272,7 @@ try {
   await mobile.getByRole('link', { name: 'मुख्य पृष्ठ पर लौटें' }).click();
   await mobile.getByRole('heading', { name: 'पंचकर्म अपॉइंटमेंट' }).waitFor();
   assert.deepEqual(issues.filter(({ kind }) => kind !== 'console-warning'), []);
-  console.log('Chrome portal workflow passed. Screenshots and sanitized browser diagnostics:', screenshots);
+  console.log(basename(executablePath) + ' portal workflow passed. Screenshots and sanitized browser diagnostics:', screenshots);
 } finally {
   await writeFile(`${screenshots}diagnostics.json`, JSON.stringify(issues, null, 2));
   await browser?.close();

@@ -315,6 +315,7 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .workflow-feedback.is-error { background: #fff4ef; border-color: #ebbfac; color: #7b3021; }
 .premium-portal [id^="portal-"][tabindex="-1"]:focus-visible { outline: 2px solid #287059; outline-offset: 4px; }
 .premium-portal [id^="portal-"] { scroll-margin-block: 16px 95px; }
+.summary-stats:focus-visible, .phase-cards:focus-visible { outline: 2px solid #287059; outline-offset: 3px; }
 .account-shell :focus-visible { outline: 2px solid #287059; outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
   .account-card, .workflow-feedback { animation: care-enter .24s ease-out both; }
