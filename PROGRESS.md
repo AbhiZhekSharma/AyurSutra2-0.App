@@ -1,5 +1,10 @@
 # AyurSutra 2.0 — Project Progress
 
+## CI checkpoint, 2026-12-03
+
+- Added a GitHub Actions workflow for pull requests and pushes to `main` and `Main)`. It installs dependencies from the locks, audits dependencies, scans source, builds both apps, and runs migrations, integration tests, and the browser journey against a disposable PostgreSQL database.
+- The browser runner now accepts an explicit test database URL without a local `.env` and can use Playwright Chromium on Linux. The first hosted run is pending.
+
 **Last Updated**: 2026-11-28 (local recovery and responsive experience verification)
 **Current Phase**: Phase 6–7 — Local experience verification and production readiness
 

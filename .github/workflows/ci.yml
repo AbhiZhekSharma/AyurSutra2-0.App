@@ -1,0 +1,82 @@
+name: AyurSutra CI
+
+on:
+  push:
+    branches: ['main', 'Main)']
+  pull_request:
+    branches: ['main', 'Main)']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NODE_ENV: test
+      # Disposable credentials for the PostgreSQL service created for this job.
+      DATABASE_URL: postgresql://ayursutra_ci:ci_only@127.0.0.1:5432/ayursutra_test
+      TEST_DATABASE_URL: postgresql://ayursutra_ci:ci_only@127.0.0.1:5432/ayursutra_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ayursutra_ci
+          POSTGRES_PASSWORD: ci_only
+          POSTGRES_DB: ayursutra_test
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U ayursutra_ci -d ayursutra_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Scan source for credential patterns
+        run: node scripts/check-secrets.cjs
+      - name: Audit backend dependencies
+        working-directory: backend
+        run: npm audit
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit
+      - name: Validate schema and migrate an empty database
+        working-directory: backend
+        run: |
+          npx --no-install prisma validate
+          npm run db:generate
+          npm run db:deploy
+          npx --no-install prisma migrate status
+      - name: Build the backend and run integration tests
+        working-directory: backend
+        run: npm test
+      - name: Lint, type check and build the frontend
+        working-directory: frontend
+        run: |
+          npm run lint -- --max-warnings 0
+          npx --no-install tsc --noEmit -p tsconfig.app.json
+          npm run build
+      - name: Install Chromium for browser tests
+        working-directory: frontend
+        run: npx --no-install playwright-core install --with-deps chromium
+      - name: Test the portal in Chromium
+        working-directory: frontend
+        run: npm run test:e2e

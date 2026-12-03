@@ -12,8 +12,9 @@ const require = createRequire(import.meta.url);
 const { createApp } = require('../../backend/dist/main');
 const { Database, hashPassword } = require('../../backend/dist/auth/auth');
 const frontend = fileURLToPath(new URL('../', import.meta.url));
-const config = parseEnv(readFileSync(new URL('../../backend/.env', import.meta.url), 'utf8'));
-const databaseUrl = new URL(process.env.TEST_DATABASE_URL ?? config.DATABASE_URL);
+const configuredUrl = process.env.TEST_DATABASE_URL ??
+  parseEnv(readFileSync(new URL('../../backend/.env', import.meta.url), 'utf8')).DATABASE_URL;
+const databaseUrl = new URL(configuredUrl);
 assert.ok(['postgresql:', 'postgres:'].includes(databaseUrl.protocol) && databaseUrl.hostname === '127.0.0.1' &&
   databaseUrl.port === '5432' && ['/ayursutra', '/ayursutra_test'].includes(databaseUrl.pathname) &&
   !databaseUrl.search && !databaseUrl.hash, 'Browser tests require the dedicated local PostgreSQL database');
@@ -97,8 +98,9 @@ try {
   const executablePath = process.env.E2E_BROWSER_PATH ?? [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    chromium.executablePath(),
   ].find(existsSync);
-  assert.ok(executablePath, 'Set E2E_BROWSER_PATH to the installed Chrome or Edge executable');
+  assert.ok(executablePath, 'Install Playwright Chromium or set E2E_BROWSER_PATH to Chrome or Edge');
   browser = await chromium.launch({ executablePath, timeout: 30000 });
   const pages = {};
   for (const role of ['Patient', 'Doctor', 'Admin', 'Mobile']) {
