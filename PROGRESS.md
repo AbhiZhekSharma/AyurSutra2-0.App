@@ -133,3 +133,7 @@ Implemented English/Hindi email confirmation and resend using the local pickup i
 ## Packaged production rehearsal, 2026-12-04
 
 Built the NestJS API and Caddy frontend, and used a separate migration tools image and PostgreSQL volume. The final clean rehearsal applied 11 migrations, provisioned the first administrator, verified three role dashboards over HTTPS and restored a synthetic PostgreSQL backup. The packaged API signed in and read the saved patient profile from the restore. The Docker network exposed only the loopback frontend port. See TESTING.md and the handbook for the exact commands and remaining release checks.
+
+## Frontend dependency remediation, 2026-12-04
+
+Scoped ESLint's cross-spawn to 7.1.2 and advanced the existing glob override to 14.0.7. The lockfile changed only those package entries. A clean install reported zero vulnerabilities, and strict lint, type checking, and the production build passed.

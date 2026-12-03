@@ -82,7 +82,12 @@
     "vite": "^6.4.6"
   },
   "overrides": {
-    "@tailwindcss/typography": { "postcss-selector-parser": "6.1.5" },
-    "glob": "14.0.2"
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "6.1.5"
+    },
+    "glob": "14.0.7",
+    "eslint": {
+      "cross-spawn": "7.1.2"
+    }
   }
 }
