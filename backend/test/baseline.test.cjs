@@ -199,6 +199,34 @@ async function fixture(label, role, verified = false) {
   return { id: user.id, cookie: `ayursutra_session=${token}`, user };
 }
 
+test('password recovery replaces and expires links and atomically revokes sessions', async () => {
+  const { takeLink } = require('./read-test-mail.cjs');
+  const user = await fixture('recover', 'PATIENT');
+  const email = user.user.email;
+  const newPassword = randomUUID();
+  async function issue() {
+    await request('/auth/reset/request', 204, { body: { email } });
+    return new URL(await takeLink(email, 'reset')).hash.slice(1);
+  }
+  const confirm = (token, status) => request('/auth/reset/confirm', status, { body: { token, password: newPassword } });
+  await request('/auth/reset/request', 204, { body: { email: testEmail('missing') } });
+  const old = await issue();
+  const expired = await issue();
+  await confirm(old, 400);
+  await database.accountLink.updateMany({ where: { userId: user.id }, data: { expiresAt: new Date(0) } });
+  await confirm(expired, 400);
+  const fresh = await issue();
+  const secondSession = await login(email);
+  const race = await Promise.all([confirm(fresh), confirm(fresh)]);
+  assert.deepEqual(race.map(r => r.status).sort(), [204, 400]);
+  await confirm(fresh, 400);
+  for (const cookie of [user.cookie, secondSession.cookie]) await request('/auth/me', 401, { cookie });
+  await request('/auth/login', 401, { body: { email, password } });
+  await request('/auth/login', 200, { body: { email, password: newPassword } });
+  for (let i = 0; i < 5; i++) await request('/auth/reset/request', 204, { body: { email: testEmail('limit') } });
+  await request('/auth/reset/request', 429, { body: { email: testEmail('limit') } });
+});
+
 function interval(startMinute, endMinute) {
   const tomorrow = new Date();
   tomorrow.setUTCHours(24, 0, 0, 0);

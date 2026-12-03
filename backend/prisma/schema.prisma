@@ -61,12 +61,23 @@ model User {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   patientAppointments Appointment[] @relation("Patient")
   doctorAppointments Appointment[] @relation("Doctor")
+  accountLinks AccountLink[]
   sessions Session[]
   availability Availability[]
   patientProfile PatientProfile?
   doctorProfile DoctorProfile?
   notifications Notification[]
 }
+model AccountLink {
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose String
+  email String
+  digest String @unique
+  expiresAt DateTime @db.Timestamptz(3)
+  @@id([userId, purpose])
+}
+
 model Session {
   id String @id @default(uuid())
   tokenHash String @unique

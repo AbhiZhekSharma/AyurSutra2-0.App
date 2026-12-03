@@ -30,6 +30,8 @@ This document defines AyurSutra 2.0's security requirements, source observations
 - **Headers**: `helmet()` middleware enabled; backend binds to `127.0.0.1` by default.
 - **Input and startup validation**: The global NestJS `ValidationPipe` rejects extra or wrongly typed DTO properties. Startup validates the PostgreSQL URL, port, environment, and a single exact application origin. Production requires HTTPS for that origin.
 - **Error handling**: The global exception filter redacts malformed input and unexpected runtime errors. It logs a generic message for unexpected server errors without attaching the raw error or request payload.
+- Password reset requests return HTTP 204 for eligible and unknown addresses. PostgreSQL stores a SHA-256 digest of a random 32-byte token bound to account, email and purpose. Issuing another replaces it. Reset links expire after 30 minutes. The transaction locks the active account, claims the link, updates the hash and revokes all sessions. The existing login lock rechecks the password hash before issuing a session.
+- Link requests allow five per normalized email per 15 minutes and 30 per socket address per minute per purpose. Confirmation allows 60 per socket address per minute. Messages are private bearer credentials until redeemed or expired. Local pickup is disabled in production.
 - **Authentication limits**: Registration allows 12 requests per minute per socket address. Login allows 60 attempts per minute per socket address and five attempts in five minutes per normalized account, resetting the account counter on success. Counters are bounded and process-local. A reverse proxy shares its upstream socket address unless per-client limits are enforced at the edge.
 - **Elevated onboarding**: Admins issue 24-hour invitations for a specific email and role. PostgreSQL stores the token digest, and token redemption and account creation commit together. Issuer suspension cancels live invitations and revokes sessions. The first-admin command cannot overwrite an account or create an additional admin.
 - **Audit trail**: Security events store event types, identifiers, and timestamps. PostgreSQL rejects update, delete, and truncate statements on the audit table. The deployment must use a separate restricted application role so the application cannot change schema objects or disable triggers.
@@ -43,7 +45,7 @@ This document defines AyurSutra 2.0's security requirements, source observations
 ### Remaining Security and Release Work
 1. **Rate Limiting & Brute-Force Protection**: Add booking throughput limits and verify per-client controls at the production reverse proxy before public exposure.
 2. **Account Lifecycle**:
-   - Secure password reset / account recovery & email verification workflows.
+   - Production email delivery and email verification workflows.
 3. **Database Concurrency & Integrity**: Shared consultation/therapy exclusions are implemented and tested. Preserve them in future additive migrations and verify production database roles cannot disable constraints.
 4. **Audit Logging**: Clinical record reads are audited. Deployment-level audit retention and restricted database permissions still require independent review.
 5. **File Uploads (Future)**: If medical document uploads are added later, enforce strict MIME/magic-byte validation, size caps, randomized storage keys, private object storage, and malware scanning.

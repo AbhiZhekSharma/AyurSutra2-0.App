@@ -1,3 +1,4 @@
+import { checkReset } from './account-links.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -72,6 +73,10 @@ async function screenshot(page, name) {
 }
 
 async function checkAccessibility(page, role) {
+  await page.evaluate(async () => {
+    const transitions = document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.allSettled(transitions.map(animation => animation.finished));
+  });
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
   const violations = await page.evaluate(async () => {
     const report = await window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
@@ -115,9 +120,10 @@ try {
   const { Patient: patient, Doctor: doctor, Admin: admin, Mobile: mobile } = pages;
   const passwordHash = await hashPassword(password);
   const makeUser = (role) => db.user.create({ data: { email: `browser-${role.toLowerCase()}-${runId}@example.test`, role, passwordHash } });
+  await checkReset(browser, origin, await makeUser('PATIENT'), randomUUID());
   const adminRecord = await makeUser('ADMIN');
   const doctorRecord = await makeUser('DOCTOR');
-  const patientEmail = `browser-patient-${runId}@example.test`;
+  const patientEmail = `browser-registration-${runId}@example.test`;
   const therapy = await db.therapyType.create({ data: {
     name: `Synthetic therapy ${runId.slice(0, 8)}`, phase: 'PRADHANAKARMA', durationMinutes: 30,
   } });

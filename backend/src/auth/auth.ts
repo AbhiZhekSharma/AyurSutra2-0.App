@@ -215,6 +215,6 @@ export class AuthController {
 @Module({
   providers: [Database, AuthService, AuthThrottle],
   controllers: [AuthController],
-  exports: [Database, AuthService],
+  exports: [Database, AuthService, AuthThrottle],
 })
 export class AuthModule {}

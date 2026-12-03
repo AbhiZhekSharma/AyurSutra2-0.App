@@ -4,7 +4,7 @@ export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const manageableStatuses = ['CONFIRMED', 'CANCELLED', 'COMPLETED', 'REJECTED'] as const;
 
-class EmailDto {
+export class EmailDto {
   @Matches(emailPattern)
   @MaxLength(254)
   email!: string;
@@ -21,7 +21,7 @@ export class IssueInvitationDto extends EmailDto {
   role!: 'DOCTOR' | 'ADMIN';
 }
 
-export class AcceptInvitationDto {
+export class PasswordLinkDto {
   @Matches(/^[a-f0-9]{64}$/)
   token!: string;
 
@@ -29,6 +29,8 @@ export class AcceptInvitationDto {
   @Length(12, 128)
   password!: string;
 }
+
+export class AcceptInvitationDto extends PasswordLinkDto {}
 
 export class TimeIntervalDto {
   @IsISO8601({ strict: true, strictSeparator: true })

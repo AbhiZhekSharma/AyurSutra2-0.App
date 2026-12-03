@@ -240,3 +240,9 @@ Browser suite uses installed Chrome/Edge and a dedicated test origin/database. I
 
 Record exact passes, failures and timeouts in TESTING.md. Manual full usability, independent accessibility/privacy/security review, production account recovery, backup restore drills, ingress/TLS, least-privileged database roles, monitoring and approved deployment remain separate gates. No push or deployment is authorized.
 
+
+## Local password recovery
+
+From the portal choose **Forgot password?**. Enter a synthetic account address and open its newest matching message in the local pickup inbox. On Windows open `%USERPROFILE%\.ayursutra-inbox\development` in Explorer under the backend process owner. Open the .eml as text privately and paste the complete link into the browser. The isolated suite uses the sibling test directory and removes messages that it reads. Restrict profile access and remove expired messages from the local inbox. Each file contains a private link. Never copy it into logs or tickets.
+
+POST /api/v1/auth/reset/request accepts email. POST /api/v1/auth/reset/confirm accepts token and password. Both require the usual Origin and CSRF protection and return 204 on success. The recipient opens /account/reset and explicitly submits the new password. The token travels in the URL fragment and is removed from the address bar. A production delivery provider must be configured and reviewed before enabling account email in production.

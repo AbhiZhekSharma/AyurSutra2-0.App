@@ -20,6 +20,15 @@ export class AuthThrottle {
     this.consume(this.key('login-account', email), 5, 5 * minute);
   }
 
+  linkRequest(purpose: string, address: string, email: string) {
+    this.consume(this.key(purpose + '-address', address), 30, minute);
+    this.consume(this.key(purpose + '-email', email), 5, 15 * minute);
+  }
+
+  linkConfirm(purpose: string, address: string) {
+    this.consume(this.key(purpose + '-confirm', address), 60, minute);
+  }
+
   loginSucceeded(email: string) {
     this.buckets.delete(this.key('login-account', email));
   }

@@ -121,3 +121,7 @@ Both independent launches passed. Installed Chrome rendered both loopback addres
 
 1. Review the outstanding dependency findings, test backups and restoration, and prepare production isolation and monitoring.
 2. Complete independent privacy, security, accessibility, and translation reviews. Obtain explicit approval before release.
+
+## Password recovery, 2026-12-03
+
+Implemented and verified English/Hindi password recovery with local email pickup, single-use links and session revocation. Backend and frontend builds, frontend type check, lint, 23 database integration checks and the Chrome journey passed.

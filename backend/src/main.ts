@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { AccountLinksModule } from './auth/account-links.module';
 import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { IncomingMessage, ServerResponse } from 'node:http';
@@ -30,7 +31,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [AuthModule, AppointmentModule, AdminModule, DomainModule, CareModule, NotificationsModule, DashboardModule],
+  imports: [AccountLinksModule, AuthModule, AppointmentModule, AdminModule, DomainModule, CareModule, NotificationsModule, DashboardModule],
   controllers: [HealthController],
 })
 export class AppModule {}

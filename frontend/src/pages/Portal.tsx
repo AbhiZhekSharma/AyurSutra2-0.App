@@ -182,6 +182,7 @@ export default function Portal() {
             <button disabled={busy} className="bg-emerald-700 text-white rounded p-3 w-full">{busy ? (hindi ? 'कृपया प्रतीक्षा करें…' : 'Please wait…') : hindi ? hindiFormTitle[mode] : formTitle[mode]}</button>
             {mode === 'login' ? (
               <div className="flex flex-wrap gap-4">
+                <a href="/account/reset" className="underline">{hindi ? 'पासवर्ड भूल गए?' : 'Forgot password?'}</a>
                 <button disabled={busy} type="button" className="underline" onClick={() => changeMode('register')}>{hindi ? 'रोगी खाता बनाएँ' : 'Create patient account'}</button>
                 <button disabled={busy} type="button" className="underline" onClick={() => changeMode('invite')}>{hindi ? 'मेरे पास आमंत्रण है' : 'I have an invitation'}</button>
               </div>
