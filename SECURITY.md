@@ -83,7 +83,7 @@ The Phase 3 audits historically reported four high backend and fifteen frontend 
 - A bounded source scan checked private-key and API-key patterns without printing matched values. It does not replace an independent secret/security audit.
 - Practitioner rescheduling requires a verified assigned doctor and the existing transaction/exclusion rules; it audits the action and notifies the patient. Admin lifecycle controls use the existing session-revoking API.
 
-Email verification binds the purpose-specific digest to an active user ID and the current normalized email. Resending replaces the previous link. Link opening is read-only until explicit form submission. Confirmation persists only emailVerifiedAt. Login and current access remain available to existing accounts. Practitioner approval remains admin-controlled. Product policy on future email verification gates is open.
+Email verification binds the purpose-specific digest to an active user ID and the current normalized email. Resending replaces the previous link. Link opening is read-only until explicit form submission. Confirmation persists only emailVerifiedAt. Login and current access remain available to existing accounts. Practitioner approval remains admin-controlled. Suspension revokes previously issued reset and verification links. Product policy on future email verification gates is open.
 
 ## Rehearsal evidence, 2026-12-04
 

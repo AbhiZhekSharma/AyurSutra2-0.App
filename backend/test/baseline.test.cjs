@@ -540,10 +540,14 @@ test('suspension revokes sessions and account actions leave append-only audit ev
   const adminAction = (path, status) => request(path, status, { cookie: admin.cookie, body: {} });
   await request('/admin/audit', 403, { cookie: doctor.cookie });
   await adminAction(`/admin/doctors/${doctor.id}/verify`, 201);
+  await request('/auth/reset/request', 204, { body: { email: doctor.user.email } });
+  const { takeLink } = require('./read-test-mail.cjs');
+  const token = new URL(await takeLink(doctor.user.email, 'reset')).hash.slice(1);
   await adminAction(`/admin/users/${doctor.id}/suspend`, 201);
   await request('/auth/me', 401, { cookie: doctor.cookie });
   await request('/auth/login', 401, { body: { email: doctor.user.email, password } });
   await adminAction(`/admin/users/${doctor.id}/reactivate`, 201);
+  await request('/auth/reset/confirm', 400, { body: { token, password: randomUUID() } });
   await request('/auth/me', 401, { cookie: doctor.cookie });
   await request('/auth/me', 200, { cookie: (await login(doctor.user.email)).cookie });
   const report = await request('/admin/audit', 200, { cookie: admin.cookie });

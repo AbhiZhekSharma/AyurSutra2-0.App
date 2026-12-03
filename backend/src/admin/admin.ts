@@ -83,6 +83,7 @@ class AdminController {
         const updated = await tx.user.updateMany({ where: { id, active: true }, data: { active: false } });
         if (!updated.count) throw new ConflictException('Account unavailable or already suspended');
         await tx.session.deleteMany({ where: { userId: id } });
+        await tx.accountLink.deleteMany({ where: { userId: id } });
         const now = new Date();
         await tx.accountInvitation.updateMany({
           where: { createdById: id, acceptedAt: null, expiresAt: { gt: now } }, data: { expiresAt: now },
