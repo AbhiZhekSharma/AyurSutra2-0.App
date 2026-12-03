@@ -282,3 +282,22 @@ The provider sends only account links and bilingual instructions. No medical rec
 GET /api/v1/health/live checks process liveness. GET /api/v1/health checks that the running database role can reach the application schema. A schema/database failure yields 503. In production, standard output uses JSON for request method, status and duration and excludes paths, request bodies, cookies and identifiers. Configure platform log retention and alert routing. Monitor 5xx rates, readiness and provider failures. Keep access to runtime logs restricted.
 
 Run ops/backup-postgres.sh with an existing private archive directory on encrypted storage and standard PostgreSQL client configuration. Use a dedicated backup role and a private PGPASSFILE or a managed credential. Configure PGDATABASE and the necessary host, TLS and identity options in the scheduled job environment. The script takes a custom-format dump, checks its table of contents, and publishes a timestamped file with private permissions. A successful archive listing is a preliminary check. Restore to a separate database on a recurring schedule to verify recoverability. Production retention, off-device storage and scheduling remain operator configuration.
+
+### Encrypted off-device backup handoff
+
+Set BACKUP_RECIPIENT_CERT to the approved public X.509 recipient certificate before invoking ops/backup-postgres.sh. The job needs OpenSSL 3 with CMS and AES-256-GCM support. Keep its temporary working directory on private encrypted storage. The published .dump.cms file is the artifact to transfer. The backup host needs only the public certificate. Keep the corresponding private key in the designated recovery environment and retain old recovery keys as required by the approved retention schedule.
+
+In a private recovery environment, decrypt with the approved key and restore into a separately named database:
+
+```sh
+umask 077
+openssl cms -decrypt -binary -inform DER -in backup.dump.cms -recip recipient.pem -inkey recovery.key -out recovery.dump
+pg_restore --list recovery.dump
+pg_restore --exit-on-error --single-transaction --dbname "$RESTORE_DATABASE" recovery.dump
+```
+
+Run recovery with the appropriate database credentials. Verify the migration history, runtime grants and representative account-scoped data before switching a service. Configure the scheduler, off-device destination, access controls and alert delivery in the production environment.
+
+### Consent and retention design choices
+
+Once policy is approved, version notices independently of application releases and record the exact version presented and any required acknowledgment. If the approved workflow calls for consent by purpose, record grant and withdrawal events independently for each purpose. Keep these records separate from authentication and clinical content. A retention job should take its schedules and hold rules from approved configuration and support a dry run. Acknowledgment wording, applicable purposes, retention periods, withdrawal effects and deletion exceptions require owner decisions before implementation.

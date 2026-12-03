@@ -100,3 +100,7 @@ Consent and notice requirements, legal bases, policy versions, withdrawal, reten
 ### Suspension regression and recovery drill, 2026-12-04
 
 The suspension check covers both outstanding account-link purposes and confirms another account keeps its valid link. The packaged API reports sanitized database unavailability while process liveness remains available. Readiness returned after the isolated PostgreSQL container restarted. The scheduled backup helper produced a private archive that restored into a distinct synthetic database with matching migration history and the append-only audit trigger.
+
+## Product audit follow-up
+
+Appointment lists return the counterpart display name only for the already authorized participant relationship. The response excludes counterpart contact details and sets Cache-Control to no-store. The backup helper can encrypt the published archive using the restore team's public certificate. Keep private keys out of the backup job and treat encrypted archives as sensitive.

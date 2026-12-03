@@ -139,3 +139,5 @@ The packaged HTTPS smoke test confirmed the liveness, Prisma readiness and sanit
 - Ran ops/backup-postgres.sh against the synthetic rehearsal database. Verified private archive mode 0600 and restored into a separate database. All 11 migration checksums and the synthetic profile check matched, and the audit mutation trigger was enabled.
 
 The expanded 390-pixel Edge scan initially flagged scrollable-region-focusable on each signed-in dashboard. After the fix, the full Edge suite passed. It verified keyboard focus for the horizontal metric lists and account navigation on all three dashboards, focus for the Hindi landing phase list, representative axe scans and no page-level horizontal overflow. Frontend type checking, zero-warning lint and the production build passed again.
+
+The optional encryption path in ops/backup-postgres.sh was exercised using OpenSSL on a disposable container and the separate rehearsal database. The publish directory contained one CMS archive. A synthetic recovery key decrypted it and pg_restore loaded it into a separately named database with matching migration checksums. No production keys or off-device service were used.
