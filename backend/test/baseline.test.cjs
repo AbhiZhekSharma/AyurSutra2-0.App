@@ -1,0 +1,665 @@
+const assert = require('node:assert/strict');
+const { createHash, randomBytes, randomUUID, scryptSync } = require('node:crypto');
+const { after, before, test } = require('node:test');
+const { createApp } = require('../dist/main');
+const { AuthService, Database, hashPassword } = require('../dist/auth/auth');
+const { AuthThrottle } = require('../dist/auth/throttle');
+const { loadConfig } = require('../dist/config');
+const { suggestSlots } = require('../dist/scheduling/slots');
+
+test('dashboard shows scoped clinical aggregates and operational admin counts', async () => {
+  const patient = await fixture('analytics-patient', 'PATIENT');
+  const doctor = await fixture('analytics-doctor', 'DOCTOR', true);
+  const pending = await fixture('analytics-pending', 'DOCTOR');
+  const unrelated = await fixture('analytics-other', 'PATIENT');
+  const admin = await fixture('analytics-admin', 'ADMIN');
+  await database.appointment.create({ data: {
+    patientId: patient.id, doctorId: doctor.id, status: 'CONFIRMED', ...interval(320, 350),
+  } });
+  const path = '/dashboard/summary';
+  await request(path, 401);
+  assert.equal((await request(path, 200, { cookie: patient.cookie })).data.appointments.CONFIRMED, 1);
+  assert.equal((await request(path, 200, { cookie: doctor.cookie })).data.appointments.CONFIRMED, 1);
+  assert.equal((await request(path, 200, { cookie: unrelated.cookie })).data.appointments.CONFIRMED, 0);
+  assert.deepEqual((await request(path, 200, { cookie: pending.cookie })).data, { role: 'DOCTOR', verificationPending: true });
+  const { data } = await request(path, 200, { cookie: admin.cookie });
+  assert.deepEqual(Object.keys(data).sort(), ['activeClinics', 'pendingDoctors', 'role', 'therapyTypes', 'verifiedDoctors']);
+});
+
+test('therapy scheduling shares booking constraints, respects plan order and restricts session changes', async () => {
+  const doctor = await fixture('therapy-doctor', 'DOCTOR', true);
+  const patient = await fixture('therapy-patient', 'PATIENT');
+  const otherPatient = await fixture('therapy-other-patient', 'PATIENT');
+  const appointment = await database.appointment.create({ data: {
+    doctorId: doctor.id, patientId: patient.id, status: 'CONFIRMED', ...interval(1100, 1130),
+  } });
+  const plan = (await request('/care', 201, {
+    cookie: doctor.cookie, body: { appointmentId: appointment.id, title: 'Synthetic therapy plan' },
+  })).data;
+  const therapy = await database.therapyType.create({ data: { name: `Synthetic therapy ${runId}`, phase: 'PRADHANAKARMA', durationMinutes: 30 } });
+  const earlier = await database.therapyType.create({ data: { name: `Synthetic preparation ${runId}`, phase: 'PURVAKARMA', durationMinutes: 30 } });
+  await request('/appointments/availability', 201, { cookie: doctor.cookie, body: interval(1140, 1320) });
+  const slots = `/care/${plan.id}/therapy-slots?therapyTypeId=${therapy.id}`;
+  await request(slots, 403, { cookie: patient.cookie });
+  const available = (await request(slots, 200, { cookie: doctor.cookie })).data.slots;
+  assert.ok(available.some((slot) => slot.startsAt === interval(1170, 1200).startsAt));
+  const path = `/care/${plan.id}/sessions`;
+  const schedule = (status, type, window, gap = 0) => request(path, status, {
+    cookie: doctor.cookie, body: { therapyTypeId: type.id, minimumGapMinutes: gap, ...window },
+  });
+  const race = await Promise.all([
+    schedule(undefined, therapy, interval(1170, 1200)),
+    request('/appointments', undefined, { cookie: otherPatient.cookie, body: { doctorId: doctor.id, ...interval(1170, 1200) } }),
+  ]);
+  assert.deepEqual(race.map(({ status }) => status).sort(), [201, 409]);
+  const session = race[0].status === 201 ? race[0].data : (await schedule(201, therapy, interval(1200, 1230))).data;
+  await schedule(409, earlier, interval(1260, 1290));
+  await schedule(409, therapy, interval(1260, 1290), 120);
+  await request(`/appointments/${appointment.id}/status`, 409, { cookie: patient.cookie, body: { status: 'CANCELLED' } });
+  await request(`/care/${plan.id}/sessions/${session.id}/status`, 403, { cookie: patient.cookie, body: { status: 'CANCELLED' } });
+  const journey = (await request('/care', 200, { cookie: patient.cookie })).data[0];
+  assert.ok(journey.sessions.some((entry) => entry.id === session.id));
+  const visits = (await request('/appointments', 200, { cookie: patient.cookie })).data;
+  assert.ok(visits.every((entry) => entry.id !== session.reservationId));
+  await request(`/care/${plan.id}/sessions/${session.id}/status`, 201, { cookie: doctor.cookie, body: { status: 'CANCELLED' } });
+  await request(`/appointments/${appointment.id}/status`, 201, { cookie: patient.cookie, body: { status: 'CANCELLED' } });
+});
+
+test('assigned care participants can share milestones, reports and clinical records while admins and other users are denied', async () => {
+  const doctor = await fixture('journey-doctor', 'DOCTOR', true);
+  const patient = await fixture('journey-patient', 'PATIENT');
+  const other = await fixture('journey-unrelated', 'PATIENT');
+  const admin = await fixture('journey-admin', 'ADMIN');
+  const appointment = await database.appointment.create({ data: {
+    doctorId: doctor.id, patientId: patient.id, status: 'CONFIRMED', ...interval(1050, 1080),
+  } });
+  const body = { appointmentId: appointment.id, title: 'Synthetic journey' };
+  await request('/care', 403, { cookie: patient.cookie, body });
+  await request('/care', 403, { cookie: admin.cookie });
+  const plan = (await request('/care', 201, { cookie: doctor.cookie, body })).data;
+  await request('/care', 409, { cookie: doctor.cookie, body });
+  const milestone = (await request(`/care/${plan.id}/milestones`, 201, {
+    cookie: doctor.cookie, body: { title: 'Synthetic milestone', phase: 'PURVAKARMA' },
+  })).data;
+  const complete = `/care/${plan.id}/milestones/${milestone.id}/complete`;
+  await request(complete, 403, { cookie: patient.cookie, body: {} });
+  await request(complete, 201, { cookie: doctor.cookie, body: {} });
+  const symptom = { description: 'Synthetic symptom report' };
+  await request(`/care/${plan.id}/symptoms`, 404, { cookie: other.cookie, body: symptom });
+  await request(`/care/${plan.id}/symptoms`, 201, { cookie: patient.cookie, body: symptom });
+  const observation = { title: 'Synthetic observation', narrative: 'Synthetic narrative' };
+  const prescription = { medication: 'Synthetic entry', dose: 'Test placeholder', instructions: 'Synthetic instructions' };
+  const record = `/care/${plan.id}/observations`;
+  const issue = `/care/${plan.id}/prescriptions`;
+  await request(record, 403, { cookie: patient.cookie, body: observation });
+  await request(issue, 403, { cookie: admin.cookie, body: prescription });
+  await request(record, 201, { cookie: doctor.cookie, body: observation });
+  const issued = (await request(issue, 201, { cookie: doctor.cookie, body: prescription })).data;
+  const reminder = { prescriptionId: issued.id, remindAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() };
+  await request('/notifications/medication-reminders', 404, { cookie: other.cookie, body: reminder });
+  const firstReminder = (await request('/notifications/medication-reminders', 201, { cookie: patient.cookie, body: reminder })).data;
+  const repeated = (await request('/notifications/medication-reminders', 201, { cookie: patient.cookie, body: reminder })).data;
+  assert.equal(firstReminder.id, repeated.id);
+  const inbox = (await request('/notifications', 200, { cookie: patient.cookie })).data;
+  assert.ok(inbox.recent.some(({ kind }) => kind === 'PRESCRIPTION_AVAILABLE'));
+  assert.ok(inbox.upcoming.some(({ id }) => id === firstReminder.id));
+  await request(`/notifications/${firstReminder.id}/read`, 404, { cookie: other.cookie, body: {} });
+  await request(`/notifications/${firstReminder.id}/read`, 204, { cookie: patient.cookie, body: {} });
+  assert.equal((await request('/notifications', 200, { cookie: patient.cookie })).data.upcoming.length, 0);
+  assert.deepEqual((await request('/care', 200, { cookie: other.cookie })).data, []);
+  const visible = (await request('/care', 200, { cookie: patient.cookie })).data[0];
+  assert.ok(visible.milestones[0].completedAt);
+  assert.equal(visible.symptoms[0].description, symptom.description);
+  assert.equal(visible.observations[0].narrative, observation.narrative);
+  assert.equal(visible.prescriptions[0].instructions, prescription.instructions);
+  await request(`/appointments/${appointment.id}/reschedule`, 409, { cookie: patient.cookie, body: interval(1080, 1110) });
+  await request(`/appointments/${appointment.id}/status`, 201, { cookie: patient.cookie, body: { status: 'CANCELLED' } });
+  await request(`/care/${plan.id}/symptoms`, 404, { cookie: patient.cookie, body: symptom });
+  assert.equal((await request('/care', 200, { cookie: patient.cookie })).data[0].appointment.status, 'CANCELLED');
+});
+
+const origin = 'http://localhost:8080';
+const password = randomUUID();
+const runId = randomUUID();
+let app;
+let apiUrl;
+let database;
+let passwordHash;
+
+before(async () => {
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+  const target = testDatabaseUrl && URL.canParse(testDatabaseUrl) ? new URL(testDatabaseUrl) : null;
+  if (
+    process.env.NODE_ENV === 'production' || !target ||
+    !['postgresql:', 'postgres:'].includes(target.protocol) ||
+    !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) ||
+    target.pathname !== '/ayursutra_test' || target.search || target.hash
+  ) {
+    throw new Error('TEST_DATABASE_URL must point to the dedicated local ayursutra_test database without URL options');
+  }
+  process.env.DATABASE_URL = testDatabaseUrl;
+  process.env.APP_ORIGIN = origin;
+  app = await createApp();
+  await app.listen(0, '127.0.0.1');
+  apiUrl = `${await app.getUrl()}/api/v1`;
+  database = app.get(Database);
+  await database.$queryRaw`SELECT 1 FROM "User" LIMIT 1`;
+  passwordHash = await hashPassword(password);
+});
+
+after(async () => app?.close());
+
+function testEmail(label) {
+  return `${label}-${runId}@example.test`;
+}
+
+async function csrfHeaders(session) {
+  const response = await fetch(`${apiUrl}/auth/csrf`, { headers: session ? { Cookie: session } : {} });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const cookie = response.headers.get('set-cookie');
+  assert.ok(cookie?.startsWith('ayursutra_csrf=') && cookie.includes('HttpOnly'));
+  const { token } = await response.json();
+  return { Cookie: [session, cookie.split(';')[0]].filter(Boolean).join('; '), 'X-CSRF-Token': token };
+}
+
+async function request(path, status, { body, cookie, requestOrigin = origin, method = body === undefined ? 'GET' : 'POST' } = {}) {
+  const requestHeaders = body === undefined ? (cookie ? { Cookie: cookie } : {}) : await csrfHeaders(cookie);
+  const response = await fetch(`${apiUrl}${path}`, {
+    method,
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json', Origin: requestOrigin }),
+      ...requestHeaders,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = response.status === 204 ? undefined : await response.json();
+  if (status !== undefined) assert.equal(response.status, status, path);
+  return { status: response.status, headers: response.headers, data };
+}
+
+async function login(email) {
+  const response = await request('/auth/login', 200, { body: { email, password } });
+  const setCookie = response.headers.get('set-cookie');
+  assert.ok(setCookie?.startsWith('ayursutra_session='));
+  assert.ok(setCookie.includes('HttpOnly'));
+  assert.ok(setCookie.includes('SameSite=Strict'));
+  return { cookie: setCookie.split(';')[0], user: response.data };
+}
+
+async function fixture(label, role, verified = false) {
+  const user = await database.user.create({
+    data: { email: testEmail(label), role, passwordHash, verifiedAt: verified ? new Date() : null },
+    select: { id: true, email: true, role: true, verifiedAt: true },
+  });
+  const token = randomBytes(32).toString('hex');
+  await database.session.create({
+    data: { userId: user.id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: new Date(Date.now() + 3600000) },
+  });
+  return { id: user.id, cookie: `ayursutra_session=${token}`, user };
+}
+
+function interval(startMinute, endMinute) {
+  const tomorrow = new Date();
+  tomorrow.setUTCHours(24, 0, 0, 0);
+  return {
+    startsAt: new Date(+tomorrow + startMinute * 60_000).toISOString(),
+    endsAt: new Date(+tomorrow + endMinute * 60_000).toISOString(),
+  };
+}
+
+test('database health and patient registration, login, session lookup and logout', async () => {
+  const health = await request('/health', 200);
+  assert.equal(health.data.database, 'up');
+  await request('/auth/me', 401);
+  const email = testEmail('registration');
+  await request('/auth/register', 403, { body: { email, password }, requestOrigin: 'http://localhost:8081' });
+  const registered = await request('/auth/register', 201, { body: { email, password } });
+  assert.equal(registered.data.role, 'PATIENT');
+  const { cookie, user } = await login(email);
+  assert.equal(user.id, registered.data.id);
+  assert.equal((await request('/auth/me', 200, { cookie })).data.id, user.id);
+  await request('/auth/logout', 204, { cookie, body: {} });
+  await request('/auth/me', 401, { cookie });
+  await request('/auth/logout', 204, { body: {} });
+});
+
+test('admin verifies a doctor and patient books, doctor approves, patient cancels', async () => {
+  const admin = await fixture('workflow-admin', 'ADMIN');
+  const doctor = await fixture('workflow-doctor', 'DOCTOR');
+  const patient = await fixture('workflow-patient', 'PATIENT');
+  const window = interval(60, 180);
+  await request('/appointments/availability', 403, { cookie: doctor.cookie, body: window });
+  await request('/admin/doctors', 403, { cookie: patient.cookie });
+  await request('/appointments', 403, { cookie: admin.cookie });
+  const pending = await request('/admin/doctors', 200, { cookie: admin.cookie });
+  assert.ok(pending.data.some((entry) => entry.id === doctor.id && entry.verifiedAt === null));
+  await request(`/admin/doctors/${doctor.id}/verify`, 201, { cookie: admin.cookie, body: {} });
+  const directory = await request('/appointments/doctors', 200, { cookie: patient.cookie });
+  assert.ok(directory.data.some((entry) => entry.id === doctor.id));
+  await request('/appointments/availability', 201, { cookie: doctor.cookie, body: window });
+  const availability = await request(`/appointments/availability/${doctor.id}`, 200, { cookie: patient.cookie });
+  assert.ok(availability.data.some((entry) => entry.startsAt === window.startsAt && entry.endsAt === window.endsAt));
+
+  await request('/appointments', 409, {
+    cookie: patient.cookie, body: { doctorId: doctor.id, ...interval(30, 60) },
+  });
+  const body = { doctorId: doctor.id, ...interval(90, 120) };
+  const appointment = await request('/appointments', 201, { cookie: patient.cookie, body });
+  assert.equal(appointment.data.status, 'REQUESTED');
+  const statusPath = `/appointments/${appointment.data.id}/status`;
+  await request(statusPath, 201, { cookie: doctor.cookie, body: { status: 'CONFIRMED' } });
+  const confirmed = await request('/appointments', 200, { cookie: patient.cookie });
+  assert.ok(confirmed.data.some((entry) => entry.id === appointment.data.id && entry.status === 'CONFIRMED'));
+  await request(statusPath, 201, { cookie: patient.cookie, body: { status: 'CANCELLED' } });
+  await request('/appointments', 201, { cookie: patient.cookie, body });
+});
+
+test('successful login upgrades a legacy password hash and preserves the credential', async () => {
+  const email = testEmail('legacy-password');
+  const salt = randomBytes(16).toString('hex');
+  const legacyHash = `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
+  const { id } = await database.user.create({ data: { email, passwordHash: legacyHash }, select: { id: true } });
+  const getHash = async () => (await database.user.findUniqueOrThrow({
+    where: { id }, select: { passwordHash: true },
+  })).passwordHash;
+  await request('/auth/login', 401, { body: { email, password: randomUUID() } });
+  assert.ok((await getHash()) === legacyHash, 'failed login must preserve the legacy hash');
+  assert.equal((await login(email)).user.id, id);
+  assert.ok(/^scrypt\$v1\$[a-f0-9]{32}\$[a-f0-9]{128}$/.test(await getHash()), 'expected versioned scrypt hash');
+  assert.equal((await login(email)).user.id, id);
+});
+
+test('startup configuration rejects invalid settings without echoing their values', () => {
+  const databaseUrl = 'postgresql://localhost/example';
+  assert.deepEqual(loadConfig({ DATABASE_URL: databaseUrl }), {
+    origin, port: 3000, secureCookies: false, csrfSecret: undefined,
+  });
+  assert.throws(() => loadConfig({ DATABASE_URL: 'not-a-database-url' }), {
+    message: 'DATABASE_URL must be a valid PostgreSQL connection URL with a database name',
+  });
+  assert.throws(() => loadConfig({ DATABASE_URL: databaseUrl, PORT: '1e3' }), /PORT must be an integer/);
+  assert.throws(() => loadConfig({ DATABASE_URL: databaseUrl, NODE_ENV: 'staging' }), /NODE_ENV must be/);
+  assert.throws(() => loadConfig({ DATABASE_URL: databaseUrl, NODE_ENV: 'production', APP_ORIGIN: origin }), /HTTPS in production/);
+  assert.throws(() => loadConfig({ DATABASE_URL: databaseUrl, APP_ORIGIN: `${origin}/portal` }), /single HTTP origin/);
+  assert.throws(() => loadConfig({ DATABASE_URL: databaseUrl, NODE_ENV: 'production', APP_ORIGIN: 'https://example.test' }), /CSRF_SECRET/);
+});
+
+test('request DTOs reject extra fields, malformed JSON and incorrect value types', async () => {
+  const email = testEmail('strict-registration');
+  await request('/auth/register', 400, { body: { email, password, role: 'ADMIN' } });
+  await request('/auth/register', 201, { body: { email, password } });
+  const malformed = await fetch(`${apiUrl}/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, ...await csrfHeaders() }, body: '{syntheticSecret',
+  });
+  assert.equal(malformed.status, 400);
+  assert.deepEqual(await malformed.json(), { statusCode: 400, message: 'Bad Request' });
+  const admin = await fixture('strict-admin', 'ADMIN');
+  await request('/admin/invitations', 400, {
+    cookie: admin.cookie, body: { email: testEmail('strict-doctor'), role: 'DOCTOR', verified: 'false' },
+  });
+  const doctor = await fixture('strict-availability', 'DOCTOR', true);
+  await request('/appointments/availability', 400, {
+    cookie: doctor.cookie, body: { ...interval(60, 180), startsAt: '2040-02-31T01:00:00.000Z' },
+  });
+});
+
+test('mutations require the configured origin and a CSRF token for the current session', async () => {
+  const patient = await fixture('csrf-patient', 'PATIENT');
+  const logout = async (headers) => (await fetch(`${apiUrl}/auth/logout`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: '{}',
+  })).status;
+
+  assert.equal(await logout({ Origin: origin, Cookie: patient.cookie }), 403);
+  const headers = await csrfHeaders(patient.cookie);
+  assert.equal(await logout(headers), 403);
+  assert.equal(await logout({ ...headers, Origin: 'http://localhost:8081' }), 403);
+  const anonymous = await csrfHeaders();
+  assert.equal(await logout({ ...anonymous, Origin: origin, Cookie: `${patient.cookie}; ${anonymous.Cookie}` }), 403);
+  assert.equal(await logout({ ...headers, Origin: origin, 'X-CSRF-Token': 'invalid' }), 403);
+  await request('/auth/me', 200, { cookie: patient.cookie });
+  assert.equal(await logout({ ...headers, Origin: origin }), 204);
+
+  const preflight = (requestOrigin) => fetch(`${apiUrl}/auth/login`, {
+    method: 'OPTIONS', headers: {
+      Origin: requestOrigin,
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'Content-Type, X-CSRF-Token',
+    },
+  });
+  const accepted = await preflight(origin);
+  assert.equal(accepted.status, 204);
+  assert.equal(accepted.headers.get('access-control-allow-origin'), origin);
+  assert.equal((await preflight('http://localhost:8081')).headers.get('access-control-allow-origin'), null);
+});
+
+test('unexpected application errors return a generic HTTP 500 response', async () => {
+  const auth = app.get(AuthService);
+  const originalLogin = auth.login;
+  auth.login = async () => { throw new Error('Synthetic private error detail'); };
+  try {
+    const response = await request('/auth/login', 500, { body: { email: testEmail('internal-error'), password } });
+    assert.deepEqual(response.data, { statusCode: 500, message: 'Internal Server Error' });
+  } finally {
+    auth.login = originalLogin;
+  }
+});
+
+test('login throttles repeated attempts for an account and preserves other accounts', async () => {
+  const email = testEmail('limited-login');
+  await request('/auth/register', 201, { body: { email, password } });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await request('/auth/login', 401, { body: { email, password: randomUUID() } });
+  }
+  const response = await request('/auth/login', 429, { body: { email: email.toUpperCase(), password } });
+  assert.ok(response.data.retryAfterSeconds > 0 && response.data.retryAfterSeconds <= 300);
+  const other = await fixture('limited-login-independent', 'PATIENT');
+  assert.notEqual(other.user.email, email);
+});
+
+test('all-device logout revokes only the authenticated user and cleanup deletes expired sessions', async () => {
+  const patient = await fixture('logout-all-patient', 'PATIENT');
+  const otherSession = await login(patient.user.email);
+  const unrelated = await fixture('logout-all-unrelated', 'PATIENT');
+  const expired = await database.session.create({ data: {
+    userId: unrelated.id, expiresAt: new Date(Date.now() - 60_000), tokenHash: randomUUID(),
+  } });
+  await app.get(AuthService).purgeExpiredSessions();
+  assert.equal(await database.session.count({ where: { id: expired.id } }), 0);
+  await request('/auth/me', 200, { cookie: unrelated.cookie });
+  await request('/auth/logout-all', 401, { body: {} });
+  await request('/auth/logout-all', 204, { body: {}, cookie: patient.cookie });
+  await request('/auth/me', 401, { cookie: patient.cookie });
+  await request('/auth/me', 401, { cookie: otherSession.cookie });
+  await request('/auth/me', 200, { cookie: unrelated.cookie });
+});
+
+test('auth rate limits bound registration and login separately by socket address', () => {
+  const throttle = new AuthThrottle();
+  const firstAddress = '192.0.2.1';
+  const secondAddress = '192.0.2.2';
+  const isRateLimited = (error) => error.getStatus() === 429;
+  for (let attempt = 0; attempt < 12; attempt += 1) throttle.register(firstAddress);
+  assert.throws(() => throttle.register(firstAddress), isRateLimited);
+  throttle.register(secondAddress);
+  for (let attempt = 0; attempt < 60; attempt += 1) throttle.login(firstAddress, testEmail(`address-${attempt}`));
+  assert.throws(() => throttle.login(firstAddress, testEmail('address-over-limit')), isRateLimited);
+  throttle.login(secondAddress, testEmail('address-over-limit'));
+});
+
+test('only admins issue one-time, expiring elevated-account invitations', async () => {
+  const admin = await fixture('invite-admin', 'ADMIN');
+  const patient = await fixture('invite-patient', 'PATIENT');
+  const email = testEmail('invite-doctor');
+  const body = { email, role: 'DOCTOR' };
+  await request('/admin/invitations', 401, { body });
+  await request('/admin/invitations', 403, { cookie: patient.cookie, body });
+  const issue = (invitation) => request('/admin/invitations', 201, { cookie: admin.cookie, body: invitation });
+  const accept = (token, status) => request('/auth/invitations/accept', status, { body: { token, password } });
+  const original = await issue(body);
+  await request('/auth/register', 409, { body: { email, password } });
+  const fresh = await issue(body);
+  assert.equal(fresh.headers.get('cache-control'), 'no-store');
+  await accept(original.data.token, 400);
+  const outcomes = await Promise.all([accept(fresh.data.token), accept(fresh.data.token)]);
+  assert.deepEqual(outcomes.map(({ status }) => status).sort(), [201, 400]);
+  const accepted = outcomes.find(({ status }) => status === 201).data;
+  assert.equal(accepted.role, 'DOCTOR');
+  assert.equal(accepted.verifiedAt, null);
+  const doctor = await login(email);
+  await request('/appointments/availability', 403, { cookie: doctor.cookie, body: interval(60, 120) });
+
+  const adminEmail = testEmail('invited-admin');
+  const newAdmin = await issue({ email: adminEmail, role: 'ADMIN' });
+  assert.equal((await accept(newAdmin.data.token, 201)).data.role, 'ADMIN');
+  await request('/admin/doctors', 200, { cookie: (await login(adminEmail)).cookie });
+  await request('/admin/invitations', 409, { cookie: admin.cookie, body: { email: patient.user.email, role: 'ADMIN' } });
+
+  const expiredEmail = testEmail('expired-invite');
+  const expired = await issue({ email: expiredEmail, role: 'DOCTOR' });
+  await database.accountInvitation.update({ where: { email: expiredEmail }, data: { expiresAt: new Date(0) } });
+  await accept(expired.data.token, 400);
+
+  const newIssuer = await fixture('suspended-issuer', 'ADMIN');
+  const revoked = await request('/admin/invitations', 201, {
+    cookie: newIssuer.cookie, body: { email: testEmail('revoked-invite'), role: 'DOCTOR' },
+  });
+  await request(`/admin/users/${newIssuer.id}/suspend`, 201, { cookie: admin.cookie, body: {} });
+  await accept(revoked.data.token, 400);
+});
+
+test('suspension revokes sessions and account actions leave append-only audit events', async () => {
+  const admin = await fixture('audit-admin', 'ADMIN');
+  const doctor = await fixture('audit-doctor', 'DOCTOR');
+  const adminAction = (path, status) => request(path, status, { cookie: admin.cookie, body: {} });
+  await request('/admin/audit', 403, { cookie: doctor.cookie });
+  await adminAction(`/admin/doctors/${doctor.id}/verify`, 201);
+  await adminAction(`/admin/users/${doctor.id}/suspend`, 201);
+  await request('/auth/me', 401, { cookie: doctor.cookie });
+  await request('/auth/login', 401, { body: { email: doctor.user.email, password } });
+  await adminAction(`/admin/users/${doctor.id}/reactivate`, 201);
+  await request('/auth/me', 401, { cookie: doctor.cookie });
+  await request('/auth/me', 200, { cookie: (await login(doctor.user.email)).cookie });
+  const report = await request('/admin/audit', 200, { cookie: admin.cookie });
+  for (const event of ['DOCTOR_VERIFIED', 'ACCOUNT_SUSPENDED', 'ACCOUNT_REACTIVATED', 'LOGIN_FAILED', 'LOGIN_SUCCEEDED']) {
+    assert.ok(report.data.some((entry) => entry.action === event && entry.subjectId === doctor.id));
+  }
+  assert.ok(report.data.every((entry) => Object.keys(entry).sort().join(',') === 'action,actorId,createdAt,id,subjectId'));
+  const entryId = report.data.find((entry) => entry.subjectId === doctor.id).id;
+  await assert.rejects(database.auditLog.update({ where: { id: entryId }, data: { subjectId: null } }), /append-only/);
+});
+
+test('unrelated patients and practitioners cannot read or alter another appointment', async () => {
+  const assignedDoctor = await fixture('assignment-doctor', 'DOCTOR', true);
+  const otherDoctor = await fixture('assignment-other-doctor', 'DOCTOR', true);
+  const assignedPatient = await fixture('assignment-patient', 'PATIENT');
+  const otherPatient = await fixture('assignment-other-patient', 'PATIENT');
+  const row = await database.appointment.create({ data: {
+    doctorId: assignedDoctor.id, patientId: assignedPatient.id, ...interval(540, 570),
+  } });
+
+  for (const unrelated of [otherDoctor, otherPatient]) {
+    const appointments = await request('/appointments', 200, { cookie: unrelated.cookie });
+    assert.ok(appointments.data.every((entry) => entry.id !== row.id));
+    await request(`/appointments/${row.id}/status`, 404, { cookie: unrelated.cookie, body: { status: 'CANCELLED' } });
+  }
+  assert.equal((await database.appointment.findUniqueOrThrow({ where: { id: row.id } })).status, 'REQUESTED');
+});
+
+test('concurrent API requests allow only one booking per doctor or patient', async () => {
+  const firstDoctor = await fixture('race-doctor-first', 'DOCTOR', true);
+  const secondDoctor = await fixture('race-doctor-second', 'DOCTOR', true);
+  const firstPatient = await fixture('race-patient-first', 'PATIENT');
+  const secondPatient = await fixture('race-patient-second', 'PATIENT');
+  const window = interval(240, 360);
+  for (const doctor of [firstDoctor, secondDoctor]) {
+    await request('/appointments/availability', 201, { cookie: doctor.cookie, body: window });
+  }
+
+  const book = (patient, doctor, slot) => request('/appointments', undefined, {
+    cookie: patient.cookie, body: { doctorId: doctor.id, ...slot },
+  });
+  const doctorSlot = interval(240, 270);
+  const doctorRace = await Promise.all([
+    book(firstPatient, firstDoctor, doctorSlot), book(secondPatient, firstDoctor, doctorSlot),
+  ]);
+  assert.deepEqual(doctorRace.map(({ status }) => status).sort(), [201, 409]);
+
+  const patientSlot = interval(270, 300);
+  const patientRace = await Promise.all([
+    book(firstPatient, firstDoctor, patientSlot), book(firstPatient, secondDoctor, patientSlot),
+  ]);
+  assert.deepEqual(patientRace.map(({ status }) => status).sort(), [201, 409]);
+});
+
+test('PostgreSQL independently enforces appointment overlap and positive intervals', async () => {
+  const firstDoctor = await fixture('constraints-doctor-first', 'DOCTOR', true);
+  const secondDoctor = await fixture('constraints-doctor-second', 'DOCTOR', true);
+  const firstPatient = await fixture('constraints-patient-first', 'PATIENT');
+  const secondPatient = await fixture('constraints-patient-second', 'PATIENT');
+  const slot = interval(420, 450);
+  const row = { doctorId: firstDoctor.id, patientId: firstPatient.id, ...slot };
+  await database.appointment.create({ data: row });
+  await assert.rejects(database.appointment.create({ data: { ...row, patientId: secondPatient.id } }), /Appointment_no_doctor_overlap/);
+  await assert.rejects(database.appointment.create({ data: { ...row, doctorId: secondDoctor.id } }), /Appointment_no_patient_overlap/);
+  await assert.rejects(database.appointment.create({ data: { ...row, endsAt: slot.startsAt } }), /Appointment_positive_interval/);
+  await assert.rejects(database.availability.create({
+    data: { doctorId: firstDoctor.id, startsAt: slot.startsAt, endsAt: slot.startsAt },
+  }), /Availability_positive_interval/);
+  await database.appointment.create({ data: { ...row, status: 'CANCELLED' } });
+  await database.appointment.create({ data: { ...row, ...interval(450, 480) } });
+});
+
+test('patients and doctors can save their own profiles without granting access or affiliation', async () => {
+  const patient = await fixture('profile-patient', 'PATIENT');
+  const otherPatient = await fixture('profile-patient-other', 'PATIENT');
+  const doctor = await fixture('profile-doctor', 'DOCTOR');
+  const admin = await fixture('profile-admin', 'ADMIN');
+  const patientBody = { displayName: '  Synthetic Patient  ', timeZone: 'Asia/Kolkata', phone: '+12025550119' };
+  const doctorBody = {
+    displayName: 'Synthetic Practitioner', credentialReference: 'Synthetic verification reference',
+    specializations: ['Panchakarma'], languages: ['hi', 'en'], bio: 'Synthetic profile',
+    consultationMinutes: 45, consultationFeeMinor: 0, consultationFeeCurrency: 'INR',
+  };
+
+  await request('/profiles/patient', 401);
+  await request('/profiles/patient', 403, { cookie: admin.cookie });
+  await request('/profiles/patient', 403, { cookie: doctor.cookie });
+  assert.equal((await request('/profiles/patient', 200, { cookie: patient.cookie })).data.profile, null);
+  const put = (path, status, cookie, body) => request(path, status, { cookie, body, method: 'PUT' });
+  await put('/profiles/patient', 400, patient.cookie, { ...patientBody, userId: otherPatient.id });
+  await put('/profiles/patient', 400, patient.cookie, { ...patientBody, timeZone: 'Invalid/TimeZone' });
+  const savedPatient = await put('/profiles/patient', 200, patient.cookie, patientBody);
+  assert.equal(savedPatient.headers.get('cache-control'), 'no-store');
+  assert.equal(savedPatient.data.userId, patient.id);
+  assert.equal(savedPatient.data.displayName, 'Synthetic Patient');
+  assert.equal(savedPatient.data.phone, patientBody.phone);
+  assert.equal((await request('/profiles/patient', 200, { cookie: otherPatient.cookie })).data.profile, null);
+  assert.equal((await put('/profiles/patient', 200, patient.cookie, { ...patientBody, phone: null })).data.phone, null);
+
+  await put('/profiles/doctor', 403, patient.cookie, doctorBody);
+  await put('/profiles/doctor', 400, doctor.cookie, { ...doctorBody, verifiedAt: new Date().toISOString() });
+  await put('/profiles/doctor', 400, doctor.cookie, { ...doctorBody, consultationFeeCurrency: null });
+  await put('/profiles/doctor', 400, doctor.cookie, { ...doctorBody, clinicId: randomUUID() });
+  const savedDoctor = await put('/profiles/doctor', 200, doctor.cookie, doctorBody);
+  assert.equal(savedDoctor.data.consultationMinutes, 45);
+  assert.equal(savedDoctor.data.consultationFeeMinor, 0);
+  assert.equal(savedDoctor.data.clinicId, null);
+  const listed = await request('/appointments/doctors', 200, { cookie: patient.cookie });
+  assert.ok(listed.data.every((entry) => entry.id !== doctor.id));
+});
+
+test('clinic and therapy configuration is admin-only and preserves resource and profile boundaries', async () => {
+  const admin = await fixture('catalog-admin', 'ADMIN');
+  const patient = await fixture('catalog-patient', 'PATIENT');
+  const doctor = await fixture('catalog-doctor', 'DOCTOR', true);
+  const name = `Training clinic ${runId}`;
+  const clinicBody = { name, timeZone: 'Asia/Kolkata' };
+  const create = (path, status, body) => request(`/catalog/${path}`, status, { cookie: admin.cookie, body });
+  const put = (path, status, body, cookie = admin.cookie) => request(`/catalog/${path}`, status, { cookie, body, method: 'PUT' });
+
+  await request('/catalog/clinics', 401);
+  await request('/catalog/clinics', 403, { cookie: patient.cookie, body: clinicBody });
+  const clinic = (await create('clinics', 201, clinicBody)).data;
+  const other = (await create('clinics', 201, { ...clinicBody, name: `Other ${name}` })).data;
+  await put(`clinics/${clinic.id}`, 200, { ...clinicBody, name: `${name} updated` });
+  const room = (await create(`clinics/${clinic.id}/rooms`, 201, { name: 'Assessment room' })).data;
+  await create(`clinics/${clinic.id}/rooms`, 409, { name: 'Assessment room' });
+  await put(`clinics/${other.id}/rooms/${room.id}`, 404, { name: 'Incorrect clinic room' });
+  await put(`clinics/${clinic.id}/rooms/${room.id}`, 200, { name: 'Consultation room' });
+  const resource = (await create(`clinics/${clinic.id}/resources`, 201, { name: 'Synthetic equipment' })).data;
+  await put(`clinics/${clinic.id}/resources/${resource.id}`, 200, { name: 'Synthetic resource' });
+
+  const therapy = { name: `Synthetic therapy ${runId}`, phase: 'PURVAKARMA', durationMinutes: 30 };
+  await create('therapies', 400, { ...therapy, durationMinutes: 0 });
+  await request('/catalog/therapies', 403, { cookie: doctor.cookie, body: therapy });
+  const createdTherapy = (await create('therapies', 201, therapy)).data;
+  await put(`therapies/${createdTherapy.id}`, 200, { ...therapy, durationMinutes: 45 });
+  const therapies = await request('/catalog/therapies', 200, { cookie: patient.cookie });
+  assert.ok(therapies.data.some((entry) => entry.id === createdTherapy.id && entry.durationMinutes === 45));
+
+  const profileBody = { displayName: 'Synthetic Practitioner', consultationMinutes: 30, specializations: [], languages: ['en'] };
+  await request('/profiles/doctor', 200, { cookie: doctor.cookie, method: 'PUT', body: profileBody });
+  await put(`doctors/${doctor.id}/clinic`, 403, { clinicId: clinic.id }, doctor.cookie);
+  await put(`doctors/${doctor.id}/clinic`, 200, { clinicId: clinic.id });
+  const saved = await request('/profiles/doctor', 200, { cookie: doctor.cookie, method: 'PUT', body: profileBody });
+  assert.equal(saved.data.clinicId, clinic.id);
+
+  const catalog = await request('/catalog/clinics', 200, { cookie: admin.cookie });
+  assert.equal(catalog.data.find((entry) => entry.id === clinic.id).resources[0].id, resource.id);
+  const patientCatalog = await request('/catalog/clinics', 200, { cookie: patient.cookie });
+  assert.equal(patientCatalog.data.find((entry) => entry.id === clinic.id).resources, undefined);
+});
+
+test('ported slot suggestions honor half-open conflicts, deduplicate and respect the search floor', () => {
+  assert.deepEqual(suggestSlots([{ start: 0, end: 60 }], [{ start: 20, end: 40 }], 20, 20, 0), [{ start: 0, end: 20 }, { start: 40, end: 60 }]);
+  assert.deepEqual(suggestSlots([{ start: 0, end: 20 }, { start: 0, end: 20 }], [], 20, 10, 0), [{ start: 0, end: 20 }]);
+  assert.deepEqual(suggestSlots([{ start: 0, end: 20 }], [], 20, 10, 1), []);
+  assert.throws(() => suggestSlots([], [], 0, 10, 0), /Invalid scheduling parameters/);
+});
+
+test('slots, booking and rescheduling share doctor, patient and resource conflict rules', async () => {
+  const firstDoctor = await fixture('slot-first-doctor', 'DOCTOR', true);
+  const secondDoctor = await fixture('slot-second-doctor', 'DOCTOR', true);
+  const firstPatient = await fixture('slot-first-patient', 'PATIENT');
+  const secondPatient = await fixture('slot-second-patient', 'PATIENT');
+  const clinic = await database.clinic.create({ data: { name: `Scheduling ${runId}`, timeZone: 'Asia/Kolkata' } });
+  const room = await database.clinicRoom.create({ data: { clinicId: clinic.id, name: 'Shared room' } });
+  const resource = await database.clinicResource.create({ data: { clinicId: clinic.id, name: 'Shared resource' } });
+  const body = { ...interval(660, 840), timeZone: 'Asia/Kolkata', roomId: room.id, resourceId: resource.id };
+  await request('/appointments/availability', 403, { cookie: firstDoctor.cookie, body });
+  for (const doctor of [firstDoctor, secondDoctor]) {
+    await database.doctorProfile.create({ data: { userId: doctor.id, displayName: 'Scheduling Practitioner', clinicId: clinic.id, consultationMinutes: 30 } });
+  }
+  assert.equal((await request('/appointments/availability/options', 200, { cookie: firstDoctor.cookie })).data.rooms[0].id, room.id);
+  const window = (await request('/appointments/availability', 201, { cookie: firstDoctor.cookie, body })).data;
+  const extra = (await request('/appointments/availability', 201, {
+    cookie: firstDoctor.cookie, body: { ...body, ...interval(900, 960) },
+  })).data;
+  await request(`/appointments/availability/${extra.id}`, 404, { cookie: secondDoctor.cookie, method: 'PUT', body });
+  await request(`/appointments/availability/${extra.id}`, 200, { cookie: firstDoctor.cookie, method: 'PUT', body: { ...body, ...interval(900, 990) } });
+  await request(`/appointments/availability/${extra.id}`, 204, { cookie: firstDoctor.cookie, method: 'DELETE', body: {} });
+  await request('/appointments/availability', 201, { cookie: secondDoctor.cookie, body });
+
+  const book = (patient, doctor, slot, status) => request('/appointments', status, { cookie: patient.cookie, body: { doctorId: doctor.id, ...slot } });
+  const original = (await book(firstPatient, firstDoctor, interval(660, 690), 201)).data;
+  assert.equal(original.roomId, room.id);
+  assert.equal(original.resourceId, resource.id);
+  await request(`/appointments/availability/${window.id}`, 409, { cookie: firstDoctor.cookie, method: 'DELETE', body: {} });
+  await book(secondPatient, secondDoctor, interval(660, 690), 409);
+  const available = (await request(`/appointments/doctors/${secondDoctor.id}/slots`, 200, { cookie: secondPatient.cookie })).data.slots;
+  assert.ok(!available.some((slot) => slot.startsAt === original.startsAt));
+  assert.ok(available.some((slot) => slot.startsAt === interval(690, 720).startsAt));
+  await request(`/appointments/doctors/${firstDoctor.id}/slots?appointmentId=${original.id}`, 404, { cookie: secondPatient.cookie });
+  const reschedulingSlots = (await request(`/appointments/doctors/${firstDoctor.id}/slots?appointmentId=${original.id}`, 200, { cookie: firstPatient.cookie })).data.slots;
+  assert.ok(reschedulingSlots.some((slot) => slot.startsAt === original.startsAt));
+
+  await request(`/appointments/${original.id}/status`, 201, { cookie: firstDoctor.cookie, body: { status: 'CONFIRMED' } });
+  await request(`/appointments/${original.id}/reschedule`, 404, { cookie: secondPatient.cookie, body: interval(690, 720) });
+  const moved = (await request(`/appointments/${original.id}/reschedule`, 201, { cookie: firstPatient.cookie, body: interval(690, 720) })).data;
+  assert.equal(moved.id, original.id);
+  assert.equal(moved.status, 'REQUESTED');
+  await request(`/appointments/${original.id}/reschedule`, 404, { cookie: secondDoctor.cookie, body: interval(750, 780) });
+  await request(`/appointments/doctors/${secondDoctor.id}/slots?appointmentId=${original.id}`, 404, { cookie: secondDoctor.cookie });
+  const practitionerSlots = (await request(`/appointments/doctors/${firstDoctor.id}/slots?appointmentId=${original.id}`, 200, { cookie: firstDoctor.cookie })).data.slots;
+  assert.ok(practitionerSlots.some((slot) => slot.startsAt === interval(750, 780).startsAt));
+  const practitionerMove = (await request(`/appointments/${original.id}/reschedule`, 201, { cookie: firstDoctor.cookie, body: interval(750, 780) })).data;
+  assert.equal(practitionerMove.patientId, firstPatient.id);
+  assert.equal(practitionerMove.status, 'REQUESTED');
+  assert.ok(await database.notification.count({ where: { userId: firstPatient.id, kind: 'APPOINTMENT_CHANGED' } }));
+  await request(`/appointments/${moved.id}/status`, 400, { cookie: firstDoctor.cookie, body: { status: 'REJECTED' } });
+  await request(`/appointments/${moved.id}/status`, 201, { cookie: firstDoctor.cookie, body: { status: 'REJECTED', reason: 'Synthetic scheduling conflict' } });
+  const rejected = await database.appointment.findUniqueOrThrow({ where: { id: moved.id } });
+  assert.equal(rejected.closureKind, 'REJECTED');
+  assert.equal(rejected.closureReason, 'Synthetic scheduling conflict');
+
+  const race = await Promise.all([
+    book(firstPatient, firstDoctor, interval(720, 750)), book(secondPatient, secondDoctor, interval(720, 750)),
+  ]);
+  assert.deepEqual(race.map(({ status }) => status).sort(), [201, 409]);
+  const existing = race.find(({ status }) => status === 201).data;
+  const other = existing.doctorId === firstDoctor.id ? { doctor: secondDoctor, patient: secondPatient } : { doctor: firstDoctor, patient: firstPatient };
+  const conflict = { doctorId: other.doctor.id, patientId: other.patient.id, ...interval(720, 750) };
+  await assert.rejects(database.appointment.create({ data: { ...conflict, roomId: room.id } }), /Appointment_no_room_overlap/);
+  await assert.rejects(database.appointment.create({ data: { ...conflict, resourceId: resource.id } }), /Appointment_no_resource_overlap/);
+});

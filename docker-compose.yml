@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ayursutra-postgres
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ayursutra_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ayursutra_local_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-ayursutra}
+    volumes:
+      - ayursutra_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ayursutra_dev} -d ${POSTGRES_DB:-ayursutra}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ayursutra_pgdata:

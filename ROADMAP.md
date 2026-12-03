@@ -1,0 +1,86 @@
+# AyurSutra 2.0 — Development Roadmap
+
+Development follows strict sequential verification: **never accumulate unverified features**. Each phase must meet the Definition of Done in `AGENTS.md` before moving to the next.
+
+---
+
+## Phase 1: Project Context Transfer & Memory Initialization (Complete)
+- **Objective**: Inspect existing `v0.5` codebase, preserve existing docs/assets, capture complete context, identify missing materials and blockers, establish permanent project memory and Antigravity workspace rules.
+- **Acceptance Criteria**:
+  - `AGENTS.md`, `PROJECT_CONTEXT.md`, `ROADMAP.md`, `PROGRESS.md`, `SECURITY.md`, `TESTING.md` created in `AyurSutra-2.0/`.
+  - `.agents/rules/` workspace rules configured.
+  - Historical v0.1–v0.5 claims recorded as unverified.
+  - No duplicate app or unnecessary code rewrite performed.
+
+## Phase 2: Environment, Dependency & Database Baseline Verification (Complete)
+- **Objective**: Make the existing `v0.5` codebase installable, compilable, migratable, and verifiable end-to-end.
+- **Tasks**:
+  - Install `backend` and `frontend` dependencies (`npm install` / `npm ci`) and generate `backend/package-lock.json`.
+  - Provide local PostgreSQL development setup (e.g., `docker-compose.yml` for isolated dev/test DB) without touching any external/production DB.
+  - Create initial Prisma migration(s) including PostgreSQL `btree_gist` extension and `EXCLUDE USING gist` constraints preventing overlapping active bookings for doctors and patients, plus positive interval `CHECK` constraints (`endsAt > startsAt`).
+  - Fix any TypeScript compilation, Prisma client generation, ESLint, or Vite build errors in the existing `v0.5` code.
+  - Verify `GET /api/v1/health`, auth register/login/me/logout, availability creation, appointment booking/approval/cancellation, and admin doctor verification against real PostgreSQL.
+  - Add initial automated integration & concurrency tests in `tests/` or `backend/test/`.
+- **Acceptance Criteria**:
+  - `tsc --noEmit` / `npm run build` passes in both `backend` and `frontend`.
+  - Prisma migrations apply cleanly on a fresh PostgreSQL instance.
+  - Core v0.5 API workflow and double-booking concurrency tests run and pass.
+
+## Phase 3: Security Hardening, Auth Upgrades & Admin Provisioning (Complete)
+- **Objective**: Close foundational security gaps identified in `v0.5` before expanding clinical modules.
+- **Tasks**:
+  - Upgrade password hashing (`Argon2id` or explicitly parameterized `scrypt` with `N >= 16384`, `r = 8`, `p = 1` + hash format versioning).
+  - Add DTO validation (`class-validator` / `zod` + global `ValidationPipe`), strict environment variable validation at startup, and safe global exception filtering (no stack traces or PII/PHI in responses/logs).
+  - Implement authentication rate limiting / brute-force lockout, CSRF protection hardening, strict CORS configuration, and graceful session revocation (`logout` + `logout-all` + session cleanup).
+  - Implement secure admin-only account provisioning for `DOCTOR` and `ADMIN` accounts (invite/onboarding token or temporary credential reset flow), account suspension/revocation (invalidating active sessions), and immutable `AuditLog` recording.
+  - Add automated authorization, IDOR, CSRF, and rate-limiting tests.
+- **Acceptance Criteria**:
+  - Unauthenticated, cross-role, and cross-user (IDOR) requests are rejected and verified by tests.
+  - Security audit logs record sensitive auth, verification, and suspension events without logging secrets or PHI.
+
+## Phase 4: Core Domain Model, Profiles, Clinics & Constraint-Based Scheduling (Verified by build and API tests)
+- **Objective**: Bridge the gap between the minimal `v0.5` schema (`User`, `Session`, `Availability`, `Appointment`) and a global Panchakarma clinical platform.
+- **Tasks**:
+  - Expand Prisma schema: `PatientProfile`, `DoctorProfile` (credentials, specializations, languages, bio, clinic affiliation, consultation fee/duration), `Clinic`, `ClinicRoom`, `ClinicResource`, `TherapyType` (linked to `PURVAKARMA`, `PRADHANAKARMA`, `PASCHATKARMA`), and enhanced `Availability` (edit/delete, recurring or block windows, timezone metadata).
+  - Build real slot-calculation API (`GET /appointments/doctors/:id/slots`) subtracting existing active appointments/sessions and room/resource conflicts from doctor availability.
+  - Support appointment rescheduling (atomic transaction with constraint checks) and rejection/cancellation reasons.
+  - Remove hardcoded fictional doctor directory from `/` or clearly separate public verified-doctor search powered by real API data (with empty states when none exist).
+  - Remove unused Supabase client/dependencies (`@supabase/supabase-js`, `lovable-tagger`, `frontend/src/integrations/supabase/`) once confirmed unused.
+- **Acceptance Criteria**:
+  - End-to-end verified doctor discovery, real slot calculation, booking, rescheduling, approval/rejection, and cancellation work with database concurrency guarantees.
+
+## Phase 5: Panchakarma Treatment Plans, Therapy Sessions & Clinical Records (Verified locally)
+- **Objective**: Implement the full SIH25023 clinical workflow across Patient and Doctor portals.
+- **Tasks**:
+  - Implement `TreatmentPlan` (doctor-authored, patient-assigned, covering `PURVAKARMA`, `PRADHANAKARMA`, `PASCHATKARMA`), `TherapySession` (scheduled intervals, therapy type, room/resource, completion status), `TreatmentMilestone`, `ClinicalObservation`, `Prescription`, `MedicationReminder`, `SymptomReport`, and `Notification`.
+  - Implement constraint-based therapy scheduling engine respecting therapy durations, required intervals between phases/sessions, doctor/patient availability, and room/resource availability.
+  - Enforce strict doctor-patient assignment authorization for all clinical records, prescriptions, observations, and symptom logs.
+  - Enforce that admins cannot read private clinical records.
+- **Acceptance Criteria**:
+  - Full connected workflow (register -> book -> approve -> treatment plan -> therapy sessions -> completion -> clinical observation -> symptom log -> progress view -> follow-up) verified via API integration and E2E tests.
+
+## Phase 6: Premium Multi-Portal UI/UX, Internationalization & Accessibility (Local quality assurance)
+
+The 2026-11-28 iteration includes a complete botanical landing, split authentication, dedicated role navigation, live count charts and responsive mobile controls. Requirements reconciliation and remaining policy/provider-dependent work are recorded in docs/REQUIREMENTS_AUDIT.md. Practitioner rescheduling and the missing admin lifecycle UI were implemented without schema changes. Final browser evidence belongs in TESTING.md.
+- **Objective**: Elevate the minimal `/portal` shell into a production-grade healthcare interface preserving AyurSutra's green/teal identity.
+- **Tasks**:
+  - Build dedicated, responsive Patient Portal, Doctor Portal, and minimal Admin Portal with clean navigation, loading/empty/error states, and real-data Recharts visualizations (no fabricated metrics).
+  - Implement English (`en`) and Hindi (`hi`) i18n architecture, timezone-aware scheduling UI, and international phone number formatting (E.164).
+  - Audit and achieve WCAG 2.2 AA targets (contrast, keyboard navigation, focus states, ARIA labels).
+  - Replace the location-hardcoded SOS dialer with localized guidance to contact the visitor's own emergency service.
+  - Update `frontend/index.html` branding metadata (remove Lovable placeholders).
+- **Acceptance Criteria**:
+  - Responsive E2E flows pass across desktop and mobile viewports in `en` and `hi`.
+  - Accessibility checks pass without critical violations.
+
+## Phase 7: DevOps, CI/CD, Observability & Production Readiness Verification
+
+Local management, a complete DEVELOPER_HANDBOOK.md, checksum verification, dependency remediation and an isolated backup/restore drill are implemented. GitHub execution, production infrastructure and independent review remain release gates; no push or deployment has been performed.
+- **Objective**: Prepare repeatable builds, security scanning, backups, and deployment readiness.
+- **Tasks**:
+  - Multi-stage Dockerfiles for `backend` and `frontend` + production-ready reverse-proxy/TLS guidance.
+  - GitHub Actions CI pipeline (lint, typecheck, build, Prisma migrate/test, unit/integration/E2E tests, `npm audit`, secret scanning).
+  - Documented PostgreSQL backup/restore runbook and health/readiness probes (including DB connectivity check).
+  - Independent security review and final pre-release verification checklist.
+- **Acceptance Criteria**:
+  - CI pipeline passes cleanly on a clean environment; backup/restore tested; all items in `PROGRESS.md` and `SECURITY.md` verified.

@@ -1,0 +1,86 @@
+import 'reflect-metadata';
+import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { IncomingMessage, ServerResponse } from 'node:http';
+import helmet from 'helmet';
+import { AuthModule, Database } from './auth/auth';
+import { AppointmentModule } from './appointments/appointments';
+import { AdminModule } from './admin/admin';
+import { DomainModule } from './domain/domain.module';
+import { CareModule } from './care/care';
+import { NotificationsModule } from './notifications/notifications';
+import { DashboardModule } from './dashboard/dashboard';
+import { loadConfig } from './config';
+import { DatabaseUnavailableException, SafeExceptionsFilter } from './http-errors';
+import { createCsrfProtection } from './auth/csrf';
+
+@Controller('health')
+class HealthController {
+  constructor(private readonly db: Database) {}
+
+  @Get()
+  async health() {
+    try {
+      await this.db.$queryRaw`SELECT 1`;
+      return { status: 'ok', scope: 'database', database: 'up' };
+    } catch {
+      throw new DatabaseUnavailableException();
+    }
+  }
+}
+
+@Module({
+  imports: [AuthModule, AppointmentModule, AdminModule, DomainModule, CareModule, NotificationsModule, DashboardModule],
+  controllers: [HealthController],
+})
+export class AppModule {}
+
+export async function createApp(config = loadConfig()) {
+  const app = await NestFactory.create(AppModule);
+  const csrf = createCsrfProtection(config.secureCookies, config.csrfSecret);
+  app.use(helmet());
+  app.enableCors({
+    origin: (requestOrigin: string | undefined, accept: (error: Error | null, allowed: boolean) => void) =>
+      accept(null, requestOrigin === config.origin),
+    credentials: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+  });
+  app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method ?? '')) {
+      next();
+      return;
+    }
+    if (req.headers.origin !== config.origin || !csrf.accepts(req)) {
+      res.writeHead(403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ message: 'Request origin or CSRF token rejected' }));
+      return;
+    }
+    next();
+  });
+  app.useGlobalPipes(new ValidationPipe({
+    transform: true,
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    forbidUnknownValues: true,
+    disableErrorMessages: true,
+  }));
+  app.useGlobalFilters(new SafeExceptionsFilter(app.getHttpAdapter()));
+  app.setGlobalPrefix('api/v1');
+  app.getHttpAdapter().get('/api/v1/auth/csrf', csrf.issue);
+  app.enableShutdownHooks();
+  return app;
+}
+
+async function bootstrap() {
+  const config = loadConfig();
+  const app = await createApp(config);
+  await app.listen(config.port, '127.0.0.1');
+}
+
+if (require.main === module) {
+  bootstrap().catch((err) => {
+    console.error('Failed to start AyurSutra API:', err instanceof Error ? err.message : 'Unexpected error');
+    process.exitCode = 1;
+  });
+}

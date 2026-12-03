@@ -1,0 +1,57 @@
+import { useWorkflowCopy } from '@/lib/workflow-copy';
+import { useState, type FormEvent } from 'react';
+import { apiFetch } from '@/lib/api';
+
+type Invitation = { token: string; expiresAt: string };
+
+export default function AccountInvitationForm() {
+  const copy = useWorkflowCopy();
+  const [invitation, setInvitation] = useState<Invitation | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setMessage('');
+    setInvitation(null);
+    try {
+      const response = await apiFetch('/api/v1/admin/invitations', { email: form.get('email'), role: form.get('role') });
+      if (!response.ok) throw new Error(response.status === 409 ? 'An invitation cannot be issued for this account.' : 'Unable to issue an invitation. Try again.');
+      setInvitation(await response.json());
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3">
+      <h2 className="font-semibold">{copy("Invite a doctor or admin")}</h2>
+      <form onSubmit={submit} className="space-y-2">
+        <label className="block">{copy("Recipient email")}
+          <input className="block w-full rounded border p-2" type="email" name="email" autoComplete="off" required maxLength={254}/>
+        </label>
+        <label className="block">{copy("Role")}
+          <select className="block w-full rounded border p-2" name="role" defaultValue="DOCTOR">
+            <option value="DOCTOR">{copy("Doctor")}</option>
+            <option value="ADMIN">{copy("Admin")}</option>
+          </select>
+        </label>
+        <button disabled={busy} className="rounded border p-2">{copy(busy ? 'Creating invitation…' : 'Create invitation')}</button>
+      </form>
+      {message && <p role="status">{copy(message)}</p>}
+      {invitation && (
+        <div className="space-y-2" aria-live="polite">
+          <label className="block">{copy("One-time invitation code")}
+            <input className="block w-full rounded border p-2 font-mono" readOnly value={invitation.token} onFocus={event => event.target.select()}/>
+          </label>
+          <p>{copy('Share this code privately with the recipient.')} {copy('Expires')}: {new Date(invitation.expiresAt).toLocaleString(document.documentElement.lang)}.</p>
+          <button type="button" className="underline" onClick={() => setInvitation(null)}>{copy("Hide code")}</button>
+        </div>
+      )}
+    </section>
+  );
+}

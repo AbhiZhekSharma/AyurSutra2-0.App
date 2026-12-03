@@ -1,0 +1,35 @@
+{
+  "name": "ayursutra-api",
+  "private": true,
+  "scripts": {
+    "dev": "npm run build && node --env-file=.env dist/main.js",
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx --env-file=.env src/scripts/seed-dev.ts",
+    "provision": "tsx --env-file=.env src/scripts/provision.ts",
+    "test": "npm run build && node --test test/baseline.test.cjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "@prisma/client": "^6.0.0",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "helmet": "^8.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "overrides": {
+    "@prisma/config": { "deepmerge-ts": "8.0.2", "effect": "3.22.1" }
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "prisma": "^6.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

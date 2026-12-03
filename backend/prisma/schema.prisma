@@ -1,0 +1,278 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  PATIENT
+  DOCTOR
+  ADMIN
+}
+enum AppointmentStatus {
+  REQUESTED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+enum AppointmentClosure {
+  CANCELLED
+  REJECTED
+}
+enum AuditAction {
+  PATIENT_REGISTERED
+  LOGIN_SUCCEEDED
+  LOGIN_FAILED
+  SESSIONS_REVOKED
+  ADMIN_BOOTSTRAPPED
+  INVITATION_ISSUED
+  INVITATION_ACCEPTED
+  DOCTOR_VERIFIED
+  ACCOUNT_SUSPENDED
+  ACCOUNT_REACTIVATED
+  APPOINTMENT_STATUS_CHANGED
+  APPOINTMENT_RESCHEDULED
+  CLINIC_CONFIGURED
+  THERAPY_TYPE_CONFIGURED
+  DOCTOR_CLINIC_CHANGED
+  TREATMENT_PLAN_ACCESSED
+  TREATMENT_PLAN_CHANGED
+}
+enum PanchakarmaPhase {
+  PURVAKARMA
+  PRADHANAKARMA
+  PASCHATKARMA
+}
+enum NotificationKind {
+  APPOINTMENT_REQUESTED
+  APPOINTMENT_CHANGED
+  THERAPY_CHANGED
+  PRESCRIPTION_AVAILABLE
+  MEDICATION_REMINDER
+}
+model User {
+  id String @id @default(uuid())
+  email String @unique
+  passwordHash String
+  role Role @default(PATIENT)
+  active Boolean @default(true)
+  verifiedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  patientAppointments Appointment[] @relation("Patient")
+  doctorAppointments Appointment[] @relation("Doctor")
+  sessions Session[]
+  availability Availability[]
+  patientProfile PatientProfile?
+  doctorProfile DoctorProfile?
+  notifications Notification[]
+}
+model Session {
+  id String @id @default(uuid())
+  tokenHash String @unique
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+  @@index([userId])
+  @@index([expiresAt])
+}
+model Appointment {
+  id String @id @default(uuid())
+  patientId String
+  doctorId String
+  patient User @relation("Patient", fields: [patientId], references: [id])
+  doctor User @relation("Doctor", fields: [doctorId], references: [id])
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  status AppointmentStatus @default(REQUESTED)
+  closureKind AppointmentClosure?
+  closureReason String?
+  treatmentPlan TreatmentPlan?
+  therapySession TherapySession?
+  roomId String?
+  room ClinicRoom? @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  resourceId String?
+  resource ClinicResource? @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  @@index([doctorId, startsAt])
+  @@index([patientId, startsAt])
+  @@index([roomId, startsAt])
+  @@index([resourceId, startsAt])
+}
+
+model Availability {
+  id String @id @default(uuid())
+  doctorId String
+  doctor User @relation(fields: [doctorId], references: [id])
+  startsAt DateTime @db.Timestamptz(3)
+  endsAt DateTime @db.Timestamptz(3)
+  timeZone String @default("UTC")
+  roomId String?
+  room ClinicRoom? @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  resourceId String?
+  resource ClinicResource? @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+  @@index([doctorId, startsAt])
+}
+
+model AccountInvitation {
+  id          String    @id @default(uuid())
+  email       String    @unique
+  role        Role
+  tokenHash   String    @unique
+  createdById String
+  expiresAt   DateTime  @db.Timestamptz(3)
+  acceptedAt  DateTime? @db.Timestamptz(3)
+}
+
+model AuditLog {
+  id        String      @id @default(uuid())
+  action    AuditAction
+  actorId   String?
+  subjectId String?
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  @@index([createdAt])
+}
+
+model PatientProfile {
+  userId      String @id
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName String
+  timeZone    String
+  phone       String?
+}
+
+model DoctorProfile {
+  userId                      String   @id
+  user                        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName                 String
+  credentialReference         String?
+  specializations             String[] @default([])
+  languages                   String[] @default([])
+  bio                         String?
+  clinicId                    String?
+  clinic                      Clinic?  @relation(fields: [clinicId], references: [id], onDelete: SetNull)
+  consultationMinutes         Int      @default(30)
+  consultationFeeMinor        Int?
+  consultationFeeCurrency     String?
+  @@index([clinicId])
+}
+
+model Clinic {
+  id          String           @id @default(uuid())
+  name        String
+  timeZone    String
+  rooms       ClinicRoom[]
+  resources   ClinicResource[]
+  doctors     DoctorProfile[]
+}
+
+model ClinicRoom {
+  id       String @id @default(uuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
+  name     String
+  appointments Appointment[]
+  availability Availability[]
+  @@unique([clinicId, name])
+}
+
+model ClinicResource {
+  id       String @id @default(uuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
+  name     String
+  appointments Appointment[]
+  availability Availability[]
+  @@unique([clinicId, name])
+}
+
+model TherapyType {
+  id              String          @id @default(uuid())
+  name            String
+  phase           PanchakarmaPhase
+  durationMinutes Int
+  sessions TherapySession[]
+  @@unique([phase, name])
+}
+
+model TreatmentPlan {
+  id String @id @default(uuid())
+  appointmentId String @unique
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  title String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  milestones TreatmentMilestone[]
+  symptoms SymptomReport[]
+  sessions TherapySession[]
+  observations ClinicalObservation[]
+  prescriptions Prescription[]
+}
+
+model TherapySession {
+  id String @id @default(uuid())
+  planId String
+  plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  therapyTypeId String
+  therapyType TherapyType @relation(fields: [therapyTypeId], references: [id], onDelete: Restrict)
+  reservationId String @unique
+  reservation Appointment @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  phase PanchakarmaPhase
+  therapyName String
+  minimumGapMinutes Int @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([planId])
+}
+
+model TreatmentMilestone {
+  id String @id @default(uuid())
+  planId String
+  plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  phase PanchakarmaPhase
+  title String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  @@index([planId])
+}
+
+model SymptomReport {
+  id String @id @default(uuid())
+  planId String
+  plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  description String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([planId])
+}
+
+model ClinicalObservation {
+  id String @id @default(uuid())
+  planId String
+  plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  title String
+  narrative String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@index([planId, createdAt])
+}
+
+model Prescription {
+  id String @id @default(uuid())
+  planId String
+  plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  medication String
+  dose String
+  instructions String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  reminders Notification[]
+  @@index([planId, createdAt])
+}
+
+model Notification {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind NotificationKind
+  prescriptionId String?
+  prescription Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+  availableAt DateTime @default(now()) @db.Timestamptz(3)
+  readAt DateTime? @db.Timestamptz(3)
+  @@index([userId, availableAt])
+  @@unique([userId, prescriptionId, availableAt], map: "Notification_medication_reminder_key")
+}

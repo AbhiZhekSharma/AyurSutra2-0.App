@@ -1,0 +1,203 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    /* Medical theme - Ayusutra colors */
+    --background: 154 48% 95%; /* Light mint background */
+    --foreground: 158 64% 15%; /* Dark teal text */
+
+    --card: 0 0% 100%;
+    --card-foreground: 158 64% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 158 64% 15%;
+
+    --primary: 158 64% 30%; /* Main teal brand color */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 154 28% 88%; /* Light teal */
+    --secondary-foreground: 158 64% 15%;
+
+    --muted: 154 28% 88%;
+    --muted-foreground: 158 30% 45%;
+
+    --accent: 154 28% 88%;
+    --accent-foreground: 158 64% 15%;
+
+    --destructive: 0 84.2% 60.2%; /* Red for emergencies */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 154 35% 85%;
+    --input: 154 35% 85%;
+    --ring: 158 64% 30%;
+
+    /* Medical app specific colors */
+    --medical-primary: 158 64% 30%; /* #0f766e */
+    --medical-primary-light: 158 64% 40%;
+    --medical-secondary: 154 48% 95%; /* #e6f7f1 */
+    --medical-accent: 45 100% 64%; /* #ffb703 for ratings */
+    --medical-emergency: 0 73% 56%; /* #dc3545 for SOS */
+
+    /* Gradients */
+    --gradient-medical: linear-gradient(135deg, hsl(var(--medical-primary)), hsl(var(--medical-primary-light)));
+    --gradient-card: linear-gradient(145deg, hsl(0 0% 100%), hsl(154 20% 97%));
+    
+    /* Shadows */
+    --shadow-medical: 0 4px 20px hsl(var(--medical-primary) / 0.15);
+    --shadow-card: 0 8px 20px hsl(158 64% 30% / 0.1);
+    --shadow-emergency: 0 6px 18px hsl(var(--medical-emergency) / 0.25);
+
+    --radius: 0.5rem;
+
+    --sidebar-background: 0 0% 98%;
+
+    --sidebar-foreground: 240 5.3% 26.1%;
+
+    --sidebar-primary: 240 5.9% 10%;
+
+    --sidebar-primary-foreground: 0 0% 98%;
+
+    --sidebar-accent: 240 4.8% 95.9%;
+
+    --sidebar-accent-foreground: 240 5.9% 10%;
+
+    --sidebar-border: 220 13% 91%;
+
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 158 32% 12%; /* Dark teal background */
+    --foreground: 154 48% 92%;
+
+    --card: 158 32% 15%;
+    --card-foreground: 154 48% 92%;
+
+    --popover: 158 32% 15%;
+    --popover-foreground: 154 48% 92%;
+
+    --primary: 154 48% 85%; /* Light teal for dark mode */
+    --primary-foreground: 158 64% 15%;
+
+    --secondary: 158 25% 20%;
+    --secondary-foreground: 154 48% 92%;
+
+    --muted: 158 25% 20%;
+    --muted-foreground: 154 30% 65%;
+
+    --accent: 158 25% 20%;
+    --accent-foreground: 154 48% 92%;
+
+    --destructive: 0 62.8% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 158 25% 20%;
+    --input: 158 25% 20%;
+    --ring: 154 48% 85%;
+
+    /* Dark mode medical colors */
+    --medical-primary: 154 48% 85%;
+    --medical-primary-light: 154 48% 90%;
+    --medical-secondary: 158 32% 12%;
+    --medical-accent: 45 100% 70%;
+    --medical-emergency: 0 73% 60%;
+
+    /* Dark mode gradients */
+    --gradient-medical: linear-gradient(135deg, hsl(var(--medical-primary)), hsl(var(--medical-primary-light)));
+    --gradient-card: linear-gradient(145deg, hsl(158 32% 15%), hsl(158 25% 18%));
+    
+    /* Dark mode shadows */
+    --shadow-medical: 0 4px 20px hsl(0 0% 0% / 0.3);
+    --shadow-card: 0 8px 20px hsl(0 0% 0% / 0.2);
+    --shadow-emergency: 0 6px 18px hsl(var(--medical-emergency) / 0.4);
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+
+@layer components {
+  .wellness-app { min-height: 100vh; color: #163e37; background: #f3f8f5; padding: 24px; }
+  .wellness-landing { background: radial-gradient(ellipse at top right, #c9eee4 0, transparent 55%), #f7faf5; }
+  .wellness-primary-link { display: inline-flex; align-items: center; gap: 16px; padding: 14px 26px; border-radius: 14px; background: linear-gradient(100deg, #008b80, #187c48); color: white; font-weight: 600; box-shadow: 0 8px 24px #187c4820; }
+  .wellness-shell { margin: 0 auto; width: 100%; }
+  .wellness-login { max-width: 540px; margin-top: 5vh; padding: 32px; background: white; border: 1px solid #dbe9e2; border-radius: 28px; box-shadow: 0 24px 80px #174c3920; }
+  .wellness-signin { background: radial-gradient(ellipse at top left, #c9eee4 0, transparent 55%), radial-gradient(ellipse at bottom right, #def0cc 0, transparent 60%), #f5faf7; }
+  .wellness-brandbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
+  .wellness-brand { display: flex; gap: 12px; align-items: center; font-size: 24px; font-weight: 700; letter-spacing: -0.6px; }
+  .wellness-brand small { display: block; font-weight: 400; font-size: 11px; letter-spacing: 0.1px; color: #526f66; }
+  .wellness-brand-icon { display: grid; place-items: center; width: 44px; height: 44px; background: linear-gradient(145deg, #008e86, #187c48); color: white; border-radius: 14px; }
+  .wellness-intro { color: #526f66; font-size: 14px; line-height: 1.7; }
+  .wellness-role-guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 0; }
+  .wellness-role-guide span { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 15px 6px; border: 1px solid #d8e8e0; border-radius: 14px; background: #f4faf7; font-size: 13px; }
+  .wellness-role-guide svg { width: 20px; height: 20px; color: #00796f; }
+  .wellness-app input, .wellness-app select, .wellness-app textarea { border-color: #c4d9d0; border-radius: 10px; padding: 11px 12px; background: white; max-width: 100%; }
+  .wellness-app label { font-size: 14px; line-height: 1.9; }
+  .wellness-app button { transition: background-color 160ms, transform 160ms; touch-action: manipulation; }
+  .wellness-app button:hover:not(:disabled) { background-color: #e4f3eb; }
+  .wellness-app button.bg-emerald-700 { background: linear-gradient(100deg, #008b80, #187c48); color: white; border-radius: 12px; padding: 12px 18px; box-shadow: 0 6px 16px #147c4820; }
+  .wellness-app h2 { font-size: 23px; letter-spacing: -0.5px; }
+  .wellness-back { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 24px; color: #3f6557; }
+  .wellness-back svg { width: 16px; height: 16px; }
+  .wellness-dashboard { max-width: 1100px; padding-bottom: 70px; }
+  .wellness-dashboard > h2 { font-family: Georgia, serif; font-size: 34px; }
+  .wellness-dashboard > p { color: #526f66; overflow-wrap: anywhere; }
+  .wellness-dashboard > * + * { margin-top: 22px; }
+  .wellness-dashboard #portal-overview, .wellness-dashboard #portal-notices, .wellness-dashboard #portal-workspace > * { padding: 24px; border: 1px solid #dae7df; background: white; border-radius: 20px; box-shadow: 0 4px 20px #264d3d06; }
+  .wellness-dashboard #portal-workspace { display: grid; gap: 20px; }
+  .wellness-dashboard #portal-overview dl > div { background: linear-gradient(145deg, #f2fbf7, #fff); border-radius: 14px; padding: 18px; }
+  .wellness-dashboard #portal-overview dd { font-size: 32px; letter-spacing: -1px; }
+  .wellness-dashboard #portal-overview dt { color: #426558; }
+  .wellness-dashboard details[open] > summary { margin-bottom: 18px; }
+  .wellness-progress { display: block; width: 100%; height: 8px; accent-color: #078372; border-radius: 8px; overflow: hidden; }
+  .wellness-progress::-webkit-progress-bar { background: #e1eee5; }
+  .wellness-progress::-webkit-progress-value { background: linear-gradient(90deg, #008f89, #248542); }
+  .wellness-dashboard article { border-radius: 14px; }
+  .wellness-navigation { position: sticky; top: 12px; z-index: 20; display: flex; gap: 8px; width: fit-content; border: 1px solid #d8e6df; border-radius: 16px; padding: 7px; background: #ffffffed; backdrop-filter: blur(12px); box-shadow: 0 5px 24px #164b3210; }
+  .wellness-navigation a { display: flex; align-items: center; gap: 9px; padding: 10px 18px; border-radius: 10px; font-size: 14px; }
+  .wellness-navigation a:hover { background: #e8f5ee; }
+  .wellness-navigation svg { width: 17px; height: 17px; }
+  [id^="portal-"] { scroll-margin-top: 90px; }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+    .wellness-shell { animation: wellness-arrive 280ms ease-out; }
+    .wellness-app button:active:not(:disabled) { transform: translateY(1px); }
+    .wellness-dashboard article { animation: wellness-arrive 200ms ease-out; }
+  }
+  @keyframes wellness-arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+  @media (max-width: 640px) {
+    .wellness-app { padding: 14px; }
+    .wellness-login { margin-top: 2vh; padding: 22px; border-radius: 22px; }
+    .wellness-navigation { position: fixed; top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; justify-content: space-around; }
+    .wellness-navigation a { flex-direction: column; gap: 3px; padding: 7px 12px; font-size: 12px; }
+    .wellness-dashboard dl { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+    .wellness-dashboard dl > div { min-width: 160px; scroll-snap-align: start; }
+    .wellness-dashboard #portal-overview, .wellness-dashboard #portal-notices, .wellness-dashboard #portal-workspace > * { padding: 16px; }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
+}

@@ -1,0 +1,86 @@
+import { IsIn, IsISO8601, IsOptional, IsString, IsTimeZone, Length, Matches, MaxLength } from 'class-validator';
+
+export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const manageableStatuses = ['CONFIRMED', 'CANCELLED', 'COMPLETED', 'REJECTED'] as const;
+
+class EmailDto {
+  @Matches(emailPattern)
+  @MaxLength(254)
+  email!: string;
+}
+
+export class CredentialsDto extends EmailDto {
+  @IsString()
+  @Length(12, 128)
+  password!: string;
+}
+
+export class IssueInvitationDto extends EmailDto {
+  @IsIn(['DOCTOR', 'ADMIN'])
+  role!: 'DOCTOR' | 'ADMIN';
+}
+
+export class AcceptInvitationDto {
+  @Matches(/^[a-f0-9]{64}$/)
+  token!: string;
+
+  @IsString()
+  @Length(12, 128)
+  password!: string;
+}
+
+export class TimeIntervalDto {
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/Z$/)
+  startsAt!: string;
+
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/Z$/)
+  endsAt!: string;
+}
+
+export class BookingDto extends TimeIntervalDto {
+  @Matches(uuidPattern)
+  doctorId!: string;
+}
+
+export class AppointmentStatusDto {
+  @IsIn(manageableStatuses)
+  status!: (typeof manageableStatuses)[number];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
+export class AvailabilityDto extends TimeIntervalDto {
+  @IsOptional()
+  @IsTimeZone()
+  timeZone?: string;
+
+  @IsOptional()
+  @Matches(uuidPattern)
+  roomId?: string | null;
+
+  @IsOptional()
+  @Matches(uuidPattern)
+  resourceId?: string | null;
+}
+
+export class SlotQueryDto {
+  @IsOptional()
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/Z$/)
+  from?: string;
+
+  @IsOptional()
+  @IsISO8601({ strict: true, strictSeparator: true })
+  @Matches(/Z$/)
+  until?: string;
+
+  @IsOptional()
+  @Matches(uuidPattern)
+  appointmentId?: string;
+}

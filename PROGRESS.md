@@ -1,0 +1,114 @@
+# AyurSutra 2.0 — Project Progress
+
+**Last Updated**: 2026-11-28 (local recovery and responsive experience verification)
+**Current Phase**: Phase 6–7 — Local experience verification and production readiness
+
+## Recovery on 2026-11-28
+
+- Premium iteration: replaced the minimal landing page with a complete botanical editorial design, rebuilt the authentication layout, added role-specific sidebar/mobile navigation and live count charts. Frontend build, typecheck and zero-warning lint passed with Vite 6.4.6 and Router 7.18.7; lazy route/chart bundles avoid the initial oversized bundle warning.
+- Dependency maintenance: both npm installs reported zero vulnerabilities after reviewed upgrades and scoped overrides. Prisma validate and backend compilation passed. A temporary esbuild cleanup warning involved an old in-use binary; package installation itself succeeded.
+- Created unique synthetic three-role accounts and a three-phase demonstration plan without changing existing accounts. The private credential file is ignored and owner-restricted. Its first ACL wrapper used an unavailable PowerShell module; the corrected native .NET ACL call passed.
+- Added DEVELOPER_HANDBOOK.md and managed loopback Prisma Studio scripts. Confirmed the Studio HTTP endpoint is ready. Verified the physical Docker VHDX and named-volume paths.
+- Completed missing practitioner account suspend/reactivate UI and assigned-doctor consultation rescheduling, preserving ownership checks, notifications, transaction checks and audit events. Expanded PostgreSQL assertions passed all 22 tests. The final Chrome workflow also passed with both new operations, followed by live synthetic logins/logouts and desktop/mobile navigation for all roles and actual Studio model-browser rendering.
+- Final frontend build, TypeScript and zero-warning lint passed. Final full npm audits in both apps exited 0 with no vulnerabilities. A bounded source secret-pattern scan passed for 119 source/document files. Nine migration checksums match and no migration is pending.
+- The isolated restore drill passed: fifteen table counts and nine restored migrations matched, and the restored audit trigger rejected mutation. Backup artifacts and the separate restore database were retained privately; the development database was never reset.
+- Final controlled Windows shutdown/startup passed after browser tests completed. The supervisor reached Ready on the compiled preview at 20:59 local time, with healthy preserved PostgreSQL and the current frontend/backend artifacts. No push or deployment occurred.
+- Browser verification caught and resolved password/slot label ambiguity and admin mobile chart overflow. One test run overlapped a local bundle build and failed to load the replaced index; the browser runner now snapshots its assets. The final connected workflow passed in 62 seconds with empty diagnostics in `frontend/test-results/42721358-cb3f-41d9-8925-2e75a977bb17/`; live demo screenshots and empty diagnostics are in `frontend/test-results/demo/`.
+
+- Evening recovery: Chrome initially returned connection refused, with no active frontend listener and a stopped Docker engine. Restarted the existing supervisor. After readiness, Chrome rendered landing, login and registration; the initial probe during startup saw a transient auth proxy 500, while the subsequent backend returned the expected unauthenticated 401 and database health 200. Added a sanitized React error boundary. No database or migration changes were needed.
+
+- Confirmed stopped app listeners and a stopped Docker engine after the prior interactive Windows session. The on-demand Windows task was restarted and reached Ready with owned backend and frontend processes.
+- Confirmed nine applied migrations in the development database, one existing patient, and no existing appointment or plan records. Record inspection logged counts only.
+- The reference site was rendered with installed Chrome. The UI adopts its teal/green palette and rounded card direction while retaining existing authentication and role authorization.
+- Added a cold-engine wait to the local supervisor and a developer management guide in `docs/DEVELOPER_GUIDE.md`.
+- All 22 backend tests passed. The first new browser run overlapped a controlled stop/start test and lost its database connection. The sequential rerun after the completed restart passed.
+- Verified controlled stop/start of the task-owned application processes and the project's existing PostgreSQL container. The Windows task reached Ready again. Backend builds, frontend production build, TypeScript, and zero-warning lint passed.
+- Implemented the reference-inspired sign-in and dashboard shell, rounded clinical cards, gradient actions, responsive bottom navigation, native swipeable summary cards, reduced-motion-aware transitions, and milestone progress bars. Existing backend features and migrations were preserved.
+- Sequential Chrome verification passed the full synthetic patient, doctor, and admin workflow, including actual logins, doctor verification, therapy scheduling, symptoms, prescriptions, reminders, logout, and expiration. Representative axe checks and keyboard navigation passed. Five screenshots and empty diagnostics are in `frontend/test-results/b9f55eec-3ec3-4930-9f66-3dd72189816e/`.
+- Final independent status check passed: Windows task Running, owned backend/frontend processes, healthy PostgreSQL, landing and portal reachable through both localhost and 127.0.0.1, and working API proxy. Services remain running under the Windows supervisor.
+
+> **Status Legend**:
+> - **Implemented (Unverified)**: Source code exists on disk, but compilation, migrations, and runtime tests have **not** been executed.
+> - **Verified**: Independently built, migrated, and tested at runtime in this workspace.
+> - **Partially Implemented**: Core scaffold exists, but required capabilities are missing.
+> - **Pending**: Not yet implemented.
+
+---
+
+## 1. Feature Status Matrix
+
+### Documentation & Workspace Memory (Phase 1)
+- [x] **Verified**: Project root located at `AyurSutra-2.0/` and full codebase inspected.
+- [x] **Verified**: `AGENTS.md`, `PROJECT_CONTEXT.md`, `ROADMAP.md`, `PROGRESS.md`, `SECURITY.md`, `TESTING.md` created.
+- [x] **Verified**: Workspace rules configured in `.agents/rules/ayursutra.md`.
+- [x] **Verified**: Existing reference files (`database/original-mysql.sql`, `docs/PORTALS.md`, `docs/reference/*`) preserved untouched.
+- [x] **Verified**: Recovered Antigravity's installed dependencies, backend lockfile, local Compose setup, and subsequent source changes. Added the lead developer's operating instructions to `AGENTS.md` while retaining the existing engineering requirements.
+
+### Backend (`backend/`)
+- [x] **Build verified**: NestJS and TypeScript compile with the generated Prisma client on Node.js `v20.19.5`. Runtime status is tracked in `TESTING.md`.
+- [x] **Verified**: Initial Prisma migration applies to local PostgreSQL. The migrated test schema matches the Prisma models. Direct database tests verify both overlap exclusions and positive appointment/availability intervals.
+- [x] **Verified**: API health, patient registration, login, session lookup, logout and unauthenticated session rejection.
+- [x] **Verified**: Admin lists and verifies a doctor, a verified doctor publishes availability, and a patient can book, receive approval, cancel, and rebook. The API rejects booking outside availability, patient access to admin operations, and admin access to appointment listings.
+- [x] **Verified**: Simultaneous overlaps for either a doctor or a patient result in one booking success and one `409` response per pair.
+- [x] **Verified**: New password hashes use versioned scrypt with explicit parameters. Legacy users can sign in with their existing passwords, and successful sign-in upgrades the stored hash.
+- [x] **Verified**: Startup validates the database URL, mode, origin, and port. Global DTO validation rejects unknown fields and invalid types. Invalid JSON and unexpected server errors return sanitized responses.
+- [x] **Verified**: Authentication requests are rate limited by socket address and normalized login account. The test suite verifies denial and that unrelated accounts remain usable.
+- [x] **API and build verified**: Exact-origin CORS and signed, session-bound CSRF tokens are required for mutations. Missing, invalid, mismatched, and wrong-origin requests are rejected. The frontend token integration builds and type checks.
+- [x] **API and build verified**: All-device sign-out revokes the authenticated user's sessions and leaves other users' sessions intact. Expired-session cleanup has a dedicated index and a 30-minute scheduler. The portal exposes both sign-out options.
+- [x] **Verified**: Admin-only, one-time invitations for doctors and admins. Invitations expire, can be reissued, and are revoked when the issuer is suspended. New doctors remain unverified. Suspension revokes sessions, and reactivation does not restore them.
+- [x] **Verified**: Append-only audit events for sensitive operations. The admin-only audit API exposes event types, identifiers, and timestamps. PostgreSQL rejects audit mutation.
+- [x] **Verified**: Unrelated patients and doctors cannot list or change the status of another appointment. Unverified doctors cannot manage appointments or availability.
+- [ ] **Implemented**: First-admin bootstrap requires a new account and a database with no existing admin. The command compiles; first-run CLI execution has not been verified.
+- [x] **API verified**: Patient and doctor profile reads and writes are self-scoped. Admin-only clinic, room, resource, therapy, and affiliation configuration uses audited transactions. The profile/catalog migration is applied to both local databases.
+- [x] **API verified**: Real slots, rescheduling, and availability editing use the existing scheduling service. PostgreSQL rejects conflicts for doctors, patients, rooms, and resources. The scheduling migration is applied to both local databases.
+- [x] **API and build verified**: The v0.9 treatment journey uses appointment-scoped plans, three-phase milestones, progress tracking, and patient symptom reports.
+- [x] **API and build verified**: Therapy sessions use the existing doctor, patient, room, and resource reservations. Clinicians choose the minimum gap and the scheduler enforces phase order. Room and resource choices derive from the practitioner's published availability.
+- [x] **API and build verified**: Shared clinical observations and digital prescription records are authored by the assigned practitioner and exposed only to the appointment participants.
+- [x] **API and build verified**: In-app notifications for appointment changes, therapy sessions, and new prescriptions. Only the assigned patient can set a reminder, and only its owner can cancel it or mark it read.
+- [x] **API and build verified**: Patient and practitioner dashboards show scoped clinical counts. The admin dashboard shows operational counts only. A practitioner awaiting verification sees no practice aggregates.
+
+### Frontend (`frontend/`)
+- [x] **Build verified**: The home page links to the portal's verified practitioner directory. The scheduling UI includes real slots, availability editing, rescheduling, and closure reasons.
+- [x] **Chrome verified**: Responsive portal navigation and styled landing page. Synthetic users completed patient, doctor, and admin workflows with English labels, and the Hindi mobile landing and sign-in were exercised.
+- [x] **Build verified**: Vite build, frontend TypeScript check, and ESLint with zero warnings. Shared variant definitions are in component-independent modules.
+- [x] **HTTP smoke verified**: `/portal` responds through Vite. Its `/api` proxy reaches the NestJS health endpoint and local PostgreSQL. The proxied auth endpoint returns `401` without a session.
+- [x] **Build and proxy verified**: The portal includes invitation issuance and acceptance, session-bound CSRF requests, and all-device sign-out. Vite serves the updated portal, proxies the token request, and preserves the `403` response when a mutation omits the token.
+- [x] **Source verified**: The recovered frontend no longer contains the Supabase integration, its package, or the Lovable tagger dependency.
+- [x] **Implemented**: English/Hindi localization across primary workflows, appointment forms, profiles, catalog, notifications, audit, and the treatment journey. The emergency disclosure directs visitors to their own local emergency services.
+- [ ] **Pending**: Native Hindi terminology review and full manual accessibility and browser-matrix verification.
+
+### Testing (`tests/`)
+- [x] **Verified on 2026-11-26**: All 22 integration and security tests passed. The booking race cases passed in three additional targeted runs. The local portal and PostgreSQL health were reachable via Vite, and unauthenticated care, notification, and dashboard requests returned `401`.
+- [x] **Verified**: Playwright ran the complete synthetic care journey using installed Chrome against `ayursutra_test`. Representative desktop and mobile axe scans and a keyboard focus check passed.
+- [ ] **Pending**: Independent security review and release approval.
+
+---
+
+## 2. Historical Claims Requiring Independent Verification
+
+- Previous reports claimed 70 TypeScript files passed static syntax checks without syntax errors, and described v0.1–v0.5 features as implemented.
+- The historical count was not independently reproduced. Current build and runtime evidence is recorded separately in `TESTING.md`.
+
+---
+
+## 3. Known Code Observations
+
+1. `frontend/tsconfig.app.json` has `strict: false` and `noImplicitAny: false`.
+2. The logout handler accepts a missing cookie. All-device revocation requires an active session.
+3. The legacy `GET availability/:id` endpoint still returns raw windows. The portal uses the separate calculated slots endpoint for booking.
+4. Emergency guidance is location-neutral. The app does not dispatch alerts.
+
+---
+
+## 4. Current Blockers
+
+1. The Windows sandbox blocks Node's filesystem resolution. Authorized validation outside the sandbox allowed build and package tooling to run.
+2. Docker's engine was initially unavailable. Restarting Docker Desktop recovered a healthy PostgreSQL 16 container.
+3. This workspace has no Git history to inspect. The recovered source and build artifacts are the available handoff evidence.
+
+---
+
+## 5. Remaining Release Gates
+
+1. Review the outstanding dependency findings, test backups and restoration, and prepare production isolation and monitoring.
+2. Complete independent privacy, security, accessibility, and translation reviews. Obtain explicit approval before release.

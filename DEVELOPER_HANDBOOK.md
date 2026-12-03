@@ -1,0 +1,242 @@
+# AyurSutra developer handbook
+
+Last updated: 2026-11-28. This handbook describes the current modular application. Verification evidence belongs in TESTING.md; release limitations belong in FINAL_REVIEW.md and SECURITY.md.
+
+## Local operation
+
+The master checkout is `C:\Users\ani12\Downloads\AyurSutra-2.0-v0.5\AyurSutra-2.0`.
+
+| Entry point | Purpose |
+| --- | --- |
+| START_AYURSUTRA.bat | Start the existing database and owned application task, compile current source, check readiness, open the portal |
+| CHECK_STATUS.bat | Check owned process identities, listeners, database-backed health and frontend assets |
+| STOP_AYURSUTRA.bat | Stop owned app processes and this checkout's PostgreSQL container; preserve volume |
+| SETUP_DEMO_ACCOUNTS.bat | Add isolated synthetic demo accounts and a three-phase sample journey |
+| OPEN_PRISMA_STUDIO.bat | Start managed loopback-only Prisma Studio |
+| STOP_PRISMA_STUDIO.bat | Stop only the owned Studio process |
+
+Web: http://localhost:8080/ and http://localhost:8080/portal. API: http://127.0.0.1:3000/api/v1/health. Studio: http://127.0.0.1:5555. The 127.0.0.1 web URL can check connectivity; use localhost for normal login because APP_ORIGIN and session cookies are host-specific.
+
+The Windows task is on demand, under the current interactive user's limited account. It survives the launching terminal, but requires Start again after sign-out or reboot. It is not a Windows service and has no automatic boot trigger. Avoid starting another server on the same ports.
+
+Persistent frontend uses Vite preview of the built bundle, avoiding cold module transformation and mid-edit HMR failures. Restart to publish local source edits. For active frontend development, stop the managed app first, start the existing database/API, then run `npm run dev` in frontend. Vite's default development configuration is loopback 8080 with the same API proxy.
+
+The startup supervisor checks PostgreSQL-backed health and the referenced JavaScript asset, not HTML alone. A React boundary presents a sanitized retry screen if rendering fails. Authentication initialization is bounded, and protected API 401 responses return the user to sign-in.
+
+## Database: exact storage and models
+
+| Setting | Observed local value |
+| --- | --- |
+| Engine/container | PostgreSQL 16 / ayursutra-postgres |
+| Development database | ayursutra |
+| Isolated automated test database | ayursutra_test |
+| Host listener | 127.0.0.1:5432 |
+| Docker volume | ayursutra-20_ayursutra_pgdata |
+| Container data directory | /var/lib/postgresql/data |
+| Docker Linux volume path | /var/lib/docker/volumes/ayursutra-20_ayursutra_pgdata/_data |
+| Windows Docker data disk | C:\Users\ani12\AppData\Local\Docker\wsl\disk\docker_data.vhdx |
+
+The Linux path lives inside Docker Desktop's managed Linux VM, not directly on C:. The Windows VHDX contains Docker-managed data shared with other workloads. Never edit or copy live PostgreSQL files or manipulate the VHDX as a logical database backup. The separate `wsl\main\ext4.vhdx` is also present but is not the named PostgreSQL volume.
+
+Verify storage after moving Docker Desktop: `docker inspect ayursutra-postgres --format "{{json .Mounts}}"` and `docker volume inspect ayursutra-20_ayursutra_pgdata`. Keep backend/.env private. Run `node src/scripts/check-local.cjs` from backend to inspect aggregate counts and applied migration names without printing patient values or credentials.
+
+Prisma maps these models directly to quoted PostgreSQL tables in public:
+
+| Model/table | Purpose and relationships |
+| --- | --- |
+| User | Email, password hash, role, activation and verification; owns sessions/profiles |
+| Session | SHA-256 opaque token digest, user relation and expiration |
+| AccountInvitation | Specific email/role invitation, digest, issuer, expiry and acceptance |
+| AuditLog | Immutable security action, actor/subject IDs and timestamp |
+| PatientProfile | One per user; display name, timezone, optional E.164 phone |
+| DoctorProfile | One per user; credentials, specialties, language tags, clinic, duration and fee |
+| Clinic | Clinic name/timezone, practitioner affiliations, rooms/resources |
+| ClinicRoom | Named capacity, unique within clinic |
+| ClinicResource | Named capacity, unique within clinic |
+| TherapyType | Named therapy, Panchakarma phase and duration |
+| Availability | Doctor time window, timezone and optional room/resource |
+| Appointment | Patient/doctor interval, status, closure reason and capacity |
+| TreatmentPlan | One plan per authorized consultation, related milestones and clinical records |
+| TreatmentMilestone | Phase-specific title and completion timestamp |
+| TherapySession | Plan and therapy; reserves a shared Appointment row for conflict protection |
+| SymptomReport | Patient-authored report scoped to treatment plan |
+| ClinicalObservation | Assigned doctor-authored title and narrative shared with patient |
+| Prescription | Plan-specific medication, dose and instructions recorded by doctor |
+| Notification | Owner-scoped event/read marker or scheduled prescription reminder |
+| _prisma_migrations | Prisma migration checksums and execution history |
+
+All clinical timestamps use TIMESTAMPTZ. Store UTC; convert explicitly for local forms and display. Appointment half-open interval exclusions protect doctor, patient, room and resource conflicts. Therapy shares the same reservation table. Serializable transactions handle concurrent conflicts and return a sanitized conflict response.
+
+Nine migrations were verified before this iteration. Never edit applied SQL, run migrate reset, or use `docker compose down -v`. Add reviewed migrations, apply first to ayursutra_test, compare schema, test, then apply to ayursutra.
+
+## Prisma Studio
+
+Use OPEN_PRISMA_STUDIO.bat. The managed task binds only 127.0.0.1:5555 and uses backend/.env via Prisma's normal configuration. The launcher refuses unrelated occupied ports. Do not expose Studio on the network. Close it with STOP_PRISMA_STUDIO.bat when finished.
+
+Manual alternative from backend: `npx prisma studio --hostname 127.0.0.1 --port 5555 --browser none`; leave its terminal open and stop with Ctrl+C. Studio has direct database privileges and bypasses application role checks. Viewing real patient data or changing existing user roles is not part of synthetic testing. Prefer application workflows for clinical changes.
+
+## Synthetic demonstration
+
+Run SETUP_DEMO_ACCOUNTS.bat after app/database readiness. It creates unique @example.test accounts for PATIENT, DOCTOR and ADMIN, a clearly synthetic profile/clinic, availability, a confirmed appointment, a three-phase milestone plan and demonstration therapy types. The practitioner is explicitly a local fixture, not a professionally credentialed person.
+
+A generated password and account identifiers are stored only in ignored `.ayursutra-local/demo-accounts.json`, with access restricted to the current Windows user by the batch wrapper. Read that file privately in a local editor to sign in. Do not paste it into chat, screenshots, source files, tickets or logs. Existing accounts and passwords are never overwritten. Rerunning verifies the same file/accounts instead of creating duplicates. Do not delete the file casually: losing it loses those generated credentials; it does not delete database records.
+
+This development fixture path is intentionally separate from real elevated onboarding. Production has no demo seed endpoint. Automated browser tests use randomly generated synthetic credentials in memory and the dedicated test database.
+
+## Frontend module map
+
+| Source | Responsibilities |
+| --- | --- |
+| main.tsx / App.tsx | React root, sanitized rendering boundary, query/tooltips/toast providers and declarative routes |
+| pages/Index.tsx | Responsive public landing, care approach, Panchakarma explanation and real portal links |
+| pages/Portal.tsx | Session initialization, login/register/invite forms, role workspace composition, session controls |
+| pages/Appointments.tsx | Real practitioner directory, date/slot selection, booking, status, rescheduling and closure |
+| pages/Management.tsx | Availability create/edit/delete and administrator doctor verification/filtering |
+| components/BotanicalArt.tsx | Original self-contained decorative botanical SVG with stable per-instance gradient IDs |
+| components/RenderBoundary.tsx | Sanitized recovery view for React rendering failures |
+| components/DashboardSummary.tsx | Refreshable role-scoped database counts and Recharts count visualization |
+| components/ProfileEditor.tsx | Patient and practitioner validated profile editing |
+| components/TreatmentJourney.tsx | Plans, all three phases, milestones, symptoms, observations, prescriptions and reminder forms |
+| components/TherapyScheduler.tsx | Real eligible therapy times, gap settings, scheduling and status changes |
+| components/NotificationInbox.tsx | Owner-scoped notifications, read markers and reminder cancellation |
+| components/CatalogManager.tsx | Clinic, room, resource, therapy and practitioner-affiliation forms |
+| components/AccountInvitationForm.tsx | Admin elevated invitation creation and private one-time-code display |
+| components/AuditPanel.tsx | Restricted security event review |
+| components/LanguageSwitch.tsx / lib/language.ts | Persistent en/hi language selection and document language |
+| lib/workflow-copy.ts | Workflow/error label translations |
+| lib/api.ts | Same-origin requests, per-session signed CSRF token, timeouts, mutation refresh and session expiry events |
+| components/medical/SosBar.tsx | Location-neutral emergency guidance, no automatic dispatch |
+| components/medical/* | Preserved legacy doctor/booking presentation components; not the active portal data path |
+| components/ui/* | Shared Radix/Shadcn accessible UI primitives |
+| index.css / premium.css | Existing tokens plus editorial botanical visual system, role frame, forms, responsive layouts and reduced motion |
+
+Routes: / is the public page, /portal contains the authenticated role workspace, and unknown paths use NotFound. Role navigation targets mounted sections, opens relevant disclosure panels, and switches to a fixed mobile navigation bar. Metrics/phase cards use native horizontal swipe with scroll snapping. Gestures supplement ordinary links and controls. No remote font or image request is required for the new artwork.
+
+Keep every actual action connected to API state; avoid fake reviews, efficacy percentages, static dashboard counts, unsupported phone/biometric authentication or inactive settings controls. Charts describe counts, never treatment effectiveness.
+
+## Backend module map
+
+| Source | Responsibilities |
+| --- | --- |
+| main.ts | Application/module assembly, prefix, global validation, security middleware and PostgreSQL health |
+| config.ts | Validates mode, database URL, exact application origin, port and production CSRF secret |
+| http-errors.ts | Sanitized client errors and generic unexpected-error logging |
+| auth/auth.ts | Prisma lifecycle, credential authentication, sessions, current-user role and session cleanup |
+| auth/password.ts | Versioned scrypt, constant-time verification and legacy hash upgrade |
+| auth/cookies.ts | Host-only HTTP-only session cookie parsing/configuration |
+| auth/csrf.ts | Signed session-bound CSRF token issuance and mutation checks |
+| auth/throttle.ts | Bounded process-local account/address authentication throttles |
+| admin/admin.ts | Administrator doctor verification, security audit and suspension/reactivation |
+| admin/invitations.ts | Elevated invitation acceptance and atomic account creation |
+| audit.ts | Identifier/action-only security audit insertion |
+| appointments/appointments.ts | Participant-scoped appointments, practitioner discovery, availability and status mutations |
+| scheduling/scheduling.ts | Validated capacity, real slot construction, editable windows and reservation checks |
+| scheduling/slots.ts | Pure interval subtraction and available slot calculation |
+| domain/domain.module.ts | Profile/catalog dependency assembly |
+| domain/profiles.ts / domain.dto.ts | Role-owned profiles and validated catalog/profile DTOs |
+| domain/catalog.ts | Administrator clinic, resource, therapy and doctor affiliation operations |
+| care/care.ts | Assigned clinical plans, phase/gap scheduling, observations, symptoms, prescriptions and audit reads |
+| notifications/notifications.ts | Event insertion, scoped inbox, future medication reminders and read/cancel |
+| dashboard/dashboard.ts | Scoped appointment/milestone/session counts and admin operational aggregates |
+| request.dto.ts | Shared UUID, UTC interval, credentials, availability and status validation |
+| scripts/provision.ts | First administrator bootstrap; refuses existing administrator/account |
+| scripts/seed-dev.ts | Preserved development-only optional fixtures |
+| scripts/setup-demo.cjs | New isolated private-credential synthetic demonstration |
+| scripts/check-local.cjs | Counts-only local database/migration inspection |
+
+## API reference
+
+All paths below have prefix /api/v1. Responses containing accounts or clinical data are no-store. Mutation bodies use validated DTOs; unknown properties are rejected. Ordinary API requests use JSON and same-origin credentials.
+
+| Method/path | Caller and effect |
+| --- | --- |
+| GET health | Database-backed readiness, no record values |
+| GET auth/csrf | Issue signed session-bound CSRF token |
+| POST auth/register | Public patient-only email/password registration |
+| POST auth/login | Authenticate existing account, issue session cookie |
+| GET auth/me | Active current account, otherwise 401 |
+| POST auth/logout / auth/logout-all | Revoke current/all own sessions |
+| POST auth/invitations/accept | Redeem one-time elevated invitation with a new password |
+| GET admin/doctors / admin/audit | Administrator practitioner review and security event list |
+| POST admin/invitations | Administrator invites a specific email as doctor/admin |
+| POST admin/doctors/:id/verify | Administrator confirms independently reviewed doctor |
+| POST admin/users/:id/suspend / reactivate | Administrator account lifecycle; suspension revokes sessions/invitations |
+| GET/PUT profiles/patient | Own patient profile |
+| GET/PUT profiles/doctor | Own practitioner profile |
+| GET catalog/clinics / catalog/therapies | Authenticated catalog lookup |
+| POST catalog/clinics; PUT catalog/clinics/:id | Administrator create/update clinic |
+| POST catalog/clinics/:id/rooms or resources | Administrator add capacity |
+| PUT catalog/clinics/:clinicId/rooms/:id or resources/:id | Administrator rename capacity |
+| POST catalog/therapies; PUT catalog/therapies/:id | Administrator therapy duration/phase configuration |
+| PUT catalog/doctors/:id/clinic | Administrator doctor affiliation |
+| GET appointments/doctors | Active verified practitioner directory |
+| GET appointments/doctors/:id/slots | Patient eligible slots; assigned verified doctor requires own doctor ID and an owned consultation ID |
+| GET appointments/availability/options | Verified doctor's affiliated capacity options |
+| GET/POST appointments/availability | Verified doctor's windows and publishing |
+| PUT/DELETE appointments/availability/:id | Own future unreserved availability editing/removal |
+| GET appointments/availability/:id | Legacy public-to-authenticated verified-doctor window lookup |
+| GET appointments | Own patient/doctor consultation list; admin denied |
+| POST appointments | Patient booking from eligible availability |
+| POST appointments/:id/reschedule | Patient or assigned verified doctor reschedule; resets requested status and notifies the other participant |
+| POST appointments/:id/status | Authorized participant approval/rejection/cancellation/completion |
+| GET/POST care | Participant plans / assigned verified doctor creates plan |
+| POST care/:id/milestones | Assigned doctor adds phase-specific milestone |
+| POST care/:id/milestones/:milestoneId/complete | Assigned doctor marks completion |
+| POST care/:id/symptoms | Plan's patient submits symptom narrative |
+| GET care/:id/therapy-slots | Assigned doctor eligible phase/gap/capacity session times |
+| POST care/:id/sessions | Assigned doctor creates shared reservation atomically |
+| POST care/:id/sessions/:sessionId/status | Assigned doctor completes/cancels therapy |
+| POST care/:id/observations / prescriptions | Assigned doctor clinical entry |
+| GET notifications | Own current events and upcoming reminders |
+| POST notifications/medication-reminders | Patient future reminder for own prescription |
+| POST notifications/:id/read | Own read marker or future reminder cancellation |
+| GET dashboard/summary | Real role-scoped aggregate counts |
+
+API errors: 400 invalid DTO; 401 missing/expired session; 403 forbidden role/origin/CSRF; 404 inaccessible resource; 409 concurrent conflict or closed workflow; 429 authentication throttle. Unexpected failures return sanitized responses.
+
+## Authentication and authorization flow
+
+1. Patient registers with a 12–128 character password; role is server-assigned.
+2. Login validates the password using scrypt N=16384/r=8/p=1. Valid legacy hashes upgrade conditionally.
+3. Backend generates a 32-byte random opaque session token, stores only SHA-256 digest, and sends the HTTP-only SameSite=Strict host-only cookie. TTL is eight hours. Production requires Secure cookies.
+4. The frontend obtains a signed CSRF token, bound to its session, for each mutation. It sends X-CSRF-Token and same-origin credentials. Backend enforces the exact APP_ORIGIN and signature.
+5. Every module obtains the active user server-side and checks role plus patient/doctor assignment. Frontend role tabs are descriptive; selecting Admin never grants permissions.
+6. Unverified practitioners can prepare a profile but cannot practice. Administrators have operational access, not clinical chart access.
+7. Logout revokes the session; all-device logout revokes all own sessions. Suspension invalidates live sessions and invitations. Expired records are periodically cleaned.
+
+No password-recovery, email-delivery, phone login or biometric service is configured. Do not add controls claiming those functions. Authentication rate counters are process-local; production needs trusted edge controls.
+
+## Configuration
+
+backend/.env is private; backend/.env.example is documentation only. DATABASE_URL is PostgreSQL, NODE_ENV is development/test/production, PORT defaults to 3000, APP_ORIGIN defaults to http://localhost:8080 locally. CSRF_SECRET is a 32-byte hex secret and required in production. Never copy database URLs into shell output, command arguments, screenshots or reports.
+
+docker-compose.yml manages the existing local PostgreSQL service. Existing environment values must be preserved. Frontend has no database credentials; Vite routes /api to loopback 3000. Production reverse proxy/TLS is a release concern.
+
+Prisma schema and additive migrations are in backend/prisma. Backend is strict TypeScript; frontend's legacy TypeScript settings are less strict. New code should remain typed. Package locks are authoritative; scoped overrides remediate CLI/transitive advisories. Keep runtime versions and CI supported.
+
+## Logs, backups and recovery
+
+Runtime logs and process identity files live in .ayursutra-local, including supervisor.log, backend/frontend timestamped stdout/stderr, backend-build.log, frontend-build.log and Docker probe logs. Studio has separate logs/state. Never log passwords, cookies, tokens or medical narratives.
+
+Before changing schema, back up using the existing container's environment without printing it:
+
+```powershell
+docker exec ayursutra-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d ayursutra -Fc -f /tmp/ayursutra-backup.dump'
+docker cp ayursutra-postgres:/tmp/ayursutra-backup.dump .ayursutra-local/ayursutra-backup.dump
+docker exec ayursutra-postgres pg_restore --list /tmp/ayursutra-backup.dump
+```
+
+Use unique timestamped backup names, restrict access and encrypt off-device backups. The dump contains private records. Do not commit it or print its contents. Verification by pg_restore --list checks readability, not successful restoration. Full restore validation requires a separately named disposable database and count/constraint checks. Never restore over ayursutra or reset it to pass tests.
+
+If a service fails, check status and the latest logs, confirm Docker engine health, check listeners, then rerun Start. Stale Ready state alone is insufficient. A stopped VM/engine can leave connection refused even though no React code changed. A new origin/IP needs its own cookie and must match configured CORS/CSRF origin for mutations.
+
+The local backup drill, `node test/backup-local.cjs` from backend, successfully restored a dump into a new isolated database, compared fifteen table counts and nine migrations, and verified the restored audit trigger. Private artifacts and the retained restore database name are recorded under .ayursutra-local/backups. The source database was not reset or overwritten. This is a local restore drill; off-device encryption and recurring production backup monitoring still require configuration.
+
+## Testing and release boundaries
+
+From backend: `npm run build`, `npx prisma validate`, `node test/run-local.cjs`. From frontend: `npm run build`, `npx tsc --noEmit -p tsconfig.app.json`, `npm run lint -- --max-warnings 0`, `npm run test:e2e`. Run npm audit in both directories. Never overlap database stop/restart with integration/browser tests.
+
+Browser suite uses installed Chrome/Edge and a dedicated test origin/database. It exercises synthetic three-role login, doctor verification, booking/rescheduling/cancellation, care plans, therapy, prescriptions, symptoms, reminders, role denial, logout/expiration, Hindi/mobile and representative axe/keyboard checks. Ignored screenshots and diagnostics are test artifacts, not evidence for every possible user path.
+
+Record exact passes, failures and timeouts in TESTING.md. Manual full usability, independent accessibility/privacy/security review, production account recovery, backup restore drills, ingress/TLS, least-privileged database roles, monitoring and approved deployment remain separate gates. No push or deployment is authorized.
+

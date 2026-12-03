@@ -1,0 +1,171 @@
+import { useWorkflowCopy } from '@/lib/workflow-copy';
+import { useEffect, useState, type FormEvent } from 'react';
+import { apiFetch } from '@/lib/api';
+import TherapyScheduler from './TherapyScheduler';
+import { useLanguage } from '@/lib/language';
+
+const phases = [
+  ['PURVAKARMA', 'Purvakarma · Preparation'],
+  ['PRADHANAKARMA', 'Pradhanakarma · Main treatment'],
+  ['PASCHATKARMA', 'Paschatkarma · Follow-up care'],
+] as const;
+type Path = `/api/v1/${string}`;
+type Plan = {
+  id: string; appointmentId: string; title: string; appointment: { status: string };
+  milestones: { id: string; phase: string; title: string; completedAt: string | null }[];
+  symptoms: { id: string; description: string; createdAt: string }[];
+  sessions: { id: string; phase: string; therapyName: string; reservation: { startsAt: string; endsAt: string; status: string } }[];
+  observations: { id: string; title: string; narrative: string; createdAt: string }[];
+  prescriptions: { id: string; medication: string; dose: string; instructions: string; createdAt: string }[];
+};
+type Appointment = { id: string; startsAt: string; status: string };
+
+async function request<Result>(path: Path, body?: unknown): Promise<Result> {
+  const response = await apiFetch(path, body);
+  if (response.status === 409) throw new Error('The treatment plan changed. Refresh and try again.');
+  if (!response.ok) throw new Error('Unable to complete the treatment journey request.');
+  return response.json();
+}
+
+export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
+  const copy = useWorkflowCopy();
+  const language = useLanguage();
+  const [plans, setPlans] = useState<Plan[]>();
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [version, setVersion] = useState(0);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    Promise.all([
+      request<Plan[]>('/api/v1/care'),
+      role === 'DOCTOR' ? request<Appointment[]>('/api/v1/appointments') : Promise.resolve([]),
+    ]).then(([journeys, visits]) => {
+      if (current) { setPlans(journeys); setAppointments(visits); }
+    }).catch((error: Error) => { if (current) setMessage(error.message); });
+    return () => { current = false; };
+  }, [role, version]);
+
+  async function save(path: Path, body: unknown) {
+    setBusy(true);
+    setMessage('');
+    try {
+      await request(path, body);
+      setVersion((previous) => previous + 1);
+      setMessage('Saved.');
+      return true;
+    } catch (error) {
+      setMessage((error as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(path: Path) {
+    return async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      if (await save(path, Object.fromEntries(new FormData(form)))) form.reset();
+    };
+  }
+
+  const eligible = appointments.filter((appointment) =>
+    ['CONFIRMED', 'COMPLETED'].includes(appointment.status) && !plans?.some((plan) => plan.appointmentId === appointment.id));
+  const field = 'block w-full rounded border p-2';
+
+  return (
+    <section className="space-y-4 border-t pt-4">
+      <h2 className="text-xl font-semibold">{copy("Treatment journey")}</h2>
+      <p role="status">{copy(message || (!plans ? 'Loading treatment plans…' : ''))}</p>
+      <button type="button" className="underline" onClick={() => { setMessage(''); setVersion((previous) => previous + 1); }}>{copy("Refresh treatment journey")}</button>
+      {plans?.length === 0 && <p>{copy("No treatment plans yet.")}</p>}
+      {role === 'DOCTOR' && eligible.length > 0 && (
+        <form className="space-y-2" onSubmit={submit('/api/v1/care')}>
+          <label className="block">{copy("Appointment")}<select className={field} name="appointmentId" required><option value="">{copy("Choose appointment")}</option>{eligible.map((visit) => <option key={visit.id} value={visit.id}>{new Date(visit.startsAt).toLocaleString()} · {visit.id.slice(0, 8)}</option>)}</select></label>
+          <label className="block">{copy("Plan title")}<input className={field} name="title" required maxLength={160}/></label>
+          <button className="rounded border p-2" disabled={busy}>{copy("Create plan")}</button>
+        </form>
+      )}
+      {plans?.map((plan) => {
+        const writable = ['CONFIRMED', 'COMPLETED'].includes(plan.appointment.status);
+        return <article key={plan.id} className="space-y-3 rounded border p-3">
+          <h3 className="font-semibold">{plan.title}</h3>
+          {plan.milestones.length > 0 && <progress className="wellness-progress" value={plan.milestones.filter((milestone) => milestone.completedAt).length} max={plan.milestones.length} aria-label={copy('Treatment journey')}/>}
+          <p>{language === 'hi'
+            ? `${plan.milestones.length} में से ${plan.milestones.filter((milestone) => milestone.completedAt).length} पड़ाव पूरे हुए`
+            : `${plan.milestones.filter((milestone) => milestone.completedAt).length} of ${plan.milestones.length} milestones completed`}</p>
+          {!writable && <p>{copy("This journey is read-only because its appointment is closed.")}</p>}
+          {phases.map(([phase, label]) => <section key={phase} className="space-y-2 rounded-r-lg border-l-4 border-emerald-600 bg-emerald-50 p-3">
+            <h4 className="font-medium">{copy(label)}</h4>
+            {plan.sessions.filter((session) => session.phase === phase).map((session) => <div key={session.id} className="space-y-1">
+              <p>{session.therapyName} · {new Date(session.reservation.startsAt).toLocaleString(language)} · {copy(session.reservation.status.toLowerCase())}</p>
+              {role === 'DOCTOR' && writable && session.reservation.status === 'CONFIRMED' && <>
+                {new Date(session.reservation.endsAt) <= new Date() && <button className="mr-3 underline" type="button" disabled={busy} onClick={() => void save(`/api/v1/care/${plan.id}/sessions/${session.id}/status`, { status: 'COMPLETED' })}>{copy("Complete session")}</button>}
+                <button className="underline" type="button" disabled={busy} onClick={() => void save(`/api/v1/care/${plan.id}/sessions/${session.id}/status`, { status: 'CANCELLED' })}>{copy("Cancel session")}</button>
+              </>}
+            </div>)}
+            {plan.milestones.filter((milestone) => milestone.phase === phase).map((milestone) => <div key={milestone.id}>
+              <p className="break-words">{milestone.title} · {copy(milestone.completedAt ? 'Completed' : 'Pending')}</p>
+              {role === 'DOCTOR' && writable && !milestone.completedAt && <button type="button" className="underline" disabled={busy} onClick={() => void save(`/api/v1/care/${plan.id}/milestones/${milestone.id}/complete`, {})}>{copy("Mark complete")}</button>}
+            </div>)}
+          </section>)}
+          {role === 'DOCTOR' && writable && <TherapyScheduler planId={plan.id} busy={busy} onSave={save}/>}
+          {writable && (role === 'DOCTOR' ? (
+            <form className="space-y-2" onSubmit={submit(`/api/v1/care/${plan.id}/milestones`)}>
+              <label className="block">{copy("Phase")}<select className={field} name="phase">{phases.map(([phase, label]) => <option key={phase} value={phase}>{copy(label)}</option>)}</select></label>
+              <label className="block">{copy("Milestone")}<input className={field} name="title" required maxLength={160}/></label>
+              <button className="rounded border p-2" disabled={busy}>{copy("Add milestone")}</button>
+            </form>
+          ) : (
+            <form className="space-y-2" onSubmit={submit(`/api/v1/care/${plan.id}/symptoms`)}>
+              <label className="block">{copy("Report symptoms")}<textarea className={field} name="description" required maxLength={2000}/></label>
+              <button className="rounded border p-2" disabled={busy}>{copy("Submit report")}</button>
+            </form>
+          ))}
+          <h4 className="font-medium">{copy("Symptom reports")}</h4>
+          {plan.symptoms.length ? plan.symptoms.map((report) => <p className="break-words" key={report.id}>{report.description}</p>) : <p>{copy("No reports yet.")}</p>}
+          <details className="space-y-3 rounded border p-2">
+            <summary className="cursor-pointer font-medium">{copy("Shared clinical records and prescriptions")}</summary>
+            <h4 className="font-medium">{copy("Observations")}</h4>
+            {plan.observations.length === 0 && <p>{copy("No shared observations yet.")}</p>}
+            {plan.observations.map((record) => <div key={record.id} className="break-words">
+              <p className="font-medium">{record.title}</p><p className="whitespace-pre-wrap">{record.narrative}</p>
+              <p>{new Date(record.createdAt).toLocaleDateString()}</p>
+            </div>)}
+            <h4 className="font-medium">{copy("Prescriptions")}</h4>
+            {plan.prescriptions.length === 0 && <p>{copy("No prescriptions yet.")}</p>}
+            {plan.prescriptions.map((record) => <div key={record.id} className="break-words">
+              <p className="font-medium">{record.medication}</p><p>{copy('Dose')}: {record.dose}</p>
+              <p className="whitespace-pre-wrap">{record.instructions}</p><p>{new Date(record.createdAt).toLocaleDateString()}</p>
+              {role === 'PATIENT' && <form className="space-y-2" onSubmit={async (event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const date = new Date(String(new FormData(form).get('remindAt')));
+                if (Number.isNaN(+date)) return;
+                if (await save('/api/v1/notifications/medication-reminders', { prescriptionId: record.id, remindAt: date.toISOString() })) form.reset();
+              }}>
+                <label className="block">{copy("In-app reminder time")}<input className={field} type="datetime-local" name="remindAt" required/></label>
+                <button className="rounded border p-2" disabled={busy}>{copy("Set reminder")}</button>
+              </form>}
+            </div>)}
+            {role === 'DOCTOR' && writable && <>
+              <form className="space-y-2" onSubmit={submit(`/api/v1/care/${plan.id}/observations`)}>
+                <label className="block">{copy("Observation title")}<input className={field} name="title" required maxLength={160}/></label>
+                <label className="block">{copy("Observation shared with the patient")}<textarea className={field} name="narrative" required maxLength={4000}/></label>
+                <button className="rounded border p-2" disabled={busy}>{copy("Share observation")}</button>
+              </form>
+              <form className="space-y-2" onSubmit={submit(`/api/v1/care/${plan.id}/prescriptions`)}>
+                <label className="block">{copy("Medication")}<input className={field} name="medication" required maxLength={160}/></label>
+                <label className="block">{copy("Dose")}<input className={field} name="dose" required maxLength={160}/></label>
+                <label className="block">{copy("Instructions")}<textarea className={field} name="instructions" required maxLength={1500}/></label>
+                <button className="rounded border p-2" disabled={busy}>{copy("Record prescription")}</button>
+              </form>
+            </>}
+          </details>
+        </article>;
+      })}
+    </section>
+  );
+}

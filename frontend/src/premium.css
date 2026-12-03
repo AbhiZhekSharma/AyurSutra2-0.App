@@ -1,0 +1,291 @@
+/* Ayurveda visual system: local assets, readable contrast, reduced motion support. */
+:root { --ay-ink: 156 30% 18%; --ay-muted: 154 13% 37%; --ay-paper: 48 33% 97%; --ay-green: 157 40% 25%; --ay-line: 140 16% 86%; --ay-sage: 130 22% 92%; }
+body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+.premium-landing, .premium-portal { color: hsl(var(--ay-ink)); background: hsl(var(--ay-paper)); }
+.premium-landing { overflow: clip; }
+.page-container { width: min(1200px, calc(100% - 96px)); margin-inline: auto; }
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 100; transform: translateY(-160%); background: white; padding: 12px 20px; border-radius: 8px; color: hsl(var(--ay-ink)); }
+.skip-link:focus { transform: translateY(0); }
+.eyebrow { font-size: 10px; font-weight: 650; letter-spacing: 1.8px; line-height: 1.6; text-transform: uppercase; }
+.public-header { display: flex; align-items: center; gap: 40px; justify-content: space-between; min-height: 104px; border-bottom: 1px solid hsl(var(--ay-line)); }
+.wellness-brand-icon { background: hsl(var(--ay-green)); border-radius: 50% 50% 50% 16%; }
+.wellness-brand { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; font-size: 27px; letter-spacing: -.8px; white-space: nowrap; }
+.wellness-brand small { font-family: 'Segoe UI', sans-serif; font-size: 8px; letter-spacing: 1.25px; margin-top: 4px; color: hsl(var(--ay-muted)); }
+.public-nav { display: flex; align-items: center; gap: 34px; margin-left: auto; font-size: 13px; font-weight: 600; }
+.public-nav a { display: flex; align-items: center; gap: 6px; padding-block: 14px; }
+.public-nav a:hover, .text-link:hover { color: hsl(157 47% 34%); }
+.public-header label, .wellness-brandbar label { font-size: 11px; color: hsl(var(--ay-muted)); }
+.public-header select, .wellness-brandbar select { background: transparent; font-size: 12px; border: 1px solid hsl(var(--ay-line)); border-radius: 8px; padding: 6px; }
+.landing-hero { display: grid; grid-template-columns: 1.06fr 1fr; align-items: center; gap: 50px; padding-block: 64px 80px; }
+.hero-copy .eyebrow { display: flex; align-items: center; gap: 10px; color: hsl(var(--ay-green)); margin-bottom: 24px; }
+.hero-copy .eyebrow span { width: 6px; height: 6px; border-radius: 50%; background: hsl(43 42% 50%); }
+.landing-hero h1 { font-family: Georgia, serif; font-size: clamp(42px, 4.55vw, 67px); font-weight: 400; line-height: 1.12; letter-spacing: -2.7px; }
+.landing-hero h1 em, .section-intro h2 em, .auth-story h1 em { color: hsl(155 26% 39%); font-weight: 400; }
+.hero-description { color: hsl(var(--ay-muted)); font-size: 15px; line-height: 1.9; margin-top: 26px; max-width: 430px; }
+.hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 26px; margin-top: 32px; }
+.premium-button { display: inline-flex; align-items: center; justify-content: center; gap: 20px; padding: 15px 24px; border-radius: 9px; background: hsl(var(--ay-green)); color: white; font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px hsl(157 40% 25% / .12); }
+.premium-button:hover { background: hsl(157 40% 20%); }
+.text-link { display: inline-flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; }
+.hero-assurances { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 42px; color: hsl(var(--ay-muted)); font-size: 11px; }
+.hero-assurances span { display: flex; gap: 7px; align-items: center; }
+.hero-assurances svg { width: 15px; height: 15px; }
+.hero-garden { position: relative; background: hsl(130 16% 92%); border-radius: 48% 48% 16px 16px; min-height: 520px; display: grid; place-items: center; }
+.botanical-art { width: 100%; height: auto; display: block; }
+.hero-garden .botanical-art { width: 100%; max-height: 510px; }
+.garden-caption { position: absolute; top: 35px; left: 0; right: 0; text-align: center; font-family: Georgia, serif; font-style: italic; font-size: 16px; z-index: 1; }
+.garden-note { position: absolute; bottom: 36px; left: -25px; display: flex; gap: 12px; align-items: center; padding: 18px 22px; border-radius: 13px; background: hsl(48 33% 99% / .95); box-shadow: 0 10px 40px hsl(156 30% 18% / .09); border: 1px solid hsl(0 0% 100%); }
+.garden-note strong { font-size: 13px; font-weight: 600; }
+.garden-note p { font-size: 11px; margin-top: 4px; color: hsl(var(--ay-muted)); }
+.icon-tile { display: grid; place-items: center; background: hsl(var(--ay-sage)); padding: 12px; border-radius: 10px; }
+.garden-index { position: absolute; right: 18px; bottom: 14px; font-size: 8px; letter-spacing: 1.8px; }
+.care-values { display: grid; grid-template-columns: repeat(3, 1fr); gap: 50px; padding-block: 42px; border-top: 1px solid hsl(var(--ay-line)); border-bottom: 1px solid hsl(var(--ay-line)); }
+.care-values article { position: relative; padding-right: 20px; }
+.care-values svg { width: 24px; margin-bottom: 20px; color: hsl(var(--ay-green)); stroke-width: 1.5; }
+.feature-index { float: right; font-family: Georgia, serif; font-size: 12px; color: hsl(var(--ay-muted)); }
+.care-values h2 { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+.care-values p { font-size: 13px; line-height: 1.8; color: hsl(var(--ay-muted)); max-width: 290px; }
+.journey-story { padding-block: 90px; }
+.section-intro { display: flex; justify-content: space-between; gap: 30px; align-items: flex-end; margin-bottom: 36px; }
+.section-intro .eyebrow { margin-bottom: 17px; color: hsl(var(--ay-muted)); }
+.section-intro h2 { font-family: Georgia, serif; font-size: clamp(32px, 3.5vw, 46px); line-height: 1.15; letter-spacing: -1.2px; }
+.section-intro > p { max-width: 320px; font-size: 13px; line-height: 1.9; color: hsl(var(--ay-muted)); }
+.phase-cards { display: grid; grid-template-columns: repeat(3,1fr); gap: 18px; }
+.phase-cards li { position: relative; padding: 32px; border: 1px solid hsl(var(--ay-line)); background: hsl(0 0% 100% / .55); border-radius: 16px; }
+.phase-cards li:nth-child(2) { background: hsl(var(--ay-sage)); }
+.phase-cards li > svg { width: 32px; height: 32px; stroke-width: 1.2; margin: 10px 0 30px; }
+.phase-number { position: absolute; right: 24px; top: 25px; font-family: Georgia, serif; color: hsl(var(--ay-muted)); font-size: 12px; }
+.phase-cards .eyebrow { font-size: 9px; color: hsl(var(--ay-muted)); margin-bottom: 10px; }
+.phase-cards h3 { font-family: Georgia, serif; font-size: 23px; margin-bottom: 12px; }
+.phase-cards li > p:last-child { font-size: 12px; line-height: 1.85; color: hsl(var(--ay-muted)); }
+.care-invitation { display: flex; align-items: center; justify-content: space-between; gap: 25px; border-radius: 22px; background: hsl(156 31% 21%); color: hsl(48 33% 97%); padding: 46px; }
+.care-invitation > div > svg { margin-bottom: 20px; stroke-width: 1.4; }
+.care-invitation .eyebrow { color: hsl(130 25% 80%); margin-bottom: 10px; }
+.care-invitation h2 { font-family: Georgia, serif; font-size: 34px; margin-bottom: 14px; letter-spacing: -.7px; }
+.care-invitation p:last-child { font-size: 13px; color: hsl(130 15% 82%); }
+.premium-button.light { background: hsl(48 33% 97%); color: hsl(var(--ay-ink)); flex-shrink: 0; }
+.public-footer { display: flex; flex-wrap: wrap; justify-content: space-between; padding-block: 50px 25px; gap: 25px; font-size: 12px; color: hsl(var(--ay-muted)); }
+.public-footer strong { font-family: Georgia, serif; color: hsl(var(--ay-ink)); font-size: 25px; }
+.public-footer p { margin-top: 9px; }
+.public-footer > div:nth-child(2) { display: flex; align-items: center; gap: 30px; }
+.footer-note { width: 100%; border-top: 1px solid hsl(var(--ay-line)); padding-top: 20px; font-size: 11px; }
+
+/* Split authentication experience */
+.premium-portal.wellness-signin { display: grid; grid-template-columns: minmax(360px, .95fr) minmax(450px, 1.05fr); gap: 0; padding: 0; background: hsl(var(--ay-paper)); }
+.auth-story { position: relative; display: flex; flex-direction: column; padding: 40px 8%; background: hsl(131 20% 91%); overflow: hidden; min-height: 100vh; }
+.auth-story > div { margin-top: 62px; position: relative; z-index: 1; }
+.auth-story h1 { font-family: Georgia, serif; font-size: clamp(38px, 4vw, 57px); line-height: 1.1; letter-spacing: -1.9px; margin-block: 16px 20px; white-space: pre-line; }
+.auth-story > div > p:last-child { max-width: 330px; font-size: 13px; line-height: 1.9; color: hsl(var(--ay-muted)); }
+.auth-story .botanical-art { width: min(100%, 360px); margin: -12px auto 0; flex: 1; max-height: 400px; }
+.auth-story-foot { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 10px; letter-spacing: .3px; color: hsl(var(--ay-muted)); }
+.auth-story-foot svg { width: 15px; height: 15px; }
+.premium-portal .wellness-login { width: min(100%, 540px); max-width: 540px; border: 0; border-radius: 0; margin: auto; padding: 32px 56px; background: transparent; box-shadow: none; }
+.premium-portal .wellness-login .wellness-brandbar { justify-content: flex-end; margin-bottom: 32px; }
+.auth-mobile-brand { display: none; }
+.auth-lock { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: hsl(var(--ay-sage)); color: hsl(var(--ay-green)); }
+.premium-portal .wellness-login h2 { font-family: Georgia, serif; font-weight: 400; font-size: 36px; letter-spacing: -1px; }
+.premium-portal .wellness-intro { font-size: 13px; }
+.premium-portal .wellness-role-guide { gap: 8px; }
+.premium-portal .wellness-role-guide button { display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 12px 4px; border: 1px solid hsl(var(--ay-line)); border-radius: 10px; font-size: 12px; background: transparent; min-height: 72px; }
+.premium-portal .wellness-role-guide button[aria-pressed="true"] { border-color: hsl(var(--ay-green)); background: hsl(var(--ay-sage)); box-shadow: inset 0 0 0 1px hsl(var(--ay-green)); }
+.auth-role-note { min-height: 34px; font-size: 11px; line-height: 1.7; color: hsl(var(--ay-muted)); }
+.premium-portal label { font-size: 12px; font-weight: 550; }
+.premium-portal input, .premium-portal select, .premium-portal textarea { border-color: hsl(var(--ay-line)); background: hsl(0 0% 100%); border-radius: 9px; font-size: 13px; min-height: 44px; color: hsl(var(--ay-ink)); }
+.premium-portal input:hover, .premium-portal select:hover { border-color: hsl(156 24% 60%); }
+.password-field { position: relative; display: block; }
+.password-field button { cursor: pointer; }
+.password-field input { padding-right: 48px; }
+.password-field button { position: absolute; right: 4px; top: 3px; height: 38px; width: 38px; display: grid; place-items: center; border: 0; border-radius: 7px; min-height: 0 !important; padding: 8px !important; }
+.password-field svg { width: 17px; height: 17px; }
+.premium-portal button.bg-emerald-700 { background: hsl(var(--ay-green)); padding: 14px 18px; font-size: 13px; box-shadow: 0 5px 16px hsl(156 31% 21% / .12); }
+.wellness-login form > .flex { font-size: 11px; justify-content: space-between; }
+.premium-portal .wellness-back { font-size: 11px; }
+
+/* Dedicated dashboard frame, shared clinical functionality */
+.premium-portal.wellness-authenticated { padding: 0 32px 24px 280px; background: hsl(50 25% 96%); }
+.portal-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: 248px; background: hsl(45 30% 99%); border-right: 1px solid hsl(var(--ay-line)); padding: 30px 22px; display: flex; flex-direction: column; }
+.portal-sidebar .wellness-brand { font-size: 25px; gap: 10px; }
+.portal-sidebar .wellness-brand-icon { width: 38px; height: 38px; }
+.sidebar-caption { font-size: 9px; letter-spacing: 1.6px; color: hsl(var(--ay-muted)); margin: 48px 12px 15px; }
+.portal-menu { display: grid; gap: 5px; }
+.portal-menu a { display: flex; align-items: center; gap: 13px; padding: 12px 15px; min-height: 44px; border-radius: 9px; font-size: 12px; color: hsl(var(--ay-muted)); }
+.portal-menu a[aria-current] { background: hsl(var(--ay-green)); color: white; box-shadow: 0 4px 10px hsl(156 31% 21% / .13); }
+.portal-menu a:not([aria-current]):hover { background: hsl(var(--ay-sage)); color: hsl(var(--ay-ink)); }
+.portal-menu svg { width: 18px; height: 18px; stroke-width: 1.6; flex-shrink: 0; }
+.sidebar-note { margin-top: auto; padding: 20px 16px; border-radius: 14px; background: hsl(var(--ay-sage)); }
+.sidebar-note svg { width: 22px; height: 22px; margin-bottom: 12px; }
+.sidebar-note strong { display: block; font-family: Georgia, serif; font-size: 17px; font-weight: 400; line-height: 1.4; }
+.sidebar-note p { font-size: 10px; line-height: 1.8; margin-top: 10px; color: hsl(var(--ay-muted)); }
+.sidebar-foot { text-align: center; margin-top: 23px; font-size: 8px; letter-spacing: 1.5px; color: hsl(var(--ay-muted)); }
+.premium-portal .wellness-dashboard { max-width: 1300px; margin: 0 auto; padding-bottom: 20px; min-width: 0; }
+.premium-portal .wellness-dashboard > * + * { margin-top: 26px; }
+.premium-portal .wellness-dashboard .wellness-brandbar { min-height: 86px; border-bottom: 1px solid hsl(var(--ay-line)); margin: 0; }
+.workspace-breadcrumb { font-size: 11px; display: flex; align-items: center; gap: 12px; color: hsl(var(--ay-muted)); }
+.workspace-breadcrumb > span { color: hsl(150 12% 65%); }
+.dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.dashboard-heading .eyebrow { font-size: 8px; color: hsl(var(--ay-muted)); }
+.premium-portal .dashboard-heading h2 { font-family: Georgia, serif; font-size: 30px; font-weight: 400; margin-top: 4px; }
+.dashboard-heading time { display: flex; align-items: center; gap: 8px; font-size: 11px; color: hsl(var(--ay-muted)); }
+.welcome-garden { display: flex; align-items: center; position: relative; overflow: hidden; background: hsl(132 20% 90%); border: 1px solid hsl(135 16% 85%); border-radius: 18px; padding: 32px; min-height: 218px; }
+.welcome-garden > div { width: 75%; z-index: 1; }
+.welcome-garden .eyebrow { font-size: 8px; color: hsl(var(--ay-muted)); }
+.welcome-garden h1 { font-family: Georgia, serif; font-size: clamp(26px, 2.6vw, 38px); font-weight: 400; line-height: 1.2; letter-spacing: -.8px; margin-top: 10px; }
+.welcome-garden p:not(.eyebrow) { font-size: 12px; color: hsl(var(--ay-muted)); margin-top: 12px; line-height: 1.7; max-width: 400px; }
+.welcome-garden .botanical-art { position: absolute; width: 225px; height: 270px; right: -20px; bottom: -44px; opacity: .8; }
+.welcome-action { display: inline-flex; gap: 10px; align-items: center; font-size: 11px; font-weight: 600; margin-top: 20px; border-bottom: 1px solid hsl(var(--ay-green)); padding-bottom: 4px; }
+.premium-portal .wellness-dashboard #portal-overview { background: transparent; padding: 0; box-shadow: none; border: 0; }
+.premium-portal .wellness-dashboard #portal-notices, .premium-portal .wellness-dashboard #portal-workspace > * { background: white; padding: 25px; border: 1px solid hsl(var(--ay-line)); border-radius: 15px; box-shadow: 0 3px 12px hsl(156 31% 21% / .025); margin-top: 0; min-width: 0; }
+.premium-portal #portal-notices > details { padding: 0; border: 0; }
+.premium-portal .workspace-section > section { border-top: 0; padding-top: 0; }
+.premium-portal .workspace-section > details { border: 0; padding: 0; }
+.premium-portal #portal-workspace { gap: 22px; }
+.premium-portal .workspace-section h2 { font-size: 20px; font-weight: 600; letter-spacing: -.5px; }
+.premium-portal .workspace-section h3 { font-size: 15px; }
+.premium-portal .workspace-section p, .premium-portal details { font-size: 12px; line-height: 1.8; }
+.premium-portal .workspace-section article { padding: 18px; border-color: hsl(var(--ay-line)); background: hsl(48 33% 99%); }
+.premium-portal button { min-height: 40px; font-size: 12px; }
+.premium-portal button:disabled { opacity: .55; cursor: wait; }
+.premium-portal .workspace-section button:not(.underline), .premium-portal .workspace-section button.border { border-color: hsl(150 17% 75%); background: hsl(135 20% 96%); padding-inline: 14px; border-radius: 8px; font-weight: 550; }
+.premium-portal .workspace-section form { padding: 18px; border: 1px solid hsl(var(--ay-line)); border-radius: 12px; background: white; }
+.premium-portal .workspace-section form + form { margin-top: 16px; }
+.premium-portal summary { list-style-position: outside; padding: 8px 8px 8px 16px; font-size: 15px; }
+.premium-portal summary::marker { color: hsl(var(--ay-green)); font-size: 11px; }
+.premium-portal [role="status"]:empty { display: none; }
+.premium-portal [role="alert"] { padding: 12px; border: 1px solid hsl(12 50% 85%); background: hsl(12 50% 97%); border-radius: 8px; }
+.session-controls { border-top: 1px solid hsl(var(--ay-line)); padding-top: 22px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; font-size: 11px; }
+.account-identity { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.account-avatar { background: hsl(var(--ay-sage)); display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; }
+.account-avatar svg { width: 20px; }
+.account-identity p { color: hsl(var(--ay-muted)); overflow-wrap: anywhere; font-size: 10px; }
+.premium-portal .wellness-progress { height: 7px; }
+.premium-portal .wellness-dashboard dl { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
+.premium-portal .wellness-dashboard #portal-overview dl > div { background: white; border: 1px solid hsl(var(--ay-line)); border-radius: 13px; padding: 18px; min-width: 0; }
+.premium-portal .wellness-dashboard #portal-overview dd { font-family: Georgia, serif; font-size: 34px; font-weight: 400; margin-top: 12px; }
+.premium-portal .wellness-dashboard #portal-overview dt { font-size: 11px; line-height: 1.5; color: hsl(var(--ay-muted)); }
+[id^="portal-"] { scroll-margin-top: 25px; }
+.premium-portal .workspace-section .grid > section { min-width: 0; }
+
+/* Charts never infer treatment efficacy from completion counts. */
+.summary-chart { background: white; border: 1px solid hsl(var(--ay-line)); border-radius: 15px; padding: 22px; margin-top: 18px; overflow: hidden; }
+.summary-chart figcaption { font-size: 13px; font-weight: 600; margin-bottom: 15px; }
+.summary-chart p { font-size: 11px; color: hsl(var(--ay-muted)); }
+.summary-refresh { display: inline-flex; align-items: center; gap: 7px; color: hsl(var(--ay-muted)); font-size: 10px !important; }
+.stat-icon { display: grid; place-items: center; width: 32px; height: 32px; background: hsl(var(--ay-sage)); color: hsl(var(--ay-green)); border-radius: 9px; margin-bottom: 13px; }
+.stat-icon svg { width: 16px; height: 16px; }
+.summary-stat:nth-child(2n) .stat-icon { background: hsl(40 45% 92%); color: hsl(33 32% 32%); }
+.summary-chart .chart-bars { display: flex; gap: 15px; align-items: flex-end; height: 110px; padding-top: 10px; margin-bottom: 20px; }
+.chart-column { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; }
+.chart-column > span { display: block; min-height: 3px; border-radius: 5px 5px 0 0; background: hsl(157 35% 38%); }
+.chart-column:nth-child(2n) > span { background: hsl(130 20% 58%); }
+.chart-column small { font-size: 10px; line-height: 1.3; color: hsl(var(--ay-muted)); }
+
+@media (min-width: 1100px) {
+  .premium-portal .workspace-section form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; align-items: end; }
+  .premium-portal .workspace-section form label { min-width: 0; }
+  .premium-portal .workspace-section form label > input, .premium-portal .workspace-section form label > select { width: 100%; }
+  .premium-portal .workspace-section form button { justify-self: start; }
+}
+@media (max-width: 1100px) {
+  .page-container { width: calc(100% - 60px); }
+  .public-nav { gap: 20px; }
+  .landing-hero { gap: 30px; }
+  .hero-garden { min-height: 450px; }
+  .hero-garden .botanical-art { max-height: 440px; }
+  .premium-portal.wellness-authenticated { padding-left: 234px; padding-right: 24px; }
+  .portal-sidebar { width: 210px; padding-inline: 15px; }
+  .portal-sidebar .wellness-brand { font-size: 23px; }
+  .portal-menu a { padding-inline: 12px; font-size: 11px; }
+  .premium-portal .wellness-dashboard dl { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .premium-portal .wellness-login { padding-inline: 38px; }
+}
+@media (max-width: 800px) {
+  .public-header { gap: 20px; min-height: 88px; }
+  .public-nav a:not(:last-child) { display: none; }
+  .public-nav { margin-left: auto; }
+  .landing-hero { grid-template-columns: 1fr; padding-block: 48px; gap: 40px; }
+  .hero-description { max-width: 530px; }
+  .hero-garden { max-width: 500px; width: 100%; margin-inline: auto; }
+  .landing-hero h1 { font-size: 57px; }
+  .care-values { gap: 25px; }
+  .section-intro { align-items: flex-start; flex-direction: column; }
+  .section-intro > p { max-width: 550px; }
+  .phase-cards li { padding: 24px; }
+  .phase-cards h3 { font-size: 20px; }
+  .care-invitation { flex-direction: column; align-items: flex-start; padding: 32px; }
+  .premium-portal.wellness-signin { grid-template-columns: .85fr 1.15fr; }
+  .auth-story { padding: 32px 25px; }
+  .auth-story > div { margin-top: 60px; }
+  .auth-story h1 { font-size: 38px; }
+  .auth-story .wellness-brand { font-size: 24px; }
+  .auth-story .wellness-brand small { font-size: 6px; }
+  .premium-portal .wellness-login { padding: 25px; }
+}
+@media (max-width: 640px) {
+  .page-container { width: calc(100% - 40px); }
+  .public-header { gap: 10px; }
+  .public-header .wellness-brand { font-size: 23px; gap: 8px; }
+  .public-header .wellness-brand small { font-size: 6px; letter-spacing: .5px; }
+  .public-header .wellness-brand-icon { width: 34px; height: 34px; }
+  .public-nav { display: none; }
+  .hero-copy .eyebrow { font-size: 8px; letter-spacing: 1.3px; }
+  .landing-hero { padding-block: 40px; }
+  .landing-hero h1 { font-size: 46px; letter-spacing: -1.9px; }
+  .hero-description { font-size: 14px; }
+  .hero-actions { gap: 20px; }
+  .hero-assurances { margin-top: 30px; gap: 12px; font-size: 10px; }
+  .hero-garden { min-height: 400px; }
+  .hero-garden .botanical-art { max-height: 400px; }
+  .garden-note { left: -4px; bottom: 32px; padding: 14px; }
+  .care-values { grid-template-columns: 1fr; gap: 26px; padding-block: 30px; }
+  .care-values article { padding: 0 0 22px; border-bottom: 1px solid hsl(var(--ay-line)); }
+  .care-values article:last-child { padding-bottom: 0; border: 0; }
+  .care-values svg { margin-bottom: 12px; }
+  .care-values p { max-width: none; }
+  .journey-story { padding-block: 50px; }
+  .phase-cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px; gap: 14px; }
+  .phase-cards li { min-width: 82%; scroll-snap-align: center; }
+  .care-invitation { padding: 28px; border-radius: 16px; }
+  .care-invitation h2 { font-size: 29px; }
+  .public-footer { padding-top: 34px; }
+  .public-footer > div:nth-child(2) { width: 100%; justify-content: space-between; }
+  .premium-portal.wellness-signin { display: block; padding: 20px; }
+  .auth-story { display: none; }
+  .premium-portal .wellness-login { padding: 0 6px 20px; max-width: 420px; min-height: calc(100dvh - 40px); }
+  .premium-portal .wellness-login .wellness-brandbar { margin-bottom: 32px; justify-content: space-between; }
+  .auth-mobile-brand { display: flex; align-items: center; font-size: 25px; }
+  .auth-mobile-brand svg { width: 23px; height: 23px; }
+  .premium-portal .wellness-login h2 { font-size: 34px; }
+  .premium-portal.wellness-authenticated { padding: 0 16px 90px; }
+  .portal-sidebar { inset: auto 8px max(8px, env(safe-area-inset-bottom)); width: auto; padding: 6px; border: 1px solid hsl(var(--ay-line)); border-radius: 16px; background: hsl(45 30% 99% / .97); backdrop-filter: blur(14px); box-shadow: 0 -3px 30px hsl(156 31% 21% / .07); }
+  .portal-sidebar > .wellness-brand, .sidebar-caption, .sidebar-note, .sidebar-foot { display: none; }
+  .portal-menu { display: flex; justify-content: space-around; gap: 3px; }
+  .portal-menu a { flex: 1; flex-direction: column; gap: 5px; padding: 8px 3px; font-size: 8px; min-height: 50px; text-align: center; line-height: 1.3; }
+  .portal-menu a:nth-child(5) { display: none; }
+  .portal-menu svg { width: 18px; height: 18px; }
+  .premium-portal .wellness-dashboard .wellness-brandbar { min-height: 70px; }
+  .dashboard-heading { align-items: flex-start; }
+  .dashboard-heading time { font-size: 9px; margin-top: 8px; }
+  .dashboard-heading time svg { display: none; }
+  .premium-portal .dashboard-heading h2 { font-size: 27px; }
+  .welcome-garden { min-height: 220px; padding: 24px; }
+  .welcome-garden > div { width: 88%; }
+  .welcome-garden .botanical-art { width: 160px; right: -53px; opacity: .32; }
+  .welcome-garden h1 { font-size: 29px; }
+  .premium-portal .wellness-dashboard dl { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
+  .premium-portal .wellness-dashboard #portal-overview dl > div { min-width: 155px; flex: 0 0 155px; scroll-snap-align: start; }
+  .premium-portal .wellness-dashboard #portal-workspace > *, .premium-portal .wellness-dashboard #portal-notices { padding: 18px; }
+  .premium-portal .workspace-section form { padding: 14px; }
+  .premium-portal input, .premium-portal select, .premium-portal textarea { font-size: 16px; }
+  .session-controls { align-items: flex-start; }
+  .chart-column small { font-size: 9px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .premium-button, .premium-portal button, .portal-menu a { transition: background .18s, box-shadow .18s, transform .18s; }
+  .premium-button:hover { transform: translateY(-2px); box-shadow: 0 10px 26px hsl(156 31% 21% / .17); }
+  .hero-copy, .hero-garden, .welcome-garden, #auth-form { animation: care-enter .5s both; }
+  .hero-garden { animation-delay: .1s; }
+  .phase-cards li:hover { transform: translateY(-4px); transition: transform .2s; }
+  .botanical-art { animation: botanical-sway 9s ease-in-out infinite alternate; transform-origin: center bottom; }
+  @keyframes care-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes botanical-sway { from { transform: rotate(-1deg); } to { transform: rotate(1deg); } }
+}
+

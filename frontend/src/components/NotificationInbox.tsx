@@ -1,0 +1,73 @@
+import { useWorkflowCopy } from '@/lib/workflow-copy';
+import { useEffect, useState } from 'react';
+import { apiChangeEvent, apiFetch } from '@/lib/api';
+
+const labels = {
+  APPOINTMENT_REQUESTED: 'New appointment request',
+  APPOINTMENT_CHANGED: 'An appointment changed',
+  THERAPY_CHANGED: 'A therapy session changed',
+  PRESCRIPTION_AVAILABLE: 'A prescription is available in your treatment journey',
+  MEDICATION_REMINDER: 'Medication reminder',
+};
+type Notice = { id: string; kind: keyof typeof labels; availableAt: string; readAt: string | null };
+type Inbox = { recent: Notice[]; upcoming: Notice[] };
+
+export default function NotificationInbox() {
+  const copy = useWorkflowCopy();
+  const [inbox, setInbox] = useState<Inbox>();
+  const [version, setVersion] = useState(0);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const refresh = () => setVersion((previous) => previous + 1);
+    window.addEventListener(apiChangeEvent, refresh);
+    return () => window.removeEventListener(apiChangeEvent, refresh);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const response = await apiFetch('/api/v1/notifications');
+        if (!response.ok) throw new Error();
+        const data: Inbox = await response.json();
+        if (active) { setInbox(data); setMessage(''); }
+      } catch {
+        if (active) setMessage('Unable to load notifications.');
+      }
+    }
+    void load();
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [version]);
+
+  async function markRead(id: string) {
+    setBusy(true);
+    try {
+      const response = await apiFetch(`/api/v1/notifications/${id}/read`, {});
+      if (!response.ok) throw new Error();
+    } catch {
+      setMessage('Unable to update the notification.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <details className="space-y-3 rounded border p-3">
+    <summary className="cursor-pointer font-semibold">{copy('Notifications')}{inbox ? ` (${inbox.recent.filter((item) => !item.readAt).length} ${copy('unread')})` : ''}</summary>
+    <button type="button" className="underline" onClick={() => setVersion((previous) => previous + 1)}>{copy("Refresh notifications")}</button>
+    {message && <p role="alert">{copy(message)}</p>}
+    {!inbox && !message && <p role="status">{copy("Loading notifications…")}</p>}
+    {inbox?.recent.length === 0 && <p>{copy("No notifications yet.")}</p>}
+    {inbox?.recent.map((notice) => <div key={notice.id} className="rounded border p-2">
+      <p>{copy(labels[notice.kind])}</p><p>{new Date(notice.availableAt).toLocaleString()}</p>
+      {!notice.readAt && <button className="underline" type="button" disabled={busy} onClick={() => void markRead(notice.id)}>{copy("Mark as read")}</button>}
+    </div>)}
+    {Boolean(inbox?.upcoming.length) && <h3 className="font-medium">{copy("Upcoming reminders")}</h3>}
+    {inbox?.upcoming.map((notice) => <div key={notice.id}>
+      <p>{new Date(notice.availableAt).toLocaleString()}</p>
+      <button className="underline" type="button" disabled={busy} onClick={() => void markRead(notice.id)}>{copy("Cancel reminder")}</button>
+    </div>)}
+  </details>;
+}

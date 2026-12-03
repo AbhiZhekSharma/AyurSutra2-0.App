@@ -1,0 +1,242 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { cp, mkdir, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const require = createRequire(import.meta.url);
+const { createApp } = require('../../backend/dist/main');
+const { Database, hashPassword } = require('../../backend/dist/auth/auth');
+const frontend = fileURLToPath(new URL('../', import.meta.url));
+const config = parseEnv(readFileSync(new URL('../../backend/.env', import.meta.url), 'utf8'));
+const databaseUrl = new URL(process.env.TEST_DATABASE_URL ?? config.DATABASE_URL);
+assert.ok(['postgresql:', 'postgres:'].includes(databaseUrl.protocol) && databaseUrl.hostname === '127.0.0.1' &&
+  databaseUrl.port === '5432' && ['/ayursutra', '/ayursutra_test'].includes(databaseUrl.pathname) &&
+  !databaseUrl.search && !databaseUrl.hash, 'Browser tests require the dedicated local PostgreSQL database');
+databaseUrl.pathname = '/ayursutra_test';
+process.env.DATABASE_URL = databaseUrl.href;
+process.env.NODE_ENV = 'test';
+const origin = 'http://127.0.0.1:8180';
+process.env.APP_ORIGIN = origin;
+const password = randomUUID();
+const runId = randomUUID();
+const screenshots = fileURLToPath(new URL(`../test-results/${runId}/`, import.meta.url));
+await mkdir(screenshots, { recursive: true });
+const bundle = `${screenshots}bundle/`;
+await cp(new URL('../dist/', import.meta.url), bundle, { recursive: true });
+const issues = [];
+let app, web, browser;
+
+function observe(page, role) {
+  page.on('pageerror', () => issues.push({ role, kind: 'page-error' }));
+  page.on('console', (message) => {
+    const expectedUnauthorized = message.type() === 'error' && /Failed to load resource.*401/.test(message.text());
+    if (message.type() === 'error' && !expectedUnauthorized) issues.push({ role, kind: 'console-error' });
+    if (message.type() === 'warning') issues.push({ role, kind: 'console-warning', text: message.text().split('\n')[0].slice(0, 240) });
+  });
+  page.on('response', (response) => {
+    const { pathname } = new URL(response.url());
+    if (pathname.startsWith('/api/') && response.status() >= 400 &&
+        !(response.status() === 401 && pathname.endsWith('/auth/me'))) {
+      issues.push({ role, kind: 'unexpected-response', path: pathname.replace(/[a-f0-9-]{36}/gi, ':id'), status: response.status() });
+    }
+  });
+  page.on('requestfailed', (request) => {
+    if (request.failure()?.errorText !== 'net::ERR_ABORTED') issues.push({ role, kind: 'failed-request' });
+  });
+}
+
+async function action(page, button, path, status = 201) {
+  const response = page.waitForResponse((entry) => entry.request().method() === 'POST' && new URL(entry.url()).pathname.endsWith(path));
+  await button.click();
+  const result = await response;
+  assert.equal(result.status(), status, path);
+  return status === 204 ? undefined : result.json();
+}
+
+async function login(page, email, role) {
+  await page.goto(`${origin}/portal`, { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await action(page, page.getByRole('button', { name: 'Sign in', exact: true }), '/auth/login', 200);
+  await page.getByRole('heading', { name: `${role} portal`, exact: true }).waitFor();
+}
+
+async function screenshot(page, name) {
+  await page.screenshot({ path: `${screenshots}${name}.png`, fullPage: true, animations: 'disabled' });
+}
+
+async function checkAccessibility(page, role) {
+  await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+  const violations = await page.evaluate(async () => {
+    const report = await window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
+    return report.violations.map(({ id, impact, nodes }) => ({ rule: id, impact, targets: nodes.map(({ target }) => target) }));
+  });
+  for (const violation of violations) issues.push({ role, kind: 'accessibility-violation', ...violation });
+}
+
+function interval(hour, minute = 0) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + 1);
+  date.setUTCHours(hour, minute, 0, 0);
+  return date.toISOString();
+}
+
+try {
+  app = await createApp();
+  await app.listen(0, '127.0.0.1');
+  const db = app.get(Database);
+  await db.$queryRaw`SELECT 1 FROM "Notification" LIMIT 1`;
+  web = await preview({ root: frontend, build: { outDir: bundle }, preview: {
+    host: '127.0.0.1', port: 8180, strictPort: true, proxy: { '/api': await app.getUrl() },
+  } });
+  const executablePath = process.env.E2E_BROWSER_PATH ?? [
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  ].find(existsSync);
+  assert.ok(executablePath, 'Set E2E_BROWSER_PATH to the installed Chrome or Edge executable');
+  browser = await chromium.launch({ executablePath, timeout: 30000 });
+  const pages = {};
+  for (const role of ['Patient', 'Doctor', 'Admin', 'Mobile']) {
+    const context = await browser.newContext({
+      locale: 'en-US', timezoneId: 'UTC', viewport: role === 'Mobile' ? { width: 390, height: 844 } : { width: 1360, height: 960 },
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(25000);
+    observe(page, role);
+    pages[role] = page;
+  }
+  const { Patient: patient, Doctor: doctor, Admin: admin, Mobile: mobile } = pages;
+  const passwordHash = await hashPassword(password);
+  const makeUser = (role) => db.user.create({ data: { email: `browser-${role.toLowerCase()}-${runId}@example.test`, role, passwordHash } });
+  const adminRecord = await makeUser('ADMIN');
+  const doctorRecord = await makeUser('DOCTOR');
+  const patientEmail = `browser-patient-${runId}@example.test`;
+  const therapy = await db.therapyType.create({ data: {
+    name: `Synthetic therapy ${runId.slice(0, 8)}`, phase: 'PRADHANAKARMA', durationMinutes: 30,
+  } });
+  await login(admin, adminRecord.email, 'Admin');
+  admin.on('dialog', (dialog) => dialog.accept());
+  const doctorCard = admin.locator('article').filter({ hasText: doctorRecord.email });
+  await action(admin, doctorCard.getByRole('button', { name: 'Verify doctor' }), '/verify');
+  await doctorCard.getByText('Verified', { exact: true }).waitFor();
+  await action(admin, doctorCard.getByRole('button', { name: 'Suspend account' }), '/suspend');
+  await doctorCard.getByText('Suspended', { exact: true }).waitFor();
+  await action(admin, doctorCard.getByRole('button', { name: 'Reactivate account' }), '/reactivate');
+  await doctorCard.getByText('Verified', { exact: true }).waitFor();
+  assert.equal((await admin.request.get(`${origin}/api/v1/care`)).status(), 403);
+  await admin.getByText('Security audit log', { exact: true }).click();
+  await admin.getByText('Doctor verified', { exact: true }).first().waitFor();
+  await checkAccessibility(admin, 'Admin');
+  await screenshot(admin, 'admin-verification');
+
+  await login(doctor, doctorRecord.email, 'Doctor');
+  await doctor.getByLabel('Start', { exact: true }).fill(interval(8).slice(0, 16));
+  await doctor.getByLabel('End', { exact: true }).fill(interval(16).slice(0, 16));
+  await action(doctor, doctor.getByRole('button', { name: 'Add availability' }), '/availability');
+
+  await patient.goto(`${origin}/portal`);
+  await patient.getByRole('button', { name: 'Create patient account' }).click();
+  await patient.getByLabel('Email').fill(patientEmail);
+  await patient.getByLabel('Password').fill(password);
+  await action(patient, patient.getByRole('button', { name: 'Create patient account' }), '/auth/register');
+  await login(patient, patientEmail, 'Patient');
+  assert.equal((await patient.request.get(`${origin}/api/v1/admin/doctors`)).status(), 403);
+  await patient.getByLabel('Verified practitioner').selectOption(doctorRecord.id);
+  const book = async (time) => {
+    await patient.getByLabel('Available times').selectOption(time);
+    return action(patient, patient.getByRole('button', { name: 'Request appointment' }), '/appointments');
+  };
+  const visit = await book(interval(8));
+  await doctor.reload();
+  const doctorSlotsResponse = doctor.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/doctors/${doctorRecord.id}/slots`));
+  await doctor.getByRole('button', { name: 'Reschedule', exact: true }).click();
+  const doctorSlots = await doctorSlotsResponse;
+  assert.equal(doctorSlots.status(), 200, 'Assigned practitioner slots');
+  assert.ok((await doctorSlots.json()).slots.some(slot => slot.startsAt === interval(8, 30)), 'Practitioner rescheduling option');
+  await doctor.getByLabel('Available times', { exact: true }).selectOption(interval(8, 30));
+  await action(doctor, doctor.getByRole('button', { name: 'Request new time' }), '/reschedule');
+  await action(doctor, doctor.getByRole('button', { name: 'Approve' }), '/status');
+  await doctor.getByRole('button', { name: 'Refresh treatment journey' }).click();
+  await doctor.locator('select[name="appointmentId"]').selectOption(visit.id);
+  await doctor.getByLabel('Plan title').fill('Synthetic care journey');
+  const plan = await action(doctor, doctor.getByRole('button', { name: 'Create plan' }), '/care');
+  const journey = doctor.locator('article').filter({ has: doctor.getByRole('heading', { name: 'Synthetic care journey' }) });
+  await journey.getByLabel('Milestone', { exact: true }).fill('Synthetic milestone');
+  await action(doctor, journey.getByRole('button', { name: 'Add milestone' }), '/milestones');
+  await action(doctor, journey.getByRole('button', { name: 'Mark complete' }), '/complete');
+  await journey.getByLabel('Therapy').selectOption(therapy.id);
+  await journey.getByRole('button', { name: 'Find available times' }).click();
+  await journey.getByLabel('Session time').selectOption(interval(9));
+  await action(doctor, journey.getByRole('button', { name: 'Schedule session' }), '/sessions');
+  await journey.getByText(`${therapy.name} ·`, { exact: false }).waitFor();
+  await journey.getByText('Shared clinical records and prescriptions', { exact: true }).click();
+  await journey.getByLabel('Medication', { exact: true }).fill('Synthetic test item');
+  await journey.getByLabel('Dose', { exact: true }).fill('Test placeholder');
+  await journey.getByLabel('Instructions', { exact: true }).fill('Synthetic fixture only');
+  await action(doctor, journey.getByRole('button', { name: 'Record prescription' }), '/prescriptions');
+  await checkAccessibility(doctor, 'Doctor');
+  await screenshot(doctor, 'doctor-treatment-journey');
+
+  await patient.reload();
+  const patientJourney = patient.locator('article').filter({ hasText: 'Synthetic care journey' });
+  await patientJourney.getByLabel('Report symptoms').fill('Synthetic symptom report');
+  await action(patient, patientJourney.getByRole('button', { name: 'Submit report' }), '/symptoms');
+  await patientJourney.getByText('Synthetic symptom report', { exact: true }).waitFor();
+  await patientJourney.getByText('Shared clinical records and prescriptions', { exact: true }).click();
+  await patientJourney.getByText('Synthetic test item', { exact: true }).waitFor();
+  await patientJourney.getByLabel('In-app reminder time').fill(interval(11).slice(0, 16));
+  await action(patient, patientJourney.getByRole('button', { name: 'Set reminder' }), '/medication-reminders');
+  await patient.locator('summary').filter({ hasText: /^Notifications/ }).click();
+  await patient.getByRole('button', { name: 'Refresh notifications' }).click();
+  await patient.getByText('A prescription is available in your treatment journey').waitFor();
+  await patient.getByText('Upcoming reminders').waitFor();
+  await checkAccessibility(patient, 'Patient');
+  await screenshot(patient, 'patient-journey');
+
+  await patient.getByLabel('Verified practitioner').selectOption(doctorRecord.id);
+  const extra = await book(interval(12));
+  const extraCard = patient.locator('article').filter({ has: patient.getByText('requested', { exact: true }) });
+  await extraCard.getByRole('button', { name: 'Reschedule' }).click();
+  await extraCard.getByLabel('Available times').selectOption(interval(13));
+  await action(patient, extraCard.getByRole('button', { name: 'Request new time' }), '/reschedule');
+  await extraCard.getByRole('button', { name: 'Cancel appointment' }).click();
+  await action(patient, extraCard.getByRole('button', { name: 'Confirm cancellation' }), '/status');
+  assert.equal((await db.appointment.findUniqueOrThrow({ where: { id: extra.id } })).status, 'CANCELLED');
+  assert.equal((await db.therapySession.count({ where: { planId: plan.id } })), 1);
+
+  await action(patient, patient.getByRole('button', { name: 'Sign out', exact: true }), '/auth/logout', 204);
+  await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+  await login(patient, patientEmail, 'Patient');
+  await db.session.updateMany({ where: { user: { email: patientEmail } }, data: { expiresAt: new Date(0) } });
+  await patient.reload();
+  await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+
+  await mobile.goto(origin);
+  await mobile.getByLabel('Language').selectOption('hi');
+  await mobile.getByRole('heading', { name: 'पंचकर्म अपॉइंटमेंट' }).waitFor();
+  await mobile.keyboard.press('Tab');
+  assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await screenshot(mobile, 'hindi-mobile-landing');
+  await mobile.getByRole('link', { name: 'पोर्टल खोलें' }).click();
+  await mobile.getByRole('heading', { name: 'साइन इन करें' }).waitFor();
+  await mobile.getByLabel('ईमेल').focus();
+  await mobile.keyboard.press('Tab');
+  assert.ok(await mobile.getByLabel('पासवर्ड').evaluate((input) => input === document.activeElement));
+  await checkAccessibility(mobile, 'Mobile');
+  await screenshot(mobile, 'hindi-mobile-sign-in');
+  assert.deepEqual(issues.filter(({ kind }) => kind !== 'console-warning'), []);
+  console.log('Chrome portal workflow passed. Screenshots and sanitized browser diagnostics:', screenshots);
+} finally {
+  await writeFile(`${screenshots}diagnostics.json`, JSON.stringify(issues, null, 2));
+  await browser?.close();
+  if (web) await new Promise((resolve) => {
+    web.httpServer.close(resolve);
+    web.httpServer.closeAllConnections();
+  });
+  await app?.close();
+}
