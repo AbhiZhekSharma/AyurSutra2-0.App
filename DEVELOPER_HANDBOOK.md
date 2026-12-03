@@ -252,3 +252,21 @@ POST /api/v1/auth/reset/request accepts email. POST /api/v1/auth/reset/confirm a
 Choose **Get a verification link** on the sign-in page or **Verify email** in the signed-in account section. Enter your account email. To resend, choose **Request another link**. Open the newest local message using the pickup instructions above. Select **Verify email** to confirm. Returning to the portal loads the saved status. Both flows have English and Hindi screens and bilingual email bodies.
 
 POST /api/v1/auth/verify/request accepts email. POST /api/v1/auth/verify/confirm accepts token. AccountLink holds one digest per user and purpose. User.emailVerifiedAt records confirmation. User.verifiedAt still records practitioner approval. Existing users begin with a null email verification timestamp. The open product decision is which actions, if any, should require email ownership verification. Production still needs a delivery provider and sender configuration.
+
+## Local production rehearsal
+
+From the workspace root in PowerShell run the steps below on a fresh rehearsal volume. The build uses the npm lockfiles and separate runtime and migration images.
+
+```powershell
+.\ops\rehearsal.ps1 Build
+.\ops\rehearsal.ps1 Start
+.\ops\rehearsal.ps1 Restore
+.\ops\rehearsal.ps1 Check
+.\ops\rehearsal.ps1 Stop
+```
+
+Start provisions synthetic users and writes a synthetic patient profile through the packaged API. Restore creates a second database and switches the packaged API to it. Both commands are intended for one run per fresh source and target. Stop preserves the rehearsal databases and TLS CA. The existing development launcher has its own Compose project and ports.
+
+The rehearsal publishes only https://localhost:8443. PostgreSQL and NestJS use the Compose network. The internal TLS CA certificate is copied to .ayursutra-local/rehearsal-root.crt. The browser check validates the TLS connection against that root before pinning the leaf key for its own Chrome session. Set E2E_CHROMIUM_CHANNEL to msedge to use installed Edge. The tool generates disposable secrets in .ayursutra-local/rehearsal.env. Keep that directory private. PostgreSQL stores the synthetic dump at /tmp/ayursutra-rehearsal.dump in the rehearsal container.
+
+The ayursutra_owner database role runs migrations and first-admin provisioning. The ayursutra_api role receives explicit application table grants and append-only audit access. When adding a table, review its privileges and update ops/grant-runtime.sql if the API needs access. For an actual release, configure trusted TLS, ingress rate limiting, production secret delivery, backup retention and monitoring. The supplied TLS configuration is for loopback rehearsal.

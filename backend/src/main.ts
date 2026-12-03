@@ -76,7 +76,9 @@ export async function createApp(config = loadConfig()) {
 async function bootstrap() {
   const config = loadConfig();
   const app = await createApp(config);
-  await app.listen(config.port, '127.0.0.1');
+  const host = process.env.BIND_HOST ?? '127.0.0.1';
+  if (host !== '127.0.0.1' && host !== '0.0.0.0') throw new Error('Invalid BIND_HOST');
+  await app.listen(config.port, host);
 }
 
 if (require.main === module) {

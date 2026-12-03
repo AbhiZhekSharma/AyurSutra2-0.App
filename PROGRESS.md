@@ -129,3 +129,7 @@ Implemented and verified English/Hindi password recovery with local email pickup
 ## Email verification, 2026-12-03
 
 Implemented English/Hindi email confirmation and resend using the local pickup inbox. Existing accounts retain access. Doctor credential approval remains independent. Both forward migrations applied to the development and isolated test databases. Prisma validation, builds, frontend type check, lint, 24 integration checks and the full Chrome suite passed. Production email delivery and future access policy remain open.
+
+## Packaged production rehearsal, 2026-12-04
+
+Built the NestJS API and Caddy frontend, and used a separate migration tools image and PostgreSQL volume. The final clean rehearsal applied 11 migrations, provisioned the first administrator, verified three role dashboards over HTTPS and restored a synthetic PostgreSQL backup. The packaged API signed in and read the saved patient profile from the restore. The Docker network exposed only the loopback frontend port. See TESTING.md and the handbook for the exact commands and remaining release checks.

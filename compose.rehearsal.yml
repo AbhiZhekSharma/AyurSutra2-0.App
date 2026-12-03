@@ -1,0 +1,53 @@
+name: ayursutra-rehearsal
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ayursutra_rehearsal
+      POSTGRES_PASSWORD: ${REHEARSAL_POSTGRES_PASSWORD:?required}
+      REHEARSAL_OWNER_PASSWORD: ${REHEARSAL_OWNER_PASSWORD:?required}
+      REHEARSAL_RUNTIME_PASSWORD: ${REHEARSAL_RUNTIME_PASSWORD:?required}
+    volumes:
+      - rehearsal-db:/var/lib/postgresql/data
+      - ./ops/init-db.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, ayursutra_rehearsal]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  tools:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: tools
+    environment:
+      NODE_ENV: production
+      APP_ORIGIN: https://localhost:8443
+      CSRF_SECRET: ${REHEARSAL_CSRF_SECRET:?required}
+      DATABASE_URL: postgresql://ayursutra_owner:${REHEARSAL_OWNER_PASSWORD:?required}@postgres:5432/${REHEARSAL_DATABASE:-ayursutra_rehearsal}
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      APP_ORIGIN: https://localhost:8443
+      BIND_HOST: 0.0.0.0
+      CSRF_SECRET: ${REHEARSAL_CSRF_SECRET:?required}
+      DATABASE_URL: postgresql://ayursutra_api:${REHEARSAL_RUNTIME_PASSWORD:?required}@postgres:5432/${REHEARSAL_DATABASE:-ayursutra_rehearsal}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - '127.0.0.1:8443:8443'
+    volumes:
+      - rehearsal-tls:/data
+volumes:
+  rehearsal-db:
+  rehearsal-tls:

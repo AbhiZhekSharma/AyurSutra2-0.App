@@ -1,0 +1,24 @@
+{
+	admin off
+	skip_install_trust
+}
+
+https://localhost:8443 {
+	tls internal
+	header {
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+	}
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+	handle /assets/* {
+		root * /srv
+		file_server
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

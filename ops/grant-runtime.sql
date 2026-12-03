@@ -1,0 +1,9 @@
+\set ON_ERROR_STOP on
+GRANT USAGE ON SCHEMA public TO ayursutra_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  "User", "Session", "Appointment", "Availability", "AccountInvitation",
+  "PatientProfile", "Clinic", "DoctorProfile", "ClinicRoom", "ClinicResource",
+  "TherapyType", "TreatmentPlan", "TreatmentMilestone", "SymptomReport",
+  "TherapySession", "ClinicalObservation", "Prescription", "Notification", "AccountLink"
+  TO ayursutra_api;
+GRANT SELECT, INSERT ON "AuditLog" TO ayursutra_api;
