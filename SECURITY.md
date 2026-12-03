@@ -96,3 +96,7 @@ The frontend install audit reported advisories for cross-spawn and glob on the r
 Resend delivery is opt-in and validates its configuration at startup. The local file inbox remains available for development and tests. Production sends from a bounded transient queue after the public response, using HTTPS with a timeout and rejecting redirects. The provider status, response body and recipient are excluded from logs. Raw links are never persisted in the database. The practitioner booking directory no longer discloses account email addresses. Administrator practitioner management retains its role-scoped contact lookup.
 
 Consent and notice requirements, legal bases, policy versions, withdrawal, retention and record deletion need decisions from responsible product and legal owners. Independent privacy, security and accessibility reviews remain release gates. The two noted frontend package advisories were resolved in the current lockfile.
+
+### Suspension regression and recovery drill, 2026-12-04
+
+The suspension check covers both outstanding account-link purposes and confirms another account keeps its valid link. The packaged API reports sanitized database unavailability while process liveness remains available. Readiness returned after the isolated PostgreSQL container restarted. The scheduled backup helper produced a private archive that restored into a distinct synthetic database with matching migration history and the append-only audit trigger.

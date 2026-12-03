@@ -86,3 +86,7 @@ Local management, a complete DEVELOPER_HANDBOOK.md, checksum verification, depen
   - Independent security review and final pre-release verification checklist.
 - **Acceptance Criteria**:
   - CI pipeline passes cleanly on a clean environment; backup/restore tested; all items in `PROGRESS.md` and `SECURITY.md` verified.
+
+### Current release gates
+
+Local production packaging, restricted database permissions, deliberate database outage recovery and synthetic archive restoration have passed. Hosted CI awaits push authorization. Production account delivery requires an approved sender and platform credentials. Consent, retention, accessibility, security and clinical language reviews require the responsible owners. Monitoring alerts, encrypted off-device backup storage and scheduled recovery exercises depend on the production environment.

@@ -129,3 +129,11 @@ The browser checks cover three synthetic roles, pending practitioner navigation 
 The final installed Chrome workflow passed, including the added Hindi recovery accessibility scan and practitioner focus assertion. Strict lint, frontend TypeScript, Vite production build and the backend rebuild passed. The integration rerun also verified sanitized 503 behavior for unavailable account email.
 
 The packaged HTTPS smoke test confirmed the liveness, Prisma readiness and sanitized mail-disabled 503 responses. Structured log output contained the expected method, status and duration fields. The synthetic patient signed in and read the restored profile. A separate 25-test PostgreSQL regression passed after the suspension test was extended to prove an issued reset link stays invalid after reactivation.
+
+## Checkout regression and operations checks, 2026-12-04
+
+- Both npm audits reported zero vulnerabilities. The credential-pattern check, Prisma validation, 11-migration status, backend TypeScript build, frontend TypeScript check, zero-warning ESLint and frontend production build passed.
+- All 25 PostgreSQL integration tests passed. The suspension regression checks both account-link purposes after reactivation, no outstanding links for the suspended account, and successful verification on an unrelated account.
+- Installed Microsoft Edge passed the full synthetic role and account-flow browser suite. The browser runner now reports the actual executable selected by E2E_BROWSER_PATH.
+- Stopped only the PostgreSQL container in the isolated HTTPS rehearsal. GET /api/v1/health/live stayed at 200, readiness returned its sanitized 503 response, and readiness returned to 200 after the same database container restarted. The API process stayed running.
+- Ran ops/backup-postgres.sh against the synthetic rehearsal database. Verified private archive mode 0600 and restored into a separate database. All 11 migration checksums and the synthetic profile check matched, and the audit mutation trigger was enabled.

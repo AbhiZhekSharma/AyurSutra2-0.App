@@ -54,3 +54,7 @@ The earlier results below are historical. The current baseline includes 11 migra
 - Serve compiled frontend assets behind HTTPS. Proxy `/api` to the private backend, set the exact HTTPS application origin, and store database credentials and `CSRF_SECRET` in protected configuration.
 - Use separate migration and restricted runtime database roles. Apply migrations in staging, verify backups and restoration, and establish monitoring, incident response, and privacy and retention controls.
 - Complete independent security and accessibility reviews. Obtain explicit release approval before any production deployment or real patient data.
+
+## Release verification follow-up, 2026-12-04
+
+The suspension regression now covers password reset and email-verification links, including successful confirmation for a separate account. The packaged liveness endpoint remained healthy during a controlled outage of the isolated rehearsal database. Readiness reported a sanitized 503 and recovered after PostgreSQL restarted. The backup helper produced a private archive that restored into a separate database with matching migration checksums and representative profile data. The audit trigger remained enabled.

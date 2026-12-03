@@ -143,3 +143,7 @@ Scoped ESLint's cross-spawn to 7.1.2 and advanced the existing glob override to 
 Pinned the GitHub Actions dependencies and corrected Vite production mode in the workflow. The CI steps were exercised locally with an ephemeral PostgreSQL database. Hosted execution remains pending. Added optional production account email, retained the local inbox, and added guarded process/readiness probes, structured production response logs, and a private backup job.
 
 Audited the active frontend routes, backend controllers and persistence workflows. Improved bilingual recovery and fallback screens, keyboard focus and appointment/treatment feedback. Fixed the pending practitioner shortcut and removed sign-in email addresses from the booking directory. See docs/REQUIREMENTS_AUDIT.md for coverage and remaining consent, provider and manual review work.
+
+## Checkout and release verification, 2026-12-04
+
+The three reported files were already included in local commit 2047165. Extended the database regression to cover both reset and verification links and confirm an unrelated account retains its own link. Verified packaged readiness through a deliberate outage of the isolated rehearsal database, and restored an archive produced by the backup helper into a new synthetic database.
