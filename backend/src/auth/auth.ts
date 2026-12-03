@@ -2,7 +2,7 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
-  ConflictException,
+  ServiceUnavailableException,
   Controller,
   Post,
   Get,
@@ -20,7 +20,7 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import { randomBytes, createHash } from 'node:crypto';
 import { IncomingMessage } from 'node:http';
 import { dummyPasswordHash, hashPassword, isLegacyPasswordHash, verifyPassword } from './password';
-import { CredentialsDto, emailPattern } from '../request.dto';
+import { CredentialsDto, PatientRegistrationDto, emailPattern } from '../request.dto';
 import { AuthThrottle } from './throttle';
 import { readCookie, sessionCookie } from './cookies';
 import { audit } from '../audit';
@@ -82,25 +82,37 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     await this.db.session.deleteMany({ where: { expiresAt: { lte: new Date() } } });
   }
 
-  async register(body: unknown) {
+  async register(body: PatientRegistrationDto) {
     const { email, password } = parseCredentials(body);
+    // Spend the same password-hashing work before checking address eligibility.
     const passwordHash = await hashPassword(password);
-    try {
-      return await this.db.$transaction(async (tx) => {
-        const pendingInvitation = await tx.accountInvitation.findFirst({
-          where: { email, acceptedAt: null, expiresAt: { gt: new Date() } }, select: { id: true },
-        });
-        if (pendingInvitation) throw new ConflictException('Unable to register account');
-        const user = await tx.user.create({ data: { email, passwordHash, role: 'PATIENT' }, select: publicUser });
-        await audit(tx, 'PATIENT_REGISTERED', user.id, user.id);
-        return user;
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    } catch (e) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && ['P2002', 'P2034'].includes(e.code)) {
-        throw new ConflictException('Unable to register account');
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await this.db.$transaction(async (tx) => {
+          const pendingInvitation = await tx.accountInvitation.findFirst({
+            where: { email, acceptedAt: null, expiresAt: { gt: new Date() } }, select: { id: true },
+          });
+          if (pendingInvitation) return;
+          const existing = await tx.user.findUnique({ where: { email }, select: { id: true } });
+          if (existing) return;
+          const user = await tx.user.create({
+            data: {
+              email, passwordHash, role: 'PATIENT',
+              patientProfile: { create: { displayName: body.displayName, timeZone: body.timeZone ?? 'UTC' } },
+            },
+            select: { id: true },
+          });
+          await audit(tx, 'PATIENT_REGISTERED', user.id, user.id);
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        return;
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
+        const target = error.meta?.target;
+        if (error.code === 'P2002' && Array.isArray(target) && target.length === 1 && target[0] === 'email') return;
+        if (error.code !== 'P2034') throw error;
       }
-      throw e;
     }
+    throw new ServiceUnavailableException();
   }
 
   async login(body: unknown) {
@@ -174,9 +186,12 @@ export class AuthController {
   constructor(private readonly auth: AuthService, private readonly throttle: AuthThrottle) {}
 
   @Post('register')
-  register(@Req() req: IncomingMessage, @Body() body: CredentialsDto) {
+  @HttpCode(202)
+  @Header('Cache-Control', 'no-store')
+  async register(@Req() req: IncomingMessage, @Body() body: PatientRegistrationDto) {
     this.throttle.register(req.socket.remoteAddress ?? 'unknown');
-    return this.auth.register(body);
+    await this.auth.register(body);
+    return { status: 'accepted' };
   }
 
   @Post('login')

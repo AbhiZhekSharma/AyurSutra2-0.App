@@ -2,6 +2,7 @@ import { Availability, AdminDoctors } from "./Management";
 import Appointments from "./Appointments";
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { apiFetch, apiSessionEvent } from '@/lib/api';
+import PatientSignup from '@/components/PatientSignup';
 import LoadingPanel from '@/components/LoadingPanel';
 import WorkspaceWelcome from '@/components/WorkspaceWelcome';
 import AccountInvitationForm from '@/components/AccountInvitationForm';
@@ -24,7 +25,6 @@ type FormMode = keyof typeof formTitle;
 async function api(path: string, body?: unknown) {
   const response = await apiFetch(`/api/v1/auth/${path}`, body);
   if (response.status === 401) throw new Error('Invalid credentials or expired session');
-  if (response.status === 409 && path === 'register') throw new Error('Unable to create this account. Try signing in or recovering your password.');
   if (response.status === 400 && path === 'invitations/accept') throw new Error('This invitation is invalid or expired. Ask your clinic for a new invitation.');
   if (response.status === 429) throw new Error('Too many attempts. Wait a few minutes and try again.');
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
@@ -90,7 +90,6 @@ export default function Portal() {
 
   function changeMode(nextMode: FormMode) {
     setMode(nextMode);
-    if (nextMode === 'register') setRoleIntent('PATIENT');
     setVisiblePassword(false);
     setPassword('');
     setInvitationCode('');
@@ -103,11 +102,7 @@ export default function Portal() {
     setMessage('');
     setFailed(false);
     try {
-      if (mode === 'register') {
-        await api('register', {email, password});
-        setMode('login');
-        setMessage('Account created. Please sign in.');
-      } else if (mode === 'invite') {
+      if (mode === 'invite') {
         const account: User = await api('invitations/accept', {token: invitationCode.trim(), password});
         setEmail(account.email);
         setInvitationCode('');
@@ -192,6 +187,14 @@ export default function Portal() {
               <button className="underline" disabled={busy} onClick={() => signOut('logout-all')}>{hindi ? 'सभी उपकरणों से साइन आउट करें' : 'Sign out on all devices'}</button>
             </div></div>
           </>
+        ) : mode === 'register' ? (
+          <PatientSignup onCancel={() => changeMode('login')} onSubmit={async signup => {
+            await api('register', signup);
+            changeMode('login');
+            setEmail(signup.email);
+            setFailed(false);
+            setMessage('Registration received. Try signing in, or reset your password if you already have an account.');
+          }}/>
         ) : (
           <form id="auth-form" tabIndex={-1} aria-busy={busy} onSubmit={submit} className="space-y-4" key={mode}>
             <span className="auth-lock"><LockKeyhole aria-hidden="true"/></span>
@@ -199,7 +202,7 @@ export default function Portal() {
             <h2 className="text-xl font-semibold">{hindi ? hindiFormTitle[mode] : formTitle[mode]}</h2>
             <p className="wellness-intro">{hindi ? 'अपनी देखभाल और उपचार यात्रा से जुड़ें।' : 'Your appointments, treatment journey, and care team. Together in one place.'}</p>
             <div className="wellness-role-guide" aria-label={hindi ? 'एक साझा सुरक्षित साइन इन' : 'One secure sign-in for every role'}>
-              {([['PATIENT', UserRound, hindi ? 'रोगी' : 'Patient'], ['DOCTOR', Stethoscope, hindi ? 'चिकित्सक' : 'Doctor'], ['ADMIN', ShieldCheck, hindi ? 'व्यवस्थापक' : 'Admin']] as const).map(([role, Icon, label]) => <button key={role} type="button" aria-pressed={roleIntent === role} onClick={() => { setRoleIntent(role); if (mode === 'register' && role !== 'PATIENT') changeMode('login'); }}><Icon aria-hidden="true"/>{label}</button>)}
+              {([['PATIENT', UserRound, hindi ? 'रोगी' : 'Patient'], ['DOCTOR', Stethoscope, hindi ? 'चिकित्सक' : 'Doctor'], ['ADMIN', ShieldCheck, hindi ? 'व्यवस्थापक' : 'Admin']] as const).map(([role, Icon, label]) => <button key={role} type="button" aria-pressed={roleIntent === role} onClick={() => setRoleIntent(role)}><Icon aria-hidden="true"/>{label}</button>)}
             </div>
             <p className="auth-role-note">{roleIntent === 'PATIENT' ? (hindi ? 'अपनी अपॉइंटमेंट और उपचार यात्रा से जुड़ें।' : 'Access your appointments and personal care journey.') : roleIntent === 'DOCTOR' ? (hindi ? 'अपने चिकित्सक खाते से साइन इन करें। नए खातों के लिए आमंत्रण आवश्यक है।' : 'Use your practitioner account. New practitioners join by invitation.') : (hindi ? 'अपने अधिकृत व्यवस्थापक खाते से साइन इन करें।' : 'Sign in with your authorized clinic administrator account.')}</p>
             {mode === 'invite' ? (

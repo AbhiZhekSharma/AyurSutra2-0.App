@@ -63,7 +63,7 @@ try {
   assert.equal((await call(patient, '/health', 200)).database, 'up');
   if (process.argv[2] !== 'restored') {
     step = 'request protection';
-    const credentials = { email: email('Patient'), password };
+    const credentials = { email: email('Patient'), password, displayName: profileName, privacyAcknowledged: true };
     await call(patient, '/auth/register', 403, credentials, 'POST', 'missing');
     await call(patient, '/auth/register', 403, credentials, 'POST', 'invalid');
     const { token: csrf } = await call(patient, '/auth/csrf', 200);
@@ -82,7 +82,7 @@ try {
     });
     assert.equal(wrongOriginStatus, 403);
     step = 'patient registration';
-    await call(patient, '/auth/register', 201, credentials);
+    await call(patient, '/auth/register', 202, credentials);
     step = 'administrator and doctor onboarding';
     const admin = await page();
     await login(admin, 'Admin');

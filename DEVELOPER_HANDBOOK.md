@@ -152,7 +152,7 @@ All paths below have prefix /api/v1. Responses containing accounts or clinical d
 | --- | --- |
 | GET health | Database-backed readiness, no record values |
 | GET auth/csrf | Issue signed session-bound CSRF token |
-| POST auth/register | Public patient-only email/password registration |
+| POST auth/register | Patient-only signup with email, password, displayName, privacyAcknowledged and optional timeZone |
 | POST auth/login | Authenticate existing account, issue session cookie |
 | GET auth/me | Active current account, otherwise 401 |
 | POST auth/logout / auth/logout-all | Revoke current/all own sessions |
@@ -196,7 +196,7 @@ API errors: 400 invalid DTO; 401 missing/expired session; 403 forbidden role/ori
 
 ## Authentication and authorization flow
 
-1. Patient registers with a 12–128 character password; role is server-assigned.
+1. Patient signup validates the name, mailbox and account-data notice acknowledgment, then creates the patient profile and account together. The public 202 response is identical for new, existing and invitation-reserved addresses.
 2. Login validates the password using scrypt N=16384/r=8/p=1. Valid legacy hashes upgrade conditionally.
 3. Backend generates a 32-byte random opaque session token, stores only SHA-256 digest, and sends the HTTP-only SameSite=Strict host-only cookie. TTL is eight hours. Production requires Secure cookies.
 4. The frontend obtains a signed CSRF token, bound to its session, for each mutation. It sends X-CSRF-Token and same-origin credentials. Backend enforces the exact APP_ORIGIN and signature.
@@ -305,3 +305,7 @@ Once policy is approved, version notices independently of application releases a
 ### Dashboard navigation and consultation cards
 
 WorkspaceWelcome defines shortcuts by role and verification status. Sidebar and shortcut anchors remain ordinary links with controlled focus and disclosure handling in Portal. The consultation list adds counterpartName to its existing response. It is a display name scoped to the authenticated visit participant. Upcoming and History are views over the same loaded records, and keep the existing bounded-list behavior.
+
+### Patient registration response
+
+Send displayName, email, password and privacyAcknowledged set to true. timeZone is optional and defaults to UTC. Public registration can create only PATIENT accounts. A valid request returns HTTP 202 with status accepted, regardless of whether the address is new, already registered or reserved for an active invitation. Use the normal sign-in or account recovery flow after submission. The data-use acknowledgment is informational. Clinical and legal consent require separate policy and workflow decisions.

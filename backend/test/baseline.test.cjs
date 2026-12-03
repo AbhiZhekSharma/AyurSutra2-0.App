@@ -308,14 +308,28 @@ test('database health and patient registration, login, session lookup and logout
   await request('/auth/me', 401);
   const email = testEmail('registration');
   await request('/auth/register', 403, { body: { email, password }, requestOrigin: 'http://localhost:8081' });
-  const registered = await request('/auth/register', 201, { body: { email, password } });
-  assert.equal(registered.data.role, 'PATIENT');
+  const signup = { email, password, displayName: 'Synthetic signup patient', privacyAcknowledged: true };
+  const registrations = await Promise.all([
+    request('/auth/register', 202, { body: signup }),
+    request('/auth/register', 202, { body: { ...signup, email: email.toUpperCase() } }),
+  ]);
+  for (const response of registrations) {
+    assert.deepEqual(response.data, { status: 'accepted' });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
+  const retry = await request('/auth/register', 202, { body: { ...signup, password: randomUUID(), displayName: 'Attempted replacement' } });
+  assert.deepEqual(retry.data, registrations[0].data);
+  assert.equal(await database.user.count({ where: { email } }), 1);
   const { cookie, user } = await login(email);
-  assert.equal(user.id, registered.data.id);
+  assert.equal(user.role, 'PATIENT');
+  const { profile } = (await request('/profiles/patient', 200, { cookie })).data;
+  assert.equal(profile.displayName, signup.displayName);
+  assert.equal(await database.auditLog.count({ where: { action: 'PATIENT_REGISTERED', subjectId: user.id } }), 1);
   assert.equal((await request('/auth/me', 200, { cookie })).data.id, user.id);
   await request('/auth/logout', 204, { cookie, body: {} });
   await request('/auth/me', 401, { cookie });
   await request('/auth/logout', 204, { body: {} });
+  assert.equal((await login(email)).user.id, user.id);
 });
 
 test('admin verifies a doctor and patient books, doctor approves, patient cancels', async () => {
@@ -390,8 +404,12 @@ test('startup configuration rejects invalid settings without echoing their value
 
 test('request DTOs reject extra fields, malformed JSON and incorrect value types', async () => {
   const email = testEmail('strict-registration');
-  await request('/auth/register', 400, { body: { email, password, role: 'ADMIN' } });
-  await request('/auth/register', 201, { body: { email, password } });
+  const signup = { email, password, displayName: 'Synthetic strict patient', privacyAcknowledged: true };
+  for (const invalid of [{ role: 'ADMIN' }, { role: 'DOCTOR' }, { privacyAcknowledged: false }, { email: 'not-an-email' }, { displayName: '  ' }]) {
+    await request('/auth/register', 400, { body: { ...signup, ...invalid } });
+  }
+  assert.equal(await database.user.count({ where: { email } }), 0);
+  await request('/auth/register', 202, { body: signup });
   const malformed = await fetch(`${apiUrl}/auth/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, ...await csrfHeaders() }, body: '{syntheticSecret',
   });
@@ -461,7 +479,7 @@ test('unexpected application errors return a generic HTTP 500 response', async (
 
 test('login throttles repeated attempts for an account and preserves other accounts', async () => {
   const email = testEmail('limited-login');
-  await request('/auth/register', 201, { body: { email, password } });
+  await request('/auth/register', 202, { body: { email, password, displayName: 'Synthetic patient', privacyAcknowledged: true } });
   for (let attempt = 0; attempt < 5; attempt += 1) {
     await request('/auth/login', 401, { body: { email, password: randomUUID() } });
   }
@@ -511,7 +529,10 @@ test('only admins issue one-time, expiring elevated-account invitations', async 
   const issue = (invitation) => request('/admin/invitations', 201, { cookie: admin.cookie, body: invitation });
   const accept = (token, status) => request('/auth/invitations/accept', status, { body: { token, password } });
   const original = await issue(body);
-  await request('/auth/register', 409, { body: { email, password } });
+  assert.deepEqual((await request('/auth/register', 202, { body: {
+    email, password, displayName: 'Synthetic reserved account', privacyAcknowledged: true,
+  } })).data, { status: 'accepted' });
+  assert.equal(await database.user.count({ where: { email } }), 0);
   const fresh = await issue(body);
   assert.equal(fresh.headers.get('cache-control'), 'no-store');
   await accept(original.data.token, 400);

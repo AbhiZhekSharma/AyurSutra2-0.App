@@ -47,7 +47,7 @@ const hindi: Record<string, string> = {
   "No available times in this search.": "इस खोज में कोई समय उपलब्ध नहीं है।",
   "Practitioner": "चिकित्सक",
   "Unable to load appointments.": "अपॉइंटमेंट लोड नहीं हो सके।",
-  "Unable to create this account. Try signing in or recovering your password.": "यह खाता नहीं बनाया जा सका। साइन इन करें या पासवर्ड रीसेट करें।",
+  "Registration received. Try signing in, or reset your password if you already have an account.": "पंजीकरण अनुरोध मिला। साइन इन करें या मौजूदा खाते का पासवर्ड रीसेट करें।",
   "This invitation is invalid or expired. Ask your clinic for a new invitation.": "यह आमंत्रण अमान्य है या खत्म हो गया है। क्लिनिक से नया आमंत्रण माँगें।",
   "Loading appointments…": "अपॉइंटमेंट लोड हो रहे हैं…",
   "Choose a practitioner": "चिकित्सक चुनें",

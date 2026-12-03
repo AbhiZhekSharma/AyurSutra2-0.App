@@ -417,3 +417,19 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
     @keyframes section-enter { from { transform: translateY(10px); } to { transform: translateY(0); } }
   }
 }
+
+.signup-form { display: grid; gap: 14px; }
+.signup-fields { display: grid; gap: 12px; min-width: 0; }
+.signup-fields label { display: block; font-weight: 600; }
+.signup-fields input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 4px; padding: 8px 11px; border: 1px solid hsl(var(--ay-line)); }
+.signup-fields .password-field input { padding-right: 48px; }
+.signup-fields input[aria-invalid="true"] { border-color: #a64e38; }
+.signup-fields input:focus-visible, .signup-form button:focus-visible { outline: 2px solid #267357; outline-offset: 2px; }
+.signup-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; color: #305344; font-size: 12px; }
+.signup-meter meter { flex: 0 1 120px; }
+.signup-inline-error { color: #83331d; }
+.signup-fields p { font-size: 12px; margin-top: 4px; }
+.signup-privacy { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 10px; background: #edf5eb; border-radius: 9px; }
+.signup-privacy input[type="checkbox"] { width: 21px; min-height: 21px; accent-color: #25634a; }
+.signup-privacy p { grid-column: 2; }
+.signup-submit { justify-content: center; }

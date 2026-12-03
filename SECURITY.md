@@ -104,3 +104,7 @@ The suspension check covers both outstanding account-link purposes and confirms 
 ## Product audit follow-up
 
 Appointment lists return the counterpart display name only for the already authorized participant relationship. The response excludes counterpart contact details and sets Cache-Control to no-store. The backup helper can encrypt the published archive using the restore team's public certificate. Keep private keys out of the backup job and treat encrypted archives as sensitive.
+
+### Patient signup account disclosure
+
+Registration hashes the submitted password before checking address eligibility. New, existing and invitation-reserved addresses receive the same HTTP 202 body, with no account or profile values. Unavailable addresses cannot overwrite credentials or profiles. The account, patient profile and audit event are created in one transaction. Registration rejects client-supplied roles, and single-use elevated invitations remain the only public route into elevated onboarding. The data-use acknowledgment is distinct from any future consent policy.

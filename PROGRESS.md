@@ -153,3 +153,7 @@ Fixed keyboard access for horizontal mobile dashboard metrics and landing-page p
 ## Product workflow and design iteration, 2026-12-04
 
 Reviewed the running public and signed-in workflows, then shipped the photographic landing/sign-in refresh, distinct role workspaces, contextual shortcuts, labeled live dashboard metrics, appointment filters and accessible loading/empty states. Added participant-scoped consultation display names and verified the encrypted backup handoff. Broader scope and release decisions are recorded in docs/REQUIREMENTS_AUDIT.md and FINAL_REVIEW.md.
+
+## Patient signup and account verification, 2026-12-04
+
+Reproduced the form error on a duplicate synthetic address and verified that a fresh address already created one account. Replaced address-dependent responses with neutral 202 acknowledgments, preserved uniqueness and elevated invitation rules, and added atomic patient-profile creation. The bilingual signup form now has full name, validated email, password feedback and confirmation, visibility controls, inline errors, loading feedback and an account-data notice acknowledgment.

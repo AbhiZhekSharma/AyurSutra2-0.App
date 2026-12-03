@@ -1,4 +1,5 @@
-import { IsIn, IsISO8601, IsOptional, IsString, IsTimeZone, Length, Matches, MaxLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { Equals, IsIn, IsISO8601, IsOptional, IsString, IsTimeZone, Length, Matches, MaxLength } from 'class-validator';
 
 export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -14,6 +15,20 @@ export class CredentialsDto extends EmailDto {
   @IsString()
   @Length(12, 128)
   password!: string;
+}
+
+export class PatientRegistrationDto extends CredentialsDto {
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @Length(1, 100)
+  displayName!: string;
+
+  @Equals(true)
+  privacyAcknowledged!: true;
+
+  @IsOptional()
+  @IsTimeZone()
+  timeZone?: string;
 }
 
 export class IssueInvitationDto extends EmailDto {

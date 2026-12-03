@@ -55,3 +55,5 @@ The starting point was the running Windows preview at localhost:8080. Chrome ope
 | Production preparation | Existing HTTPS rehearsal, CI, Resend support, structured logs and restore check needed an encrypted off-device handoff. | Verified certificate-based CMS archive encryption, private-key decryption and restore to a separate synthetic database. Documented operator configuration and options for consent/retention design. |
 
 Current limits include the bounded appointment and admin list sizes, in-app reminder delivery, provider credentials, hosted CI, legal policy, and independent device, accessibility and security reviews. This audit covers the active flows and code inventory. It does not claim every possible control state, deployment or integration combination was exercised.
+
+Patient signup now creates the full name in the patient profile in the same transaction as the account. Public responses have the same status and body for new, duplicate and reserved addresses. The form exposes inline validation, password confirmation and an account-data notice acknowledgment. Clinical or legal consent workflows remain separate release decisions.
