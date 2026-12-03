@@ -6,6 +6,7 @@ import {
   Put,
   Delete,
   HttpCode,
+  Header,
   Query,
   Body,
   Req,
@@ -133,15 +134,24 @@ class AppointmentController {
   }
 
   @Get()
+  @Header('Cache-Control', 'no-store')
   async list(@Req() req: IncomingMessage) {
     const u = await this.auth.current(req);
     if (u.role === 'ADMIN' || (u.role === 'DOCTOR' && !u.verifiedAt)) throw new ForbiddenException();
-    return this.db.appointment.findMany({
+    const appointments = await this.db.appointment.findMany({
       where: { ...(u.role === 'PATIENT' ? { patientId: u.id } : { doctorId: u.id }), therapySession: null },
-      include: { treatmentPlan: { select: { id: true } } },
+      include: {
+        treatmentPlan: { select: { id: true } },
+        doctor: { select: { doctorProfile: { select: { displayName: true } } } },
+        patient: { select: { patientProfile: { select: { displayName: true } } } },
+      },
       orderBy: { startsAt: 'asc' },
       take: 200,
     });
+    return appointments.map(({ doctor, patient, ...appointment }) => ({
+      ...appointment,
+      counterpartName: (u.role === 'PATIENT' ? doctor.doctorProfile?.displayName : patient.patientProfile?.displayName) ?? null,
+    }));
   }
 
   @Post()

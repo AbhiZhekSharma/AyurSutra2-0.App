@@ -323,6 +323,8 @@ test('admin verifies a doctor and patient books, doctor approves, patient cancel
   const doctor = await fixture('workflow-doctor', 'DOCTOR');
   const patient = await fixture('workflow-patient', 'PATIENT');
   const window = interval(60, 180);
+  await database.doctorProfile.create({ data: { userId: doctor.id, displayName: 'Synthetic workflow practitioner' } });
+  await database.patientProfile.create({ data: { userId: patient.id, displayName: 'Synthetic workflow patient', timeZone: 'UTC', phone: '+12025550119' } });
   await request('/appointments/availability', 403, { cookie: doctor.cookie, body: window });
   await request('/admin/doctors', 403, { cookie: patient.cookie });
   await request('/appointments', 403, { cookie: admin.cookie });
@@ -345,7 +347,13 @@ test('admin verifies a doctor and patient books, doctor approves, patient cancel
   const statusPath = `/appointments/${appointment.data.id}/status`;
   await request(statusPath, 201, { cookie: doctor.cookie, body: { status: 'CONFIRMED' } });
   const confirmed = await request('/appointments', 200, { cookie: patient.cookie });
-  assert.ok(confirmed.data.some((entry) => entry.id === appointment.data.id && entry.status === 'CONFIRMED'));
+  assert.equal(confirmed.headers.get('cache-control'), 'no-store');
+  const patientView = confirmed.data.find(entry => entry.id === appointment.data.id);
+  assert.equal(patientView.status, 'CONFIRMED');
+  assert.equal(patientView.counterpartName, 'Synthetic workflow practitioner');
+  const doctorView = (await request('/appointments', 200, { cookie: doctor.cookie })).data.find(entry => entry.id === appointment.data.id);
+  assert.equal(doctorView.counterpartName, 'Synthetic workflow patient');
+  assert.ok([patientView, doctorView].every(entry => !Object.hasOwn(entry, 'patient') && !Object.hasOwn(entry, 'doctor')));
   await request(statusPath, 201, { cookie: patient.cookie, body: { status: 'CANCELLED' } });
   await request('/appointments', 201, { cookie: patient.cookie, body });
 });
