@@ -63,7 +63,7 @@
 - [x] **Verified**: Admin-only, one-time invitations for doctors and admins. Invitations expire, can be reissued, and are revoked when the issuer is suspended. New doctors remain unverified. Suspension revokes sessions, and reactivation does not restore them.
 - [x] **Verified**: Append-only audit events for sensitive operations. The admin-only audit API exposes event types, identifiers, and timestamps. PostgreSQL rejects audit mutation.
 - [x] **Verified**: Unrelated patients and doctors cannot list or change the status of another appointment. Unverified doctors cannot manage appointments or availability.
-- [ ] **Implemented**: First-admin bootstrap requires a new account and a database with no existing admin. The command compiles; first-run CLI execution has not been verified.
+- [x] First-admin bootstrap verified on 2026-12-03. The documented CLI created the sole admin after nine migrations on an empty PostgreSQL database. That admin signed in, invited a synthetic doctor and approved the account. See TESTING.md.
 - [x] **API verified**: Patient and doctor profile reads and writes are self-scoped. Admin-only clinic, room, resource, therapy, and affiliation configuration uses audited transactions. The profile/catalog migration is applied to both local databases.
 - [x] **API verified**: Real slots, rescheduling, and availability editing use the existing scheduling service. PostgreSQL rejects conflicts for doctors, patients, rooms, and resources. The scheduling migration is applied to both local databases.
 - [x] **API and build verified**: The v0.9 treatment journey uses appointment-scoped plans, three-phase milestones, progress tracking, and patient symptom reports.
