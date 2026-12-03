@@ -49,7 +49,7 @@ class AppointmentController {
     await this.auth.current(req);
     return this.db.user.findMany({
       where: { role: 'DOCTOR', active: true, verifiedAt: { not: null } },
-      select: { id: true, email: true, doctorProfile: { select: { displayName: true, specializations: true, consultationMinutes: true } } },
+      select: { id: true, doctorProfile: { select: { displayName: true, specializations: true, consultationMinutes: true } } },
     });
   }
 

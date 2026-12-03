@@ -1,0 +1,79 @@
+import { Injectable, Logger, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
+import { deliverLink, prepareInbox } from './local-inbox';
+
+export type LinkPurpose = 'reset' | 'verify';
+type MailConfig = { mode: 'disabled' } | { mode: 'inbox' } | { mode: 'resend'; key: string; sender: string };
+
+export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig {
+  const mode = env.ACCOUNT_MAIL_MODE ?? (env.NODE_ENV === 'production' ? 'disabled' : 'inbox');
+  if (mode === 'disabled') return { mode };
+  if (mode === 'inbox' && env.NODE_ENV !== 'production') return { mode };
+  if (mode !== 'resend') throw new Error('Invalid ACCOUNT_MAIL_MODE');
+  const key = env.ACCOUNT_MAIL_API_KEY;
+  const sender = env.ACCOUNT_MAIL_FROM;
+  if (!key || !/^[A-Za-z0-9_-]+$/.test(key) || !sender || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(sender) || sender.length > 254) {
+    throw new Error('Account mail requires a valid API credential and sender address');
+  }
+  return { mode, key, sender };
+}
+
+export function accountMessage(purpose: LinkPurpose, link: string) {
+  const subject = purpose === 'reset' ? 'Reset your AyurSutra password' : 'Verify your AyurSutra email';
+  const hindi = purpose === 'reset' ? 'अपना आयुरसूत्र पासवर्ड रीसेट करें।' : 'अपना आयुरसूत्र ईमेल सत्यापित करें।';
+  return { subject, text: [subject, hindi, '', 'Open this link within 30 minutes. यह लिंक 30 मिनट के लिए मान्य है।', link, ''].join('\r\n') };
+}
+
+export async function sendAccountEmail(config: Extract<MailConfig, { mode: 'resend' }>, email: string,
+  purpose: LinkPurpose, link: string, send = fetch) {
+  const response = await send('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + config.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: config.sender, to: [email], ...accountMessage(purpose, link) }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+  });
+  await response.body?.cancel();
+  if (!response.ok) throw new Error('Account mail delivery failed');
+}
+
+@Injectable()
+export class AccountMail implements OnModuleDestroy {
+  private readonly logger = new Logger(AccountMail.name);
+  private readonly config = mailConfig();
+  private queue = Promise.resolve();
+  private pending = 0;
+  private stopping = false;
+
+  async accept(origin: string, purpose: LinkPurpose, email: string, issue: () => Promise<string | undefined>) {
+    const config = this.config;
+    if (config.mode === 'disabled' || this.stopping) throw new ServiceUnavailableException('Email delivery unavailable');
+    if (config.mode === 'inbox') {
+      await prepareInbox();
+      const token = await issue();
+      if (token) {
+        const { subject, text } = accountMessage(purpose, this.link(origin, purpose, token));
+        await deliverLink(email, subject, text);
+      }
+      return;
+    }
+    if (this.pending >= 8) throw new ServiceUnavailableException('Email delivery temporarily busy');
+
+    // Apply the same public response before looking up the address or contacting the provider.
+    this.pending++;
+    this.queue = this.queue.then(async () => {
+      const token = await issue();
+      if (token) await sendAccountEmail(config, email, purpose, this.link(origin, purpose, token));
+    }).catch(() => {
+      this.logger.warn({ event: 'account_mail_failed', purpose });
+    }).finally(() => { this.pending--; });
+  }
+
+  async onModuleDestroy() {
+    this.stopping = true;
+    await this.queue;
+  }
+
+  private link(origin: string, purpose: LinkPurpose, token: string) {
+    return origin + '/account/' + purpose + '#' + token;
+  }
+}

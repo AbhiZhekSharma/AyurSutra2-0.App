@@ -263,6 +263,35 @@ test('email links are account-bound, single-use and independent of practitioner 
   await request(path + '/request', 429, { body: { email } });
 });
 
+test('production mail is opt-in and sends a bounded private provider request', async () => {
+  const { mailConfig, sendAccountEmail } = require('../dist/auth/account-mail');
+  assert.deepEqual(mailConfig({ NODE_ENV: 'production' }), { mode: 'disabled' });
+  assert.throws(() => mailConfig({ NODE_ENV: 'production', ACCOUNT_MAIL_MODE: 'inbox' }), /Invalid ACCOUNT_MAIL_MODE/);
+  assert.throws(() => mailConfig({ ACCOUNT_MAIL_MODE: 'resend' }), /credential and sender/);
+  const key = randomBytes(32).toString('hex');
+  const sender = 'team@example.test';
+  const recipient = testEmail('provider');
+  const link = 'https://portal.example.test/account/verify#' + randomBytes(32).toString('hex');
+  const configuration = mailConfig({ NODE_ENV: 'production', ACCOUNT_MAIL_MODE: 'resend',
+    ACCOUNT_MAIL_API_KEY: key, ACCOUNT_MAIL_FROM: sender });
+  let sent = false;
+  await sendAccountEmail(configuration, recipient, 'verify', link, async (url, options) => {
+    assert.equal(url, 'https://api.resend.com/emails');
+    assert.equal(options.redirect, 'error');
+    assert.ok(options.signal instanceof AbortSignal);
+    const body = JSON.parse(options.body);
+    assert.ok(options.headers.Authorization === 'Bearer ' + key);
+    assert.equal(body.from, sender);
+    assert.deepEqual(body.to, [recipient]);
+    assert.ok(body.text.includes(link));
+    sent = true;
+    return new Response('{}', { status: 200 });
+  });
+  assert.ok(sent);
+  await assert.rejects(sendAccountEmail(configuration, recipient, 'verify', link,
+    async () => new Response('private provider detail', { status: 429 })), /^Error: Account mail delivery failed$/);
+});
+
 function interval(startMinute, endMinute) {
   const tomorrow = new Date();
   tomorrow.setUTCHours(24, 0, 0, 0);
@@ -273,6 +302,7 @@ function interval(startMinute, endMinute) {
 }
 
 test('database health and patient registration, login, session lookup and logout', async () => {
+  assert.deepEqual((await request('/health/live', 200)).data, { status: 'ok', scope: 'process' });
   const health = await request('/health', 200);
   assert.equal(health.data.database, 'up');
   await request('/auth/me', 401);
@@ -301,6 +331,7 @@ test('admin verifies a doctor and patient books, doctor approves, patient cancel
   await request(`/admin/doctors/${doctor.id}/verify`, 201, { cookie: admin.cookie, body: {} });
   const directory = await request('/appointments/doctors', 200, { cookie: patient.cookie });
   assert.ok(directory.data.some((entry) => entry.id === doctor.id));
+  assert.ok(directory.data.every((entry) => !Object.hasOwn(entry, 'email')));
   await request('/appointments/availability', 201, { cookie: doctor.cookie, body: window });
   const availability = await request(`/appointments/availability/${doctor.id}`, 200, { cookie: patient.cookie });
   assert.ok(availability.data.some((entry) => entry.startsAt === window.startsAt && entry.endsAt === window.endsAt));

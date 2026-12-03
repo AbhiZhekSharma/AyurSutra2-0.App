@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { AccountLinksModule } from './auth/account-links.module';
-import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
+import { ConsoleLogger, Controller, Get, Module, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import helmet from 'helmet';
@@ -13,16 +13,22 @@ import { NotificationsModule } from './notifications/notifications';
 import { DashboardModule } from './dashboard/dashboard';
 import { loadConfig } from './config';
 import { DatabaseUnavailableException, SafeExceptionsFilter } from './http-errors';
+import { performance } from 'node:perf_hooks';
 import { createCsrfProtection } from './auth/csrf';
 
 @Controller('health')
 class HealthController {
   constructor(private readonly db: Database) {}
 
+  @Get('live')
+  live() {
+    return { status: 'ok', scope: 'process' };
+  }
+
   @Get()
   async health() {
     try {
-      await this.db.$queryRaw`SELECT 1`;
+      await this.db.$queryRaw`SELECT 1 FROM "User" LIMIT 0`;
       return { status: 'ok', scope: 'database', database: 'up' };
     } catch {
       throw new DatabaseUnavailableException();
@@ -37,7 +43,18 @@ class HealthController {
 export class AppModule {}
 
 export async function createApp(config = loadConfig()) {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, config.secureCookies ? { logger: new ConsoleLogger({ json: true }) } : {});
+  if (config.secureCookies) {
+    const logger = new ConsoleLogger('HTTP', { json: true });
+    app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
+      const started = performance.now();
+      res.once('finish', () => logger.log({
+        event: 'http_response', method: req.method, status: res.statusCode,
+        durationMs: Math.round(performance.now() - started),
+      }));
+      next();
+    });
+  }
   const csrf = createCsrfProtection(config.secureCookies, config.csrfSecret);
   app.use(helmet());
   app.enableCors({

@@ -204,7 +204,7 @@ API errors: 400 invalid DTO; 401 missing/expired session; 403 forbidden role/ori
 6. Unverified practitioners can prepare a profile but cannot practice. Administrators have operational access, not clinical chart access.
 7. Logout revokes the session; all-device logout revokes all own sessions. Suspension invalidates live sessions and invitations. Expired records are periodically cleaned.
 
-No password-recovery, email-delivery, phone login or biometric service is configured. Do not add controls claiming those functions. Authentication rate counters are process-local; production needs trusted edge controls.
+Account recovery and email verification use explicit, expiring links. Production account email is opt-in. Authentication rate counters are process-local. Production needs trusted edge controls.
 
 ## Configuration
 
@@ -245,13 +245,13 @@ Record exact passes, failures and timeouts in TESTING.md. Manual full usability,
 
 From the portal choose **Forgot password?**. Enter a synthetic account address and open its newest matching message in the local pickup inbox. On Windows open `%USERPROFILE%\.ayursutra-inbox\development` in Explorer under the backend process owner. Open the .eml as text privately and paste the complete link into the browser. The isolated suite uses the sibling test directory and removes messages that it reads. Restrict profile access and remove expired messages from the local inbox. Each file contains a private link. Never copy it into logs or tickets.
 
-POST /api/v1/auth/reset/request accepts email. POST /api/v1/auth/reset/confirm accepts token and password. Both require the usual Origin and CSRF protection and return 204 on success. The recipient opens /account/reset and explicitly submits the new password. The token travels in the URL fragment and is removed from the address bar. A production delivery provider must be configured and reviewed before enabling account email in production.
+POST /api/v1/auth/reset/request accepts email. POST /api/v1/auth/reset/confirm accepts token and password. Both require the usual Origin and CSRF protection and return 204 on success. The recipient opens /account/reset and explicitly submits the new password. The token travels in the URL fragment and is removed from the address bar. Production email configuration is described below.
 
 ## Email ownership verification
 
 Choose **Get a verification link** on the sign-in page or **Verify email** in the signed-in account section. Enter your account email. To resend, choose **Request another link**. Open the newest local message using the pickup instructions above. Select **Verify email** to confirm. Returning to the portal loads the saved status. Both flows have English and Hindi screens and bilingual email bodies.
 
-POST /api/v1/auth/verify/request accepts email. POST /api/v1/auth/verify/confirm accepts token. AccountLink holds one digest per user and purpose. User.emailVerifiedAt records confirmation. User.verifiedAt still records practitioner approval. Existing users begin with a null email verification timestamp. The open product decision is which actions, if any, should require email ownership verification. Production still needs a delivery provider and sender configuration.
+POST /api/v1/auth/verify/request accepts email. POST /api/v1/auth/verify/confirm accepts token. AccountLink holds one digest per user and purpose. User.emailVerifiedAt records confirmation. User.verifiedAt still records practitioner approval. Existing users begin with a null email verification timestamp. The open product decision is which actions, if any, should require email ownership verification. Production delivery requires an approved sender and provider credential.
 
 ## Local production rehearsal
 
@@ -270,3 +270,15 @@ Start provisions synthetic users and writes a synthetic patient profile through 
 The rehearsal publishes only https://localhost:8443. PostgreSQL and NestJS use the Compose network. The internal TLS CA certificate is copied to .ayursutra-local/rehearsal-root.crt. The browser check validates the TLS connection against that root before pinning the leaf key for its own Chrome session. Set E2E_CHROMIUM_CHANNEL to msedge to use installed Edge. The tool generates disposable secrets in .ayursutra-local/rehearsal.env. Keep that directory private. PostgreSQL stores the synthetic dump at /tmp/ayursutra-rehearsal.dump in the rehearsal container.
 
 The ayursutra_owner database role runs migrations and first-admin provisioning. The ayursutra_api role receives explicit application table grants and append-only audit access. When adding a table, review its privileges and update ops/grant-runtime.sql if the API needs access. For an actual release, configure trusted TLS, ingress rate limiting, production secret delivery, backup retention and monitoring. The supplied TLS configuration is for loopback rehearsal.
+
+## Production account email
+
+The API defaults to disabled email delivery in production. Keep the Windows development and test inbox providers on synthetic data. To enable production delivery, inject ACCOUNT_MAIL_MODE=resend, ACCOUNT_MAIL_API_KEY and ACCOUNT_MAIL_FROM through protected runtime configuration. Set the sender to a verified address on your own sending domain. Use a sending-only credential and set APP_ORIGIN to the exact public HTTPS origin. Keep link rewriting and click tracking disabled for account emails because the links carry a one-time browser fragment.
+
+The provider sends only account links and bilingual instructions. No medical record or appointment content is sent. Requests use a short bounded in-process queue so eligible and unknown addresses receive the same response before provider contact. This queue is transient. A process restart can lose pending messages, and users can request a new link. Watch sanitized account_mail_failed events and provider delivery metrics after activation. Real provider delivery still needs an approved sender, credentials, and an acceptance check.
+
+## Health, structured logs and scheduled backups
+
+GET /api/v1/health/live checks process liveness. GET /api/v1/health checks that the running database role can reach the application schema. A schema/database failure yields 503. In production, standard output uses JSON for request method, status and duration and excludes paths, request bodies, cookies and identifiers. Configure platform log retention and alert routing. Monitor 5xx rates, readiness and provider failures. Keep access to runtime logs restricted.
+
+Run ops/backup-postgres.sh with an existing private archive directory on encrypted storage and standard PostgreSQL client configuration. Use a dedicated backup role and a private PGPASSFILE or a managed credential. Configure PGDATABASE and the necessary host, TLS and identity options in the scheduled job environment. The script takes a custom-format dump, checks its table of contents, and publishes a timestamped file with private permissions. A successful archive listing is a preliminary check. Restore to a separate database on a recurring schedule to verify recoverability. Production retention, off-device storage and scheduling remain operator configuration.

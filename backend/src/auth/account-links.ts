@@ -5,14 +5,13 @@ import { Database } from './auth';
 import { AuthThrottle } from './throttle';
 import { EmailDto, LinkTokenDto, PasswordLinkDto } from '../request.dto';
 import { hashPassword } from './password';
-import { deliverLink, prepareInbox } from './local-inbox';
-
-type Purpose = 'reset' | 'verify';
+import { AccountMail, LinkPurpose } from './account-mail';
+import { loadConfig } from '../config';
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 @Controller('auth')
 export class AccountLinksController {
-  constructor(private readonly db: Database, private readonly throttle: AuthThrottle) {}
+  constructor(private readonly db: Database, private readonly throttle: AuthThrottle, private readonly mail: AccountMail) {}
 
   @Post('reset/request')
   @HttpCode(204)
@@ -26,20 +25,19 @@ export class AccountLinksController {
     return this.issue('verify', req, body.email);
   }
 
-  private async issue(purpose: Purpose, req: IncomingMessage, recipient: string) {
+  private async issue(purpose: LinkPurpose, req: IncomingMessage, recipient: string) {
     const email = recipient.toLowerCase();
     this.throttle.linkRequest(purpose, req.socket.remoteAddress ?? 'unknown', email);
-    const origin = await prepareInbox();
-    const token = randomBytes(32).toString('hex');
-    await this.db.$transaction(async tx => {
+    return this.mail.accept(loadConfig().origin, purpose, email, () => this.db.$transaction(async tx => {
+      const token = randomBytes(32).toString('hex');
       const [user] = await tx.$queryRaw<{id: string; emailVerifiedAt: Date | null}[]>`
         SELECT id, "emailVerifiedAt" FROM "User" WHERE email = ${email} AND active FOR UPDATE`;
       if (!user || (purpose === 'verify' && user.emailVerifiedAt)) return;
       const data = { email, digest: digest(token), expiresAt: new Date(Date.now() + 30 * 60000) };
       await tx.accountLink.upsert({ where: { userId_purpose: { userId: user.id, purpose } },
         update: data, create: { ...data, userId: user.id, purpose } });
-      await deliverLink(email, purpose, origin + '/account/' + purpose + '#' + token);
-    });
+      return token;
+    }));
   }
 
   @Post('reset/confirm')

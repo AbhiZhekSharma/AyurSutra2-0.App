@@ -90,3 +90,9 @@ Email verification binds the purpose-specific digest to an active user ID and th
 The source and restored databases passed checks for separate schema ownership and API access. The API role can insert and read audit events. PostgreSQL denies audit edits and schema changes by that role. The audit trigger also blocked a mutation statement issued as the owner. The published TLS endpoint is loopback-only and uses a rehearsal CA.
 
 The frontend install audit reported advisories for cross-spawn and glob on the rehearsal lockfile. They are build-tool dependencies and Caddy serves the compiled assets. Review and remediate the lockfile before a release build. Hosted CI, independent security review, a trusted ingress and certificate, production email delivery, backup operations and monitoring remain release gates.
+
+## Account delivery and data minimization, 2026-12-04
+
+Resend delivery is opt-in and validates its configuration at startup. The local file inbox remains available for development and tests. Production sends from a bounded transient queue after the public response, using HTTPS with a timeout and rejecting redirects. The provider status, response body and recipient are excluded from logs. Raw links are never persisted in the database. The practitioner booking directory no longer discloses account email addresses. Administrator practitioner management retains its role-scoped contact lookup.
+
+Consent and notice requirements, legal bases, policy versions, withdrawal, retention and record deletion need decisions from responsible product and legal owners. Independent privacy, security and accessibility reviews remain release gates. The two noted frontend package advisories were resolved in the current lockfile.
