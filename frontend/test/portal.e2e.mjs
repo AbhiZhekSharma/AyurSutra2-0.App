@@ -136,6 +136,13 @@ try {
   assert.ok(await doctor.locator('#portal-profile').evaluate(element => element === document.activeElement));
   await action(doctor, doctor.getByRole('button', { name: 'Sign out', exact: true }), '/auth/logout', 204);
   await login(admin, adminRecord.email, 'Admin');
+  await admin.getByRole('link', { name: 'Invite a staff member' }).click();
+  assert.equal(await admin.evaluate(() => document.activeElement?.id), 'portal-invitations');
+  await admin.getByLabel('Recipient email').fill(`browser-invited-${runId}@example.test`);
+  await action(admin, admin.getByRole('button', { name: 'Create invitation' }), '/admin/invitations');
+  await admin.getByRole('button', { name: 'Hide code' }).click();
+  await admin.getByRole('link', { name: 'Review security events' }).click();
+  assert.ok(await admin.locator('#portal-audit details').evaluate(details => details.open));
   admin.on('dialog', (dialog) => dialog.accept());
   const doctorCard = admin.locator('article').filter({ hasText: doctorRecord.email });
   await action(admin, doctorCard.getByRole('button', { name: 'Verify doctor' }), '/verify');
@@ -145,12 +152,14 @@ try {
   await action(admin, doctorCard.getByRole('button', { name: 'Reactivate account' }), '/reactivate');
   await doctorCard.getByText('Verified', { exact: true }).waitFor();
   assert.equal((await admin.request.get(`${origin}/api/v1/care`)).status(), 403);
-  await admin.getByText('Security audit log', { exact: true }).click();
+  await admin.getByRole('button', { name: 'Refresh audit log' }).click();
   await admin.getByText('Doctor verified', { exact: true }).first().waitFor();
   await checkAccessibility(admin, 'Admin');
   await screenshot(admin, 'admin-verification');
 
   await login(doctor, doctorRecord.email, 'Doctor');
+  await doctor.getByRole('link', { name: 'Set availability' }).click();
+  assert.equal(await doctor.evaluate(() => document.activeElement?.id), 'portal-availability');
   await doctor.getByLabel('Start', { exact: true }).fill(interval(8).slice(0, 16));
   await doctor.getByLabel('End', { exact: true }).fill(interval(16).slice(0, 16));
   await action(doctor, doctor.getByRole('button', { name: 'Add availability' }), '/availability');
@@ -223,6 +232,14 @@ try {
   await extraCard.getByRole('button', { name: 'Cancel appointment' }).click();
   await action(patient, extraCard.getByRole('button', { name: 'Confirm cancellation' }), '/status');
   assert.equal((await db.appointment.findUniqueOrThrow({ where: { id: extra.id } })).status, 'CANCELLED');
+  const appointments = patient.locator('#portal-appointments');
+  await appointments.getByRole('button', { name: 'Upcoming', exact: true }).click();
+  await appointments.getByText('cancelled', { exact: true }).waitFor({ state: 'hidden' });
+  await appointments.getByRole('button', { name: 'History', exact: true }).click();
+  await appointments.getByText('cancelled', { exact: true }).waitFor();
+  await appointments.getByRole('button', { name: 'All visits', exact: true }).click();
+  await patient.goto(origin + '/portal#portal-notices');
+  await patient.locator('#portal-notices details[open]').waitFor();
   assert.equal((await db.therapySession.count({ where: { planId: plan.id } })), 1);
 
   for (const role of ['Patient', 'Doctor', 'Admin']) {

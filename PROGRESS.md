@@ -149,3 +149,7 @@ Audited the active frontend routes, backend controllers and persistence workflow
 The three reported files were already included in local commit 2047165. Extended the database regression to cover both reset and verification links and confirm an unrelated account retains its own link. Verified packaged readiness through a deliberate outage of the isolated rehearsal database, and restored an archive produced by the backup helper into a new synthetic database.
 
 Fixed keyboard access for horizontal mobile dashboard metrics and landing-page phase cards. The expanded Edge checks passed for the patient, doctor and admin workspaces.
+
+## Product workflow and design iteration, 2026-12-04
+
+Reviewed the running public and signed-in workflows, then shipped the photographic landing/sign-in refresh, distinct role workspaces, contextual shortcuts, labeled live dashboard metrics, appointment filters and accessible loading/empty states. Added participant-scoped consultation display names and verified the encrypted backup handoff. Broader scope and release decisions are recorded in docs/REQUIREMENTS_AUDIT.md and FINAL_REVIEW.md.

@@ -60,3 +60,9 @@ The earlier results below are historical. The current baseline includes 11 migra
 The suspension regression now covers password reset and email-verification links, including successful confirmation for a separate account. The packaged liveness endpoint remained healthy during a controlled outage of the isolated rehearsal database. Readiness reported a sanitized 503 and recovered after PostgreSQL restarted. The backup helper produced a private archive that restored into a separate database with matching migration checksums and representative profile data. The audit trigger remained enabled.
 
 Installed Edge passed the synthetic role suite and 390-pixel keyboard and axe checks on all three dashboards. The checks caught and confirmed the fix for keyboard access to horizontal metric lists. Broader assistive-technology and device coverage remains open.
+
+## Product iteration review, 2026-12-04
+
+The public landing and sign-in use responsive local Ayurvedic artwork. The patient, practitioner and administrator portals have distinct shortcuts, a shared visual hierarchy and named bars built from existing counts. Appointment filters and counterpart names make visits easier to identify. Therapy options, records, notifications and profiles use consistent loading, empty or error feedback where applicable. The browser and PostgreSQL regressions passed. See docs/REQUIREMENTS_AUDIT.md for before-and-after details and uncovered states.
+
+CMS encryption and synthetic restore have been exercised locally. Production key custody, off-device transfer and scheduling, monitoring and alert routing, hosted CI, approved mail credentials and consent/retention decisions remain open. Independent accessibility, security, privacy and clinical language reviews are also still required before release.

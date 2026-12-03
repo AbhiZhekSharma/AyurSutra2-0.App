@@ -1,5 +1,8 @@
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { useEffect, useState } from 'react';
+import { Bell } from 'lucide-react';
+import LoadingPanel from './LoadingPanel';
+import { useLanguage } from '@/lib/language';
 import { apiChangeEvent, apiFetch } from '@/lib/api';
 
 const labels = {
@@ -14,6 +17,7 @@ type Inbox = { recent: Notice[]; upcoming: Notice[] };
 
 export default function NotificationInbox() {
   const copy = useWorkflowCopy();
+  const language = useLanguage();
   const [inbox, setInbox] = useState<Inbox>();
   const [version, setVersion] = useState(0);
   const [message, setMessage] = useState('');
@@ -58,15 +62,15 @@ export default function NotificationInbox() {
     <summary className="cursor-pointer font-semibold">{copy('Notifications')}{inbox ? ` (${inbox.recent.filter((item) => !item.readAt).length} ${copy('unread')})` : ''}</summary>
     <button type="button" className="underline" onClick={() => setVersion((previous) => previous + 1)}>{copy("Refresh notifications")}</button>
     {message && <p role="alert">{copy(message)}</p>}
-    {!inbox && !message && <p role="status">{copy("Loading notifications…")}</p>}
-    {inbox?.recent.length === 0 && <p>{copy("No notifications yet.")}</p>}
+    {!inbox && !message && <LoadingPanel label={copy('Loading notifications…')}/>}
+    {inbox?.recent.length === 0 && <div className="workflow-empty"><Bell aria-hidden="true"/><p>{copy('No notifications yet.')}</p></div>}
     {inbox?.recent.map((notice) => <div key={notice.id} className="rounded border p-2">
-      <p>{copy(labels[notice.kind])}</p><p>{new Date(notice.availableAt).toLocaleString()}</p>
+      <p>{copy(labels[notice.kind])}</p><p>{new Date(notice.availableAt).toLocaleString(language)}</p>
       {!notice.readAt && <button className="underline" type="button" disabled={busy} onClick={() => void markRead(notice.id)}>{copy("Mark as read")}</button>}
     </div>)}
     {Boolean(inbox?.upcoming.length) && <h3 className="font-medium">{copy("Upcoming reminders")}</h3>}
     {inbox?.upcoming.map((notice) => <div key={notice.id}>
-      <p>{new Date(notice.availableAt).toLocaleString()}</p>
+      <p>{new Date(notice.availableAt).toLocaleString(language)}</p>
       <button className="underline" type="button" disabled={busy} onClick={() => void markRead(notice.id)}>{copy("Cancel reminder")}</button>
     </div>)}
   </details>;

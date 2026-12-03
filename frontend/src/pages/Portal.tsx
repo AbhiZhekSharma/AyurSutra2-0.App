@@ -1,7 +1,9 @@
 import { Availability, AdminDoctors } from "./Management";
 import Appointments from "./Appointments";
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { apiFetch, apiSessionEvent } from '@/lib/api';
+import LoadingPanel from '@/components/LoadingPanel';
+import WorkspaceWelcome from '@/components/WorkspaceWelcome';
 import AccountInvitationForm from '@/components/AccountInvitationForm';
 import ProfileEditor from '@/components/ProfileEditor';
 import CatalogManager from '@/components/CatalogManager';
@@ -12,8 +14,7 @@ import AuditPanel from '@/components/AuditPanel';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { useLanguage } from '@/lib/language';
 import { useWorkflowCopy } from '@/lib/workflow-copy';
-import BotanicalArt from '@/components/BotanicalArt';
-import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, ArrowUpRight, Eye, EyeOff, LockKeyhole, Settings2 } from 'lucide-react';
+import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, Eye, EyeOff, LockKeyhole, Settings2 } from 'lucide-react';
 type User = {id: string; email: string; role: 'PATIENT' | 'DOCTOR' | 'ADMIN'; verifiedAt: string | null; emailVerifiedAt: string | null};
 const portalName = { PATIENT: 'Patient', DOCTOR: 'Doctor', ADMIN: 'Admin' };
 const formTitle = { login: 'Sign in', register: 'Create patient account', invite: 'Accept invitation' };
@@ -23,6 +24,8 @@ type FormMode = keyof typeof formTitle;
 async function api(path: string, body?: unknown) {
   const response = await apiFetch(`/api/v1/auth/${path}`, body);
   if (response.status === 401) throw new Error('Invalid credentials or expired session');
+  if (response.status === 409 && path === 'register') throw new Error('Unable to create this account. Try signing in or recovering your password.');
+  if (response.status === 400 && path === 'invitations/accept') throw new Error('This invitation is invalid or expired. Ask your clinic for a new invitation.');
   if (response.status === 429) throw new Error('Too many attempts. Wait a few minutes and try again.');
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
   return response.status === 204 ? null : response.json();
@@ -44,16 +47,31 @@ export default function Portal() {
   const [activeSection, setActiveSection] = useState('portal-overview');
   const [failed, setFailed] = useState(false);
   const pendingDoctor = user?.role === 'DOCTOR' && !user.verifiedAt;
-  const welcomeTarget = pendingDoctor ? 'portal-profile' : 'portal-appointments';
 
-  function showSection(target: string) {
+
+  const showSection = useCallback((target: string) => {
     const destination = document.getElementById(target);
     if (!destination) return;
     const detail = destination.querySelector('details');
     if (detail) detail.open = true;
     destination.focus({ preventScroll: true });
     setActiveSection(target);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!user) { setActiveSection('portal-overview'); return; }
+    function followHash() {
+      const target = window.location.hash.slice(1);
+      if (!target.startsWith('portal-')) return;
+      const section = document.getElementById(target);
+      if (!section) return;
+      showSection(target);
+      section.scrollIntoView({ block: 'start' });
+    }
+    followHash();
+    window.addEventListener('hashchange', followHash);
+    return () => window.removeEventListener('hashchange', followHash);
+  }, [user, showSection]);
 
   useEffect(() => {
     api('me').then(setUser).catch((error: Error) => {
@@ -139,28 +157,28 @@ export default function Portal() {
             ['portal-account', UserRound, hindi ? 'खाता' : 'Account'],
           ] as const).filter(([target]) => !(pendingDoctor && ['portal-appointments', 'portal-journey'].includes(target))).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={activeSection === target ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>)}
         </nav>
-        <div className="sidebar-note"><Sprout aria-hidden="true"/><strong>{hindi ? 'छोटे कदम। निरंतर देखभाल।' : 'Small steps. Connected care.'}</strong><p>{hindi ? 'आपकी उपचार यात्रा, आपके चिकित्सक के साथ।' : 'Your treatment journey, together with your practitioner.'}</p></div>
-        <span className="sidebar-foot">{hindi ? 'आयुर्वेद से प्रेरित' : 'ROOTED IN AYURVEDA'}</span>
-      </aside> : <aside className="auth-story"><a href="/" className="wellness-brand"><span className="wellness-brand-icon"><Leaf aria-hidden="true"/></span><span>AyurSutra<small>{hindi ? 'आयुर्वेद · देखभाल · जुड़ाव' : 'AYURVEDA · CARE · CONNECTION'}</small></span></a><div><p className="eyebrow">{hindi ? 'हर पड़ाव पर आपके साथ' : 'A LITTLE CLOSER TO BALANCE'}</p><h1>{hindi ? 'आपकी देखभाल।\nआपकी गति।' : <>Your care.<br/><em>Your own rhythm.</em></>}</h1><p>{hindi ? 'अपॉइंटमेंट से आगे की देखभाल तक, एक जुड़ी हुई आयुर्वेदिक यात्रा।' : 'From your first appointment to ongoing care. A more connected Ayurveda journey begins here.'}</p></div><BotanicalArt/><p className="auth-story-foot"><ShieldCheck aria-hidden="true"/>{hindi ? 'सुरक्षित सत्र · खाते के अनुसार पहुँच' : 'Secure sessions · Account-based access'}</p></aside>}
+
+      </aside> : <aside className="auth-story"><a href="/" className="wellness-brand"><span className="wellness-brand-icon"><Leaf aria-hidden="true"/></span><span>AyurSutra<small>{hindi ? 'आयुर्वेद · देखभाल · जुड़ाव' : 'AYURVEDA · CARE · CONNECTION'}</small></span></a><div><p className="eyebrow">{hindi ? 'हर पड़ाव पर आपके साथ' : 'A LITTLE CLOSER TO BALANCE'}</p><h1>{hindi ? 'आपकी देखभाल।\nआपकी गति।' : <>Your care.<br/><em>Your own rhythm.</em></>}</h1><p>{hindi ? 'अपॉइंटमेंट से आगे की देखभाल तक, एक जुड़ी हुई आयुर्वेदिक यात्रा।' : 'From your first appointment to ongoing care. A more connected Ayurveda journey begins here.'}</p></div><p className="auth-story-foot"><ShieldCheck aria-hidden="true"/>{hindi ? 'सुरक्षित सत्र · खाते के अनुसार पहुँच' : 'Secure sessions · Account-based access'}</p></aside>}
       <section className={`wellness-shell ${user ? 'wellness-dashboard' : 'wellness-login'}`}>
         <header className="wellness-brandbar">
           {user ? <span className="workspace-breadcrumb">{hindi ? 'मेरा कार्यस्थल' : 'My workspace'}<span>/</span>{hindi ? { PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role] : portalName[user.role]}</span> : <a href="/" className="auth-mobile-brand wellness-brand"><Leaf aria-hidden="true"/>AyurSutra</a>}
           <LanguageSwitch/>
         </header>
-        {loading ? <p role="status">{hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}</p> : user ? (
+        {loading ? <LoadingPanel label={hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}/> : user ? (
           <>
-            <div className="dashboard-heading"><div><p className="eyebrow">{hindi ? 'आपसे जुड़ा हुआ' : 'CONNECTED TO YOU'}</p><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
-            <section className="welcome-garden"><div><p className="eyebrow">{hindi ? 'नमस्ते, स्वागत है' : 'NAMASTE, WELCOME BACK'}</p><h1>{user.role === 'PATIENT' ? (hindi ? 'आपकी सेहत का एक शांत स्थान।' : 'A calmer space for your care.') : user.role === 'DOCTOR' ? (hindi ? 'हर रोगी, हर पड़ाव पर साथ।' : 'Thoughtful care starts with you.') : (hindi ? 'बेहतर देखभाल के पीछे आपकी टीम।' : 'Good care begins behind the scenes.')}</h1><p>{user.role === 'ADMIN' ? (hindi ? 'चिकित्सक सत्यापन, क्लिनिक और संचालन का प्रबंधन करें।' : 'Keep practitioners, clinics, and daily operations connected.') : (hindi ? 'अपॉइंटमेंट, उपचार और अगले कदम, एक ही जगह।' : 'Appointments, treatment journeys, and the next step. All in one place.')}</p><a href={'#' + welcomeTarget} onClick={() => showSection(welcomeTarget)} className="welcome-action">{pendingDoctor ? (hindi ? 'प्रोफ़ाइल देखें' : 'Review your profile') : user.role === 'ADMIN' ? (hindi ? 'चिकित्सकों का प्रबंधन' : 'Manage practitioners') : (hindi ? 'अपॉइंटमेंट देखें' : 'View appointments')}<ArrowUpRight aria-hidden="true" size={16}/></a></div><BotanicalArt/></section>
-            <div id="portal-overview" tabIndex={-1}><Suspense fallback={<p role="status">{hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}</p>}><DashboardSummary key={user.id}/></Suspense></div>
+            <div className="dashboard-heading"><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
+
+            <WorkspaceWelcome role={user.role} pending={pendingDoctor} onNavigate={showSection}/>
+            <div id="portal-overview" tabIndex={-1}><Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>} ><DashboardSummary key={user.id}/></Suspense></div>
             <div id="portal-notices" tabIndex={-1}><NotificationInbox key={user.id}/></div>
             <div id="portal-workspace" tabIndex={-1} className="space-y-5">
-            {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div className="workspace-section"><AuditPanel/></div></> : (
+            {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div id="portal-invitations" tabIndex={-1} className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div id="portal-audit" tabIndex={-1} className="workspace-section"><AuditPanel/></div></> : (
               <>
                 <div id="portal-profile" tabIndex={-1} className="workspace-section"><ProfileEditor key={user.id} role={user.role}/></div>
                 {user.role === 'DOCTOR' && !user.verifiedAt ? <p>{copy('Appointment and availability tools unlock after an admin verifies your credentials.')}</p> : (
                   <>
                     <div id="portal-appointments" tabIndex={-1} className="workspace-section"><Appointments role={user.role}/></div>
-                    {user.role === 'DOCTOR' && <div className="workspace-section"><Availability/></div>}
+                    {user.role === 'DOCTOR' && <div id="portal-availability" tabIndex={-1} className="workspace-section"><Availability/></div>}
                     <div id="portal-journey" tabIndex={-1} className="workspace-section"><TreatmentJourney role={user.role}/></div>
                   </>
                 )}
@@ -175,7 +193,7 @@ export default function Portal() {
             </div></div>
           </>
         ) : (
-          <form id="auth-form" aria-busy={busy} onSubmit={submit} className="space-y-4" key={mode}>
+          <form id="auth-form" tabIndex={-1} aria-busy={busy} onSubmit={submit} className="space-y-4" key={mode}>
             <span className="auth-lock"><LockKeyhole aria-hidden="true"/></span>
             <p className="eyebrow">{hindi ? 'आपकी देखभाल से जुड़ें' : 'WELCOME TO YOUR CARE SPACE'}</p>
             <h2 className="text-xl font-semibold">{hindi ? hindiFormTitle[mode] : formTitle[mode]}</h2>
@@ -186,11 +204,11 @@ export default function Portal() {
             <p className="auth-role-note">{roleIntent === 'PATIENT' ? (hindi ? 'अपनी अपॉइंटमेंट और उपचार यात्रा से जुड़ें।' : 'Access your appointments and personal care journey.') : roleIntent === 'DOCTOR' ? (hindi ? 'अपने चिकित्सक खाते से साइन इन करें। नए खातों के लिए आमंत्रण आवश्यक है।' : 'Use your practitioner account. New practitioners join by invitation.') : (hindi ? 'अपने अधिकृत व्यवस्थापक खाते से साइन इन करें।' : 'Sign in with your authorized clinic administrator account.')}</p>
             {mode === 'invite' ? (
               <label className="block">{hindi ? 'आमंत्रण कोड' : 'Invitation code'}
-                <input className="block border rounded p-2 w-full" required value={invitationCode} onChange={event => setInvitationCode(event.target.value)} autoComplete="off" spellCheck={false}/>
+                <input className="block border rounded p-2 w-full" required maxLength={64} value={invitationCode} onChange={event => setInvitationCode(event.target.value)} autoComplete="off" spellCheck={false}/>
               </label>
             ) : (
               <label className="block">{hindi ? 'ईमेल' : 'Email'}
-                <input className="block border rounded p-2 w-full" type="email" required value={email} onChange={event => setEmail(event.target.value)} autoComplete="email"/>
+                <input className="block border rounded p-2 w-full" type="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} autoComplete="email"/>
               </label>
             )}
             <div className="block"><label htmlFor="account-password">{hindi ? 'पासवर्ड' : 'Password'}</label>

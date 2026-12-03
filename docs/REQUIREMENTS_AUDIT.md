@@ -38,3 +38,20 @@ The frontend route inventory includes the public landing, portal, reset, email v
 | Persistence, readiness and recovery | Fresh migrations, concurrency, isolation, append-only audit behavior, private archive creation and the existing isolated restore drill. Process liveness and database readiness have separate probes. |
 
 Automated coverage samples important workflows and accessibility states. It does not exhaust every individual control, input combination, device, or assistive technology. Product and legal owners still need to establish when consent or notice acknowledgments are required, which policy version to record, withdrawal and export workflows, and retention/deletion rules. Account email ownership and doctor credential approval are independent of those decisions.
+
+## Product design and workflow audit
+
+The starting point was the running Windows preview at localhost:8080. Chrome opened Landing, Portal, Reset Password, Verify Email and the unknown-route fallback, then authenticated each existing synthetic role. Every desktop sidebar target resolved for the patient, practitioner and administrator. The review also traced the existing Nest controllers and Prisma models for the workflows below.
+
+| Surface | Observed gap | Change and verification |
+| --- | --- | --- |
+| Public site and auth | Botanical identity was established, with limited visual distinction between public and authenticated spaces. Auth conflicts could surface HTTP status text. | Added responsive local WebP artwork, a stronger sign-in surface and bilingual registration/invitation recovery copy. Reset and verification remain connected to the existing account APIs. |
+| Patient dashboard | Large welcome surface made common care actions less direct. Numbered bars required looking up labels in separate cards. | Added shortcuts to booking, treatment and records, and profile. Compact labeled bars use the same PostgreSQL counts as the metric cards and keep the card list available to screen readers. |
+| Practitioner dashboard | Availability and treatment tools were below the fold. Pending practitioners must await administrator approval. | Added direct availability and treatment links for approved clinicians and profile/account shortcuts while approval is pending. |
+| Administrator dashboard | Invitations and audit tools had no direct links. | Added shortcuts for invitations and audit. Existing role restrictions, approval, suspension and catalog APIs remain in place. |
+| Consultations | Visit cards showed a time and state with weak distinction between history and planned care. The clinical appointment picker relied on an ID. | Added role-scoped counterpart display names, a labeled state and filters for all visits, upcoming care and history. Verified both participant views without exposing either profile object or contact data. |
+| Therapy, treatment and records | Loading and no-configured-therapy states were difficult to distinguish. | Added loading and empty states and configuration retry. Preserved live therapy slot search, schedule conflict checks, milestones, symptom submission, observations and prescription forms. |
+| Notifications and profile | Loading and empty states used inconsistent presentation. | Added shared loading feedback, notification empty state and accessible profile save errors. Owner checks and existing reminder behavior remain in place. |
+| Production preparation | Existing HTTPS rehearsal, CI, Resend support, structured logs and restore check needed an encrypted off-device handoff. | Verified certificate-based CMS archive encryption, private-key decryption and restore to a separate synthetic database. Documented operator configuration and options for consent/retention design. |
+
+Current limits include the bounded appointment and admin list sizes, in-app reminder delivery, provider credentials, hosted CI, legal policy, and independent device, accessibility and security reviews. This audit covers the active flows and code inventory. It does not claim every possible control state, deployment or integration combination was exercised.

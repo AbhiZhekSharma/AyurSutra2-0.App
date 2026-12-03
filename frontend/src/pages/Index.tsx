@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { SosBar } from '@/components/medical/SosBar';
 import LanguageSwitch from '@/components/LanguageSwitch';
-import BotanicalArt from '@/components/BotanicalArt';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useLanguage } from '@/lib/language';
 import { ArrowRight, ArrowUpRight, CalendarDays, ClipboardList, ShieldCheck, Leaf, Sprout, HeartPulse, Stethoscope, Check } from 'lucide-react';
@@ -32,7 +31,11 @@ export default function Index() {
         <div className="hero-actions"><Link to="/portal" className="premium-button">{hi ? 'पोर्टल खोलें' : 'Open portal'}<ArrowRight aria-hidden="true" size={18}/></Link><a href="#journey" className="text-link">{hi ? 'अपनी यात्रा समझें' : 'Explore the journey'}<ArrowUpRight aria-hidden="true" size={17}/></a></div>
         <div className="hero-assurances"><span><ShieldCheck aria-hidden="true"/>{hi ? 'सत्यापित चिकित्सक' : 'Verified practitioners'}</span><span><Check aria-hidden="true"/>{hi ? 'अपने देखभाल रिकॉर्ड' : 'Your own care records'}</span></div>
       </div>
-      <div className="hero-garden"><BotanicalArt/><div className="garden-note"><span className="icon-tile"><Sprout aria-hidden="true"/></span><div><strong>{hi ? 'हर पड़ाव पर साथ' : 'Care, at every stage'}</strong><p>{hi ? 'तैयारी से आगे की देखभाल तक' : 'From preparation to follow-up'}</p></div></div></div>
+      <div className="hero-garden">
+        <img className="hero-still-life" src="/ayursutra-still-life-960.webp"
+          srcSet="/ayursutra-still-life-560.webp 560w, /ayursutra-still-life-960.webp 960w"
+          sizes="(max-width: 800px) 90vw, 46vw" width={960} height={1200}
+          fetchPriority="high" alt=""/><div className="garden-note"><span className="icon-tile"><Sprout aria-hidden="true"/></span><div><strong>{hi ? 'हर पड़ाव पर साथ' : 'Care, at every stage'}</strong><p>{hi ? 'तैयारी से आगे की देखभाल तक' : 'From preparation to follow-up'}</p></div></div></div>
     </section>
     <section id="care" className="care-values page-container" aria-label={hi ? 'देखभाल की सुविधाएँ' : 'Care features'}>
       {([

@@ -72,7 +72,6 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .auth-story > div { margin-top: 62px; position: relative; z-index: 1; }
 .auth-story h1 { font-family: Georgia, serif; font-size: clamp(38px, 4vw, 57px); line-height: 1.1; letter-spacing: -1.9px; margin-block: 16px 20px; white-space: pre-line; }
 .auth-story > div > p:last-child { max-width: 330px; font-size: 13px; line-height: 1.9; color: hsl(var(--ay-muted)); }
-.auth-story .botanical-art { width: min(100%, 360px); margin: -12px auto 0; flex: 1; max-height: 400px; }
 .auth-story-foot { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 10px; letter-spacing: .3px; color: hsl(var(--ay-muted)); }
 .auth-story-foot svg { width: 15px; height: 15px; }
 .premium-portal .wellness-login { width: min(100%, 540px); max-width: 540px; border: 0; border-radius: 0; margin: auto; padding: 32px 56px; background: transparent; box-shadow: none; }
@@ -108,11 +107,6 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .portal-menu a[aria-current] { background: hsl(var(--ay-green)); color: white; box-shadow: 0 4px 10px hsl(156 31% 21% / .13); }
 .portal-menu a:not([aria-current]):hover { background: hsl(var(--ay-sage)); color: hsl(var(--ay-ink)); }
 .portal-menu svg { width: 18px; height: 18px; stroke-width: 1.6; flex-shrink: 0; }
-.sidebar-note { margin-top: auto; padding: 20px 16px; border-radius: 14px; background: hsl(var(--ay-sage)); }
-.sidebar-note svg { width: 22px; height: 22px; margin-bottom: 12px; }
-.sidebar-note strong { display: block; font-family: Georgia, serif; font-size: 17px; font-weight: 400; line-height: 1.4; }
-.sidebar-note p { font-size: 10px; line-height: 1.8; margin-top: 10px; color: hsl(var(--ay-muted)); }
-.sidebar-foot { text-align: center; margin-top: 23px; font-size: 8px; letter-spacing: 1.5px; color: hsl(var(--ay-muted)); }
 .premium-portal .wellness-dashboard { max-width: 1300px; margin: 0 auto; padding-bottom: 20px; min-width: 0; }
 .premium-portal .wellness-dashboard > * + * { margin-top: 26px; }
 .premium-portal .wellness-dashboard .wellness-brandbar { min-height: 86px; border-bottom: 1px solid hsl(var(--ay-line)); margin: 0; }
@@ -122,13 +116,6 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .dashboard-heading .eyebrow { font-size: 8px; color: hsl(var(--ay-muted)); }
 .premium-portal .dashboard-heading h2 { font-family: Georgia, serif; font-size: 30px; font-weight: 400; margin-top: 4px; }
 .dashboard-heading time { display: flex; align-items: center; gap: 8px; font-size: 11px; color: hsl(var(--ay-muted)); }
-.welcome-garden { display: flex; align-items: center; position: relative; overflow: hidden; background: hsl(132 20% 90%); border: 1px solid hsl(135 16% 85%); border-radius: 18px; padding: 32px; min-height: 218px; }
-.welcome-garden > div { width: 75%; z-index: 1; }
-.welcome-garden .eyebrow { font-size: 8px; color: hsl(var(--ay-muted)); }
-.welcome-garden h1 { font-family: Georgia, serif; font-size: clamp(26px, 2.6vw, 38px); font-weight: 400; line-height: 1.2; letter-spacing: -.8px; margin-top: 10px; }
-.welcome-garden p:not(.eyebrow) { font-size: 12px; color: hsl(var(--ay-muted)); margin-top: 12px; line-height: 1.7; max-width: 400px; }
-.welcome-garden .botanical-art { position: absolute; width: 225px; height: 270px; right: -20px; bottom: -44px; opacity: .8; }
-.welcome-action { display: inline-flex; gap: 10px; align-items: center; font-size: 11px; font-weight: 600; margin-top: 20px; border-bottom: 1px solid hsl(var(--ay-green)); padding-bottom: 4px; }
 .premium-portal .wellness-dashboard #portal-overview { background: transparent; padding: 0; box-shadow: none; border: 0; }
 .premium-portal .wellness-dashboard #portal-notices, .premium-portal .wellness-dashboard #portal-workspace > * { background: white; padding: 25px; border: 1px solid hsl(var(--ay-line)); border-radius: 15px; box-shadow: 0 3px 12px hsl(156 31% 21% / .025); margin-top: 0; min-width: 0; }
 .premium-portal #portal-notices > details { padding: 0; border: 0; }
@@ -169,11 +156,6 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .stat-icon { display: grid; place-items: center; width: 32px; height: 32px; background: hsl(var(--ay-sage)); color: hsl(var(--ay-green)); border-radius: 9px; margin-bottom: 13px; }
 .stat-icon svg { width: 16px; height: 16px; }
 .summary-stat:nth-child(2n) .stat-icon { background: hsl(40 45% 92%); color: hsl(33 32% 32%); }
-.summary-chart .chart-bars { display: flex; gap: 15px; align-items: flex-end; height: 110px; padding-top: 10px; margin-bottom: 20px; }
-.chart-column { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 6px; }
-.chart-column > span { display: block; min-height: 3px; border-radius: 5px 5px 0 0; background: hsl(157 35% 38%); }
-.chart-column:nth-child(2n) > span { background: hsl(130 20% 58%); }
-.chart-column small { font-size: 10px; line-height: 1.3; color: hsl(var(--ay-muted)); }
 
 @media (min-width: 1100px) {
   .premium-portal .workspace-section form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; align-items: end; }
@@ -253,7 +235,7 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
   .premium-portal .wellness-login h2 { font-size: 34px; }
   .premium-portal.wellness-authenticated { padding: 0 16px 90px; }
   .portal-sidebar { inset: auto 8px max(8px, env(safe-area-inset-bottom)); width: auto; padding: 6px; border: 1px solid hsl(var(--ay-line)); border-radius: 16px; background: hsl(45 30% 99% / .97); backdrop-filter: blur(14px); box-shadow: 0 -3px 30px hsl(156 31% 21% / .07); }
-  .portal-sidebar > .wellness-brand, .sidebar-caption, .sidebar-note, .sidebar-foot { display: none; }
+  .portal-sidebar > .wellness-brand, .sidebar-caption { display: none; }
   .portal-menu { display: flex; justify-content: space-around; gap: 3px; }
   .portal-menu a { flex: 1; flex-direction: column; gap: 5px; padding: 8px 3px; font-size: 8px; min-height: 50px; text-align: center; line-height: 1.3; }
   .portal-menu a[href="#portal-workspace"] { display: none; }
@@ -263,22 +245,17 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
   .dashboard-heading time { font-size: 9px; margin-top: 8px; }
   .dashboard-heading time svg { display: none; }
   .premium-portal .dashboard-heading h2 { font-size: 27px; }
-  .welcome-garden { min-height: 220px; padding: 24px; }
-  .welcome-garden > div { width: 88%; }
-  .welcome-garden .botanical-art { width: 160px; right: -53px; opacity: .32; }
-  .welcome-garden h1 { font-size: 29px; }
   .premium-portal .wellness-dashboard dl { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; }
   .premium-portal .wellness-dashboard #portal-overview dl > div { min-width: 155px; flex: 0 0 155px; scroll-snap-align: start; }
   .premium-portal .wellness-dashboard #portal-workspace > *, .premium-portal .wellness-dashboard #portal-notices { padding: 18px; }
   .premium-portal .workspace-section form { padding: 14px; }
   .premium-portal input, .premium-portal select, .premium-portal textarea { font-size: 16px; }
   .session-controls { align-items: flex-start; }
-  .chart-column small { font-size: 9px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .premium-button, .premium-portal button, .portal-menu a { transition: background .18s, box-shadow .18s, transform .18s; }
   .premium-button:hover { transform: translateY(-2px); box-shadow: 0 10px 26px hsl(156 31% 21% / .17); }
-  .hero-copy, .hero-garden, .welcome-garden, #auth-form { animation: care-enter .5s both; }
+  .hero-copy, .hero-garden, #auth-form { animation: care-enter .5s both; }
   .hero-garden { animation-delay: .1s; }
   .phase-cards li:hover { transform: translateY(-4px); transition: transform .2s; }
   .botanical-art { animation: botanical-sway 9s ease-in-out infinite alternate; transform-origin: center bottom; }
@@ -319,4 +296,124 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .account-shell :focus-visible { outline: 2px solid #287059; outline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
   .account-card, .workflow-feedback { animation: care-enter .24s ease-out both; }
+}
+
+/* Shared workspace surfaces */
+.premium-portal.wellness-authenticated { background: #f1f4ee; }
+.portal-sidebar { background: #15372d; border-right-color: #15372d; }
+.portal-sidebar .wellness-brand, .portal-sidebar .wellness-brand small { color: #f8f6ed; }
+.portal-sidebar .wellness-brand-icon { color: #12392d; background: #cfe7c8; }
+.portal-sidebar .sidebar-caption { color: #b3cbbf; }
+.portal-menu a { color: #dcebe2; font-size: 13px; }
+.portal-menu a[aria-current] { background: #d8ecce; color: #16392e; box-shadow: none; }
+.portal-menu a:not([aria-current]):hover { background: #255143; color: #fff; }
+.portal-menu a:focus-visible { outline: 2px solid #8ac9a8; outline-offset: 3px; }
+.premium-portal .wellness-dashboard .wellness-brandbar { min-height: 68px; }
+.premium-portal .dashboard-heading h2 { margin: 0; font-size: clamp(24px, 4vw, 33px); }
+.premium-portal .dashboard-heading .eyebrow { display: none; }
+
+.workspace-hub { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; }
+.workspace-intro {
+  padding: clamp(20px, 3vw, 34px);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 95% 10%, #356851, transparent 72%), #173f33;
+  color: #fbfaef;
+}
+.role-doctor .workspace-intro { background: radial-gradient(ellipse at 95% 10%, #3e6c61, transparent 72%), #17423d; }
+.role-admin .workspace-intro { background: radial-gradient(ellipse at 95% 10%, #6b6a46, transparent 72%), #303b2d; }
+.workspace-intro-icon { display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid #ffffff55; border-radius: 12px; background: #ffffff18; }
+.workspace-intro-icon svg { width: 21px; }
+.workspace-intro h1 { font: 400 clamp(25px, 3vw, 38px)/1.16 Georgia, serif; letter-spacing: -.03em; margin: 16px 0; }
+.workspace-primary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; border-radius: 9px; background: #e7f1d9; color: #173a2d; font-size: 13px; font-weight: 700; }
+.workspace-quick { min-width: 0; background: #fffefa; border: 1px solid #d9e5d9; padding: 16px; border-radius: 20px; }
+.workspace-quick h2 { margin: 2px 3px 6px; color: #405b4d; font-size: 13px; font-weight: 650; }
+.workspace-quick a { display: grid; grid-template-columns: auto 1fr auto; min-height: 52px; align-items: center; gap: 10px; border-radius: 10px; padding: 5px 8px; color: #193e30; font-size: 13px; }
+.workspace-quick a + a { border-top: 1px solid #e8eee5; }
+.workspace-quick a:hover { background: #edf5ea; }
+.quick-icon { display: grid; place-items: center; background: #e5f0e4; border-radius: 10px; width: 34px; height: 34px; }
+.dashboard-metrics .summary-stat { box-shadow: 0 4px 16px #163a2310; }
+.metric-chart { display: grid; gap: 11px; padding: 0; list-style: none; }
+.metric-chart li { display: grid; grid-template-columns: minmax(6.2rem, .8fr) minmax(2.8rem, 2fr) auto; align-items: center; gap: 10px; color: #315443; font-size: 12px; }
+.metric-track { height: 8px; overflow: hidden; background: #edf3ea; border-radius: 7px; }
+.metric-track > span { display: block; height: 100%; border-radius: inherit; background: #4e856a; transform-origin: left; }
+.metric-chart strong { min-width: 1.5ch; text-align: right; }
+.panel-loading > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding-block: 6px; }
+.panel-loading i { display: block; min-height: 64px; background: #e0ebe1; border-radius: 11px; }
+#auth-form { background: #fffefa; border-radius: 20px; padding: clamp(16px, 3vw, 28px); box-shadow: 0 12px 35px #163a2310; border: 1px solid #e1e9df; }
+.workflow-empty { display: flex; align-items: center; gap: 9px; padding: 13px; background: #eff4ec; color: #365345; border-radius: 10px; }
+.workflow-empty svg { width: 19px; flex: none; }
+.visit-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.visit-heading h3 { font-weight: 700; overflow-wrap: anywhere; }
+.visit-heading time { font-variant-numeric: tabular-nums; }
+.visit-heading div p { display: flex; align-items: center; gap: 6px; color: #496457; }
+.visit-heading p.visit-status { background: #e6ede4; color: #2d4f41; border-radius: 20px; padding: 2px 10px; flex: none; }
+.visit-heading p[data-status="REQUESTED"] { color: #694719; background: #fcf0d5; }
+.visit-heading p[data-status="CONFIRMED"] { color: #245037; background: #e1f0db; }
+.segmented-controls { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; width: fit-content; background: #edf4ec; border: 1px solid #d9e5d9; border-radius: 10px; }
+.appointment-workspace .segmented-controls button { background: transparent; border-radius: 7px; }
+.appointment-workspace .segmented-controls button[aria-pressed="true"] { background: #215540; color: #fff; }
+.premium-portal .workspace-section .care-plan { border-inline-start: 3px solid #578965; }
+.therapy-scheduler { padding: 13px; background: #edf4ec; border-radius: 12px; }
+.clinical-record { background: #f1f5ef; border: 1px solid #dbe7dc; padding: 12px; border-radius: 10px; }
+.premium-portal .session-controls { background: #fffefa; border: 1px solid #d9e5d9; border-radius: 15px; padding: 16px; }
+.premium-portal .password-field button { width: 44px; height: 42px; right: 1px; top: 1px; }
+
+@media (max-width: 800px) {
+  .portal-sidebar { background: #15372d; border-color: #315b4b; }
+  .portal-menu a { font-size: 10px; }
+}
+@media (max-width: 640px) {
+  .workspace-hub { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .workspace-intro { padding: 19px; }
+  .workspace-intro h1 { margin: 10px 0; }
+  .workspace-intro-icon { display: none; }
+  .workspace-quick { padding: 10px; }
+  .workspace-quick a { min-height: 44px; }
+  .premium-portal .workspace-section input, .premium-portal .workspace-section select { width: 100%; }
+  .portal-menu a { font-size: 9px; }
+  .metric-chart li { font-size: 11px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-hub, .care-plan { animation: care-enter .24s ease-out both; }
+  .panel-loading i { animation: waiting-panel 1.5s ease-in-out infinite alternate; }
+  .metric-track > span { animation: metric-fill .4s ease-out both; }
+  .workspace-quick a, .workspace-primary { transition: background-color .16s, box-shadow .16s; }
+  .workspace-primary:hover { box-shadow: 0 0 0 3px #ffffff42; }
+  @keyframes waiting-panel { to { opacity: .55; } }
+  @keyframes metric-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}
+
+.hero-garden {
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 46% 46% 18px 18px / 32% 32% 18px 18px;
+  background: #193325;
+  box-shadow: 0 24px 44px #23362727;
+}
+.hero-still-life { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; object-position: center 70%; }
+.hero-garden .garden-note { left: 18px; bottom: 16px; z-index: 1; color: #16372b; }
+.premium-landing .care-values { gap: clamp(14px, 3vw, 40px); }
+.premium-landing .care-values article { background: #fffefa; border: 1px solid #dce5d7; border-radius: 14px; padding: clamp(16px, 3vw, 27px); }
+.auth-story::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #e2ebdc 0%, #e2ebdc 35%, #e2ebdc6b 100%), url('/ayursutra-still-life-560.webp') center bottom / cover;
+  pointer-events: none;
+}
+.auth-story > * { z-index: 1; }
+.auth-story .auth-story-foot { align-self: flex-start; margin-top: auto; padding: 10px 13px; background: #f0f5e9; border-radius: 10px; color: #214938; }
+@media (max-width: 640px) {
+  .hero-garden { min-height: 330px; border-radius: 36% 36% 16px 16px / 26% 26% 16px 16px; }
+  .hero-garden .garden-note { left: 12px; bottom: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .care-values article, .phase-cards li {
+      animation: section-enter linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+    @keyframes section-enter { from { transform: translateY(10px); } to { transform: translateY(0); } }
+  }
 }

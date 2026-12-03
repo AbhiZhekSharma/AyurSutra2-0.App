@@ -90,3 +90,7 @@ Local management, a complete DEVELOPER_HANDBOOK.md, checksum verification, depen
 ### Current release gates
 
 Local production packaging, restricted database permissions, deliberate database outage recovery and synthetic archive restoration have passed. Hosted CI awaits push authorization. Production account delivery requires an approved sender and platform credentials. Consent, retention, accessibility, security and clinical language reviews require the responsible owners. Monitoring alerts, encrypted off-device backup storage and scheduled recovery exercises depend on the production environment.
+
+### Product workflow refinement
+
+The living requirements audit records the running-browser review and the role-workspace redesign. Continue to verify participant, staff and administrator workflows with synthetic records. The encrypted backup handoff has been exercised locally. Production storage and key custody, hosted CI, approved email configuration and policy decisions remain release gates.

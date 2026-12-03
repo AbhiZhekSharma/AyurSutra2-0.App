@@ -1,9 +1,12 @@
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { apiFetch } from '@/lib/api';
+import { CalendarDays, Clock3 } from 'lucide-react';
+import LoadingPanel from '@/components/LoadingPanel';
+import { useLanguage } from '@/lib/language';
 
 type Slot = { startsAt: string; endsAt: string };
-type Appointment = Slot & { id: string; doctorId: string; status: string; closureKind: string | null; closureReason: string | null; treatmentPlan?: { id: string } | null };
+type Appointment = Slot & { id: string; doctorId: string; counterpartName: string | null; status: string; closureKind: string | null; closureReason: string | null; treatmentPlan?: { id: string } | null };
 type Doctor = { id: string; doctorProfile: { displayName: string; specializations: string[] } | null };
 type Closure = 'CANCELLED' | 'REJECTED';
 const activeStatuses = ['REQUESTED', 'CONFIRMED'];
@@ -85,6 +88,8 @@ function SlotPicker({ doctorId, appointmentId, busy, onSubmit }: {
 
 export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
   const copy = useWorkflowCopy();
+  const hi = useLanguage() === 'hi';
+  const [filter, setFilter] = useState<'all' | 'upcoming' | 'history'>('all');
   const [rows, setRows] = useState<Appointment[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [doctorId, setDoctor] = useState('');
@@ -127,10 +132,15 @@ export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
     }
   }
 
+  const visibleRows = rows.filter(appointment => {
+    const upcoming = activeStatuses.includes(appointment.status) && Date.parse(appointment.endsAt) > Date.now();
+    return filter === 'all' || (filter === 'upcoming' ? upcoming : !upcoming);
+  });
+
   return (
-    <section className="space-y-4" aria-busy={loading || busy}>
+    <section className="space-y-4 appointment-workspace" aria-busy={loading || busy}>
       <h2 className="text-xl font-semibold">{copy("Appointments")}</h2>
-      {loading && <p role="status">{copy("Loading appointments…")}</p>}
+      {loading && <LoadingPanel label={copy('Loading appointments…')}/>}
       {loadFailed && <div className="workflow-feedback is-error" role="alert">
         {copy('Unable to load appointments.')} <button type="button" className="underline" onClick={() => {
           setLoadFailed(false);
@@ -150,11 +160,19 @@ export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
           {doctorId && <SlotPicker key={doctorId} doctorId={doctorId} busy={busy} onSubmit={(slot) => act('', { doctorId, ...slot })}/>}
         </div>
       )}
-      {!loading && !loadFailed && rows.length === 0 && <p>{copy("No appointments to display.")}</p>}
-      {rows.map((appointment) => (
+      {!loading && !loadFailed && rows.length > 0 && <div className="segmented-controls" role="group" aria-label={hi ? 'अपॉइंटमेंट फ़िल्टर' : 'Appointment filter'}>
+        {(['all', 'upcoming', 'history'] as const).map(value => <button key={value} type="button" aria-pressed={filter === value}
+          onClick={() => setFilter(value)}>{hi ? { all: 'सभी', upcoming: 'आगामी', history: 'इतिहास' }[value] :
+          { all: 'All visits', upcoming: 'Upcoming', history: 'History' }[value]}</button>)}
+      </div>}
+      {!loading && !loadFailed && visibleRows.length === 0 && <div className="workflow-empty"><CalendarDays aria-hidden="true"/><p>{copy('No appointments to display.')}</p></div>}
+      {visibleRows.map((appointment) => (
         <article key={appointment.id} className="space-y-2 rounded border p-3">
-          <p>{dateLabel(appointment.startsAt)}</p>
-          <p className="capitalize">{copy((appointment.closureKind ?? appointment.status).toLowerCase())}</p>
+          <div className="visit-heading">
+            <div><h3>{appointment.counterpartName ?? (hi ? 'परामर्श' : 'Consultation')}</h3>
+              <p><Clock3 size={14} aria-hidden="true"/><time dateTime={appointment.startsAt}>{dateLabel(appointment.startsAt)}</time></p></div>
+            <p className="visit-status capitalize" data-status={appointment.status}>{copy((appointment.closureKind ?? appointment.status).toLowerCase())}</p>
+          </div>
           {appointment.closureReason && <p className="break-words">{appointment.closureReason}</p>}
           {activeStatuses.includes(appointment.status) && (
             <div className="flex flex-wrap gap-3">

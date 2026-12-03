@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiChangeEvent, apiFetch } from '@/lib/api';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useLanguage } from '@/lib/language';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import LoadingPanel from './LoadingPanel';
 import { RefreshCw, Activity, Building2, CalendarDays, CheckCheck } from 'lucide-react';
 
 const hindiLabels: Record<string, string> = {
@@ -29,6 +29,7 @@ export default function DashboardSummary() {
   const [summary, setSummary] = useState<Summary>();
   const [message, setMessage] = useState('');
   const [version, setVersion] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const refresh = () => setVersion((previous) => previous + 1);
@@ -38,11 +39,13 @@ export default function DashboardSummary() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     apiFetch('/api/v1/dashboard/summary').then(async (response) => {
       if (!response.ok) throw new Error();
       const payload: Summary = await response.json();
       if (active) { setSummary(payload); setMessage(''); }
-    }).catch(() => { if (active) setMessage('Unable to load the dashboard summary.'); });
+    }).catch(() => { if (active) setMessage('Unable to load the dashboard summary.'); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [version]);
 
@@ -56,22 +59,31 @@ export default function DashboardSummary() {
     ['Total milestones', summary.milestoneCount],
   ];
 
-  return <section className="space-y-3" aria-labelledby="overview-heading">
+  const chart = counts.slice(0, 4);
+  const maximum = Math.max(1, ...chart.map(([, value]) => value));
+
+  return <section className="dashboard-metrics space-y-3" aria-busy={loading} aria-labelledby="overview-heading">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 id="overview-heading" className="text-lg font-semibold">{hindi ? 'सारांश' : 'Overview'}</h3>
-      <button type="button" className="summary-refresh" onClick={() => setVersion((value) => value + 1)}><RefreshCw aria-hidden="true" size={13}/>{hindi ? 'सारांश फिर से लोड करें' : 'Refresh overview'}</button>
+      <button type="button" className="summary-refresh" disabled={loading} onClick={() => setVersion((value) => value + 1)}><RefreshCw aria-hidden="true" size={13}/>{hindi ? 'सारांश फिर से लोड करें' : 'Refresh overview'}</button>
     </div>
-    {!summary && !message && <p role="status">{hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}</p>}
-    {message && <p role="alert">{hindi ? 'सारांश लोड नहीं हो सका।' : message}</p>}
+    {!summary && !message && <LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>}
+    {message && <p className="workflow-feedback is-error" role="alert">{hindi ? 'सारांश लोड नहीं हो सका।' : message}</p>}
     {summary?.role === 'DOCTOR' && summary.verificationPending && <p>{hindi ? 'सत्यापन के बाद सारांश उपलब्ध होगा।' : 'Practice overview will be available after verification.'}</p>}
     {counts.length > 0 && <dl className="summary-stats grid grid-cols-2 gap-2 sm:grid-cols-3" tabIndex={narrow ? 0 : undefined} aria-labelledby="overview-heading">
       {counts.map(([label, count], index) => <div key={label} className="summary-stat rounded-lg border border-emerald-100 bg-emerald-50 p-3 text-emerald-950">
         <dt className="text-sm"><span className="stat-icon">{[<CalendarDays key="a"/>,<CheckCheck key="b"/>,<Activity key="c"/>,<Building2 key="d"/>][index % 4]}</span>{hindi ? hindiLabels[label] ?? label : label}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{count.toLocaleString(language)}</dd>
       </div>)}
     </dl>}
-    {counts.length > 0 && <figure className="summary-chart"><figcaption>{summary?.role === 'ADMIN' ? (hindi ? 'क्लिनिक संचालन' : 'Clinic at a glance') : (hindi ? 'अपॉइंटमेंट गतिविधि' : 'Appointment activity')}</figcaption>
-      {counts.slice(0,4).some(([, count]) => count > 0) ? <div style={{ width: '100%', height: 175, minWidth: 0 }} aria-hidden="true"><ResponsiveContainer width="100%" height="100%"><BarChart data={counts.slice(0,4).map(([name,value],index) => ({ name: String(index+1), value, label: hindi ? hindiLabels[name] ?? name : name }))} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}><XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#52685d' }}/><YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 10, fill: '#52685d' }}/><Tooltip labelFormatter={(_, data) => data?.[0]?.payload?.label ?? ''} formatter={(value: number) => [value, hindi ? 'संख्या' : 'Count']}/><Bar dataKey="value" fill="#42765c" radius={[5,5,0,0]} maxBarSize={50} isAnimationActive={false}/></BarChart></ResponsiveContainer></div> : <p>{hindi ? 'गतिविधि होने पर आपका चार्ट यहाँ दिखेगा।' : 'Your activity will appear here as care gets underway.'}</p>}
-      <p>{hindi ? 'चार्ट ऊपर दी गई पहली चार संख्याओं को दिखाता है। यह उपचार के असर का माप नहीं है।' : 'Shows the first four counts above, in order. Completion counts do not measure treatment effectiveness.'}</p>
+    {chart.length > 0 && <figure className="summary-chart">
+      <figcaption>{summary?.role === 'ADMIN' ? (hindi ? 'क्लिनिक संचालन' : 'Clinic at a glance') : (hindi ? 'अपॉइंटमेंट गतिविधि' : 'Appointment activity')}</figcaption>
+      {chart.some(([, count]) => count > 0) ? <ul className="metric-chart" aria-hidden="true">
+        {chart.map(([label, count]) => <li key={label}>
+          <span>{hindi ? hindiLabels[label] ?? label : label}</span>
+          <div className="metric-track"><span style={{ width: (count / maximum * 100) + '%' }}/></div>
+          <strong>{count.toLocaleString(language)}</strong>
+        </li>)}
+      </ul> : <p>{hindi ? 'अभी कोई गतिविधि दर्ज नहीं है।' : 'No activity has been recorded yet.'}</p>}
     </figure>}
   </section>;
 }

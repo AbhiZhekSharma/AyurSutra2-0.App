@@ -301,3 +301,7 @@ Run recovery with the appropriate database credentials. Verify the migration his
 ### Consent and retention design choices
 
 Once policy is approved, version notices independently of application releases and record the exact version presented and any required acknowledgment. If the approved workflow calls for consent by purpose, record grant and withdrawal events independently for each purpose. Keep these records separate from authentication and clinical content. A retention job should take its schedules and hold rules from approved configuration and support a dry run. Acknowledgment wording, applicable purposes, retention periods, withdrawal effects and deletion exceptions require owner decisions before implementation.
+
+### Dashboard navigation and consultation cards
+
+WorkspaceWelcome defines shortcuts by role and verification status. Sidebar and shortcut anchors remain ordinary links with controlled focus and disclosure handling in Portal. The consultation list adds counterpartName to its existing response. It is a display name scoped to the authenticated visit participant. Upcoming and History are views over the same loaded records, and keep the existing bounded-list behavior.

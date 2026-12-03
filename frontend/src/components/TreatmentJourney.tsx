@@ -1,5 +1,6 @@
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { useEffect, useState, type FormEvent } from 'react';
+import LoadingPanel from './LoadingPanel';
 import { apiFetch } from '@/lib/api';
 import TherapyScheduler from './TherapyScheduler';
 import { useLanguage } from '@/lib/language';
@@ -18,7 +19,7 @@ type Plan = {
   observations: { id: string; title: string; narrative: string; createdAt: string }[];
   prescriptions: { id: string; medication: string; dose: string; instructions: string; createdAt: string }[];
 };
-type Appointment = { id: string; startsAt: string; status: string };
+type Appointment = { id: string; startsAt: string; status: string; counterpartName: string | null };
 
 async function request<Result>(path: Path, body?: unknown): Promise<Result> {
   const response = await apiFetch(path, body);
@@ -79,22 +80,22 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
   const field = 'block w-full rounded border p-2';
 
   return (
-    <section className="space-y-4 border-t pt-4">
+    <section className="care-workspace space-y-4">
       <h2 className="text-xl font-semibold">{copy("Treatment journey")}</h2>
       {message ? <p className={'workflow-feedback ' + (failed ? 'is-error' : '')} role={failed ? 'alert' : 'status'}>{copy(message)}</p> :
-        !plans && <p role="status">{copy('Loading treatment plans…')}</p>}
+        !plans && <LoadingPanel label={copy('Loading treatment plans…')}/>}
       <button type="button" className="underline" onClick={() => { setMessage(''); setFailed(false); setVersion((previous) => previous + 1); }}>{copy("Refresh treatment journey")}</button>
       {plans?.length === 0 && <p>{copy("No treatment plans yet.")}</p>}
       {role === 'DOCTOR' && eligible.length > 0 && (
         <form className="space-y-2" onSubmit={submit('/api/v1/care')}>
-          <label className="block">{copy("Appointment")}<select className={field} name="appointmentId" required><option value="">{copy("Choose appointment")}</option>{eligible.map((visit) => <option key={visit.id} value={visit.id}>{new Date(visit.startsAt).toLocaleString()} · {visit.id.slice(0, 8)}</option>)}</select></label>
+          <label className="block">{copy("Appointment")}<select className={field} name="appointmentId" required><option value="">{copy("Choose appointment")}</option>{eligible.map((visit) => <option key={visit.id} value={visit.id}>{new Date(visit.startsAt).toLocaleString(language)} · {visit.counterpartName ?? visit.id.slice(0, 8)}</option>)}</select></label>
           <label className="block">{copy("Plan title")}<input className={field} name="title" required maxLength={160}/></label>
           <button className="rounded border p-2" disabled={busy}>{copy("Create plan")}</button>
         </form>
       )}
       {plans?.map((plan) => {
         const writable = ['CONFIRMED', 'COMPLETED'].includes(plan.appointment.status);
-        return <article key={plan.id} className="space-y-3 rounded border p-3">
+        return <article key={plan.id} className="care-plan space-y-3 rounded border p-3">
           <h3 className="font-semibold">{plan.title}</h3>
           {plan.milestones.length > 0 && <progress className="wellness-progress" value={plan.milestones.filter((milestone) => milestone.completedAt).length} max={plan.milestones.length} aria-label={copy('Treatment journey')}/>}
           <p>{language === 'hi'
@@ -111,7 +112,7 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
               </>}
             </div>)}
             {plan.milestones.filter((milestone) => milestone.phase === phase).map((milestone) => <div key={milestone.id}>
-              <p className="break-words">{milestone.title} · {copy(milestone.completedAt ? 'Completed' : 'Pending')}</p>
+              <p className="clinical-record break-words">{milestone.title} · {copy(milestone.completedAt ? 'Completed' : 'Pending')}</p>
               {role === 'DOCTOR' && writable && !milestone.completedAt && <button type="button" className="underline" disabled={busy} onClick={() => void save(`/api/v1/care/${plan.id}/milestones/${milestone.id}/complete`, {})}>{copy("Mark complete")}</button>}
             </div>)}
           </section>)}
@@ -134,13 +135,13 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
             <summary className="cursor-pointer font-medium">{copy("Shared clinical records and prescriptions")}</summary>
             <h4 className="font-medium">{copy("Observations")}</h4>
             {plan.observations.length === 0 && <p>{copy("No shared observations yet.")}</p>}
-            {plan.observations.map((record) => <div key={record.id} className="break-words">
+            {plan.observations.map((record) => <div key={record.id} className="clinical-record break-words">
               <p className="font-medium">{record.title}</p><p className="whitespace-pre-wrap">{record.narrative}</p>
               <p>{new Date(record.createdAt).toLocaleDateString()}</p>
             </div>)}
             <h4 className="font-medium">{copy("Prescriptions")}</h4>
             {plan.prescriptions.length === 0 && <p>{copy("No prescriptions yet.")}</p>}
-            {plan.prescriptions.map((record) => <div key={record.id} className="break-words">
+            {plan.prescriptions.map((record) => <div key={record.id} className="clinical-record break-words">
               <p className="font-medium">{record.medication}</p><p>{copy('Dose')}: {record.dose}</p>
               <p className="whitespace-pre-wrap">{record.instructions}</p><p>{new Date(record.createdAt).toLocaleDateString()}</p>
               {role === 'PATIENT' && <form className="space-y-2" onSubmit={async (event) => {

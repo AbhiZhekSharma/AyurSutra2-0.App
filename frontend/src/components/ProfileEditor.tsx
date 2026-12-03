@@ -1,5 +1,6 @@
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { useEffect, useState, type FormEvent } from 'react';
+import LoadingPanel from './LoadingPanel';
 import { apiFetch } from '@/lib/api';
 
 type PatientProfile = { displayName: string; timeZone: string; phone: string | null };
@@ -32,6 +33,7 @@ export default function ProfileEditor({ role }: { role: 'PATIENT' | 'DOCTOR' }) 
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
   const path = role === 'PATIENT' ? '/api/v1/profiles/patient' : '/api/v1/profiles/doctor';
   const patient = profile && 'timeZone' in profile ? profile : null;
   const doctor = profile && 'consultationMinutes' in profile ? profile : null;
@@ -70,6 +72,7 @@ export default function ProfileEditor({ role }: { role: 'PATIENT' | 'DOCTOR' }) 
     };
     setBusy(true);
     setMessage('');
+    setSaveFailed(false);
     try {
       const response = await apiFetch(path, body, 'PUT');
       if (response.status === 400) throw new Error('Check the profile fields and try again.');
@@ -77,6 +80,7 @@ export default function ProfileEditor({ role }: { role: 'PATIENT' | 'DOCTOR' }) 
       setProfile(await response.json());
       setMessage('Profile saved.');
     } catch (error) {
+      setSaveFailed(true);
       setMessage((error as Error).message);
     } finally {
       setBusy(false);
@@ -86,7 +90,7 @@ export default function ProfileEditor({ role }: { role: 'PATIENT' | 'DOCTOR' }) 
   return (
     <details className="space-y-3 rounded border p-3">
       <summary className="cursor-pointer font-semibold">{copy("My profile")}</summary>
-      {state === 'loading' && <p role="status">{copy("Loading profile…")}</p>}
+      {state === 'loading' && <LoadingPanel label={copy('Loading profile…')}/>}
       {state === 'failed' && <button type="button" className="underline" onClick={() => { setState('loading'); setAttempt(attempt + 1); }}>{copy("Retry loading profile")}</button>}
       {state === 'ready' && (
         <form className="space-y-3" onSubmit={save}>
@@ -128,7 +132,7 @@ export default function ProfileEditor({ role }: { role: 'PATIENT' | 'DOCTOR' }) 
             </>
           )}
           <button disabled={busy} className="rounded bg-emerald-700 p-2 text-white">{copy(busy ? 'Saving…' : 'Save profile')}</button>
-          {message && <p role="status">{copy(message)}</p>}
+          {message && <p className={'workflow-feedback' + (saveFailed ? ' is-error' : '')} role={saveFailed ? 'alert' : 'status'}>{copy(message)}</p>}
         </form>
       )}
     </details>
