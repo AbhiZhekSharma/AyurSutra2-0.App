@@ -57,6 +57,7 @@ model User {
   passwordHash String
   role Role @default(PATIENT)
   active Boolean @default(true)
+  emailVerifiedAt DateTime? @db.Timestamptz(3)
   verifiedAt DateTime? @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   patientAppointments Appointment[] @relation("Patient")

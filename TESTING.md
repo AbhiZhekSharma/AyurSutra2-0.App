@@ -108,3 +108,7 @@ Through the running NestJS HTTP API, the administrator signed in and invited a s
 ## Password recovery, 2026-12-03
 
 All 23 PostgreSQL integration checks passed. Synthetic requests covered replacement, expiry, replay, two simultaneous confirmations, rate limits, old and new passwords, and two revoked sessions. Installed Chrome requested a message, opened its link twice before submission, changed the password and signed in. Corrected same-page fragment handling, a colliding browser fixture address and the accessibility scan timing during entrance animations. The full browser journey then passed. Backup verification also passed against a separate restored database after the migration.
+
+## Email verification, 2026-12-03
+
+All 24 PostgreSQL integration checks passed against ayursutra_test. Coverage includes changed email, wrong purpose, replacement, expiry, replay, throttling, concurrent submissions with exactly one winner, persistent confirmation on subsequent login and continued restrictions on an unapproved doctor. Installed Chrome exercised request, resend, stale-link recovery, opening without consumption, explicit Hindi confirmation and status after reopening the portal. Chrome also checked that password reset ended an existing browser session and rejected the old password before accepting the new one. The complete portal browser journey passed.

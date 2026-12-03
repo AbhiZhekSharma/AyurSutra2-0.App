@@ -19,7 +19,8 @@ const App = () => (
       <BrowserRouter>
         <Suspense fallback={<main className="min-h-screen grid place-items-center" role="status">Loading AyurSutra…</main>}><Routes>
           <Route path="/" element={<Index />} />
-          <Route path="/account/reset" element={<AccountLink />} />
+          <Route path="/account/reset" element={<AccountLink key="reset" purpose="reset" />} />
+          <Route path="/account/verify" element={<AccountLink key="verify" purpose="verify" />} />
           <Route path="/portal" element={<Portal />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

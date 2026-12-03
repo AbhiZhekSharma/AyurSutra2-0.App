@@ -21,10 +21,12 @@ export class IssueInvitationDto extends EmailDto {
   role!: 'DOCTOR' | 'ADMIN';
 }
 
-export class PasswordLinkDto {
+export class LinkTokenDto {
   @Matches(/^[a-f0-9]{64}$/)
   token!: string;
+}
 
+export class PasswordLinkDto extends LinkTokenDto {
   @IsString()
   @Length(12, 128)
   password!: string;

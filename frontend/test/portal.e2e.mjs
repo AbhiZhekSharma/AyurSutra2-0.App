@@ -1,4 +1,4 @@
-import { checkReset } from './account-links.mjs';
+import { checkReset, checkVerification } from './account-links.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -120,7 +120,10 @@ try {
   const { Patient: patient, Doctor: doctor, Admin: admin, Mobile: mobile } = pages;
   const passwordHash = await hashPassword(password);
   const makeUser = (role) => db.user.create({ data: { email: `browser-${role.toLowerCase()}-${runId}@example.test`, role, passwordHash } });
-  await checkReset(browser, origin, await makeUser('PATIENT'), randomUUID());
+  const mailboxUser = await makeUser('PATIENT');
+  const resetPassword = randomUUID();
+  await checkReset(browser, origin, mailboxUser, password, resetPassword);
+  await checkVerification(browser, origin, mailboxUser, resetPassword);
   const adminRecord = await makeUser('ADMIN');
   const doctorRecord = await makeUser('DOCTOR');
   const patientEmail = `browser-registration-${runId}@example.test`;

@@ -125,3 +125,7 @@ Both independent launches passed. Installed Chrome rendered both loopback addres
 ## Password recovery, 2026-12-03
 
 Implemented and verified English/Hindi password recovery with local email pickup, single-use links and session revocation. Backend and frontend builds, frontend type check, lint, 23 database integration checks and the Chrome journey passed.
+
+## Email verification, 2026-12-03
+
+Implemented English/Hindi email confirmation and resend using the local pickup inbox. Existing accounts retain access. Doctor credential approval remains independent. Both forward migrations applied to the development and isolated test databases. Prisma validation, builds, frontend type check, lint, 24 integration checks and the full Chrome suite passed. Production email delivery and future access policy remain open.

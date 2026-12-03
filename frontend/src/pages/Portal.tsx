@@ -14,7 +14,7 @@ import { useLanguage } from '@/lib/language';
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import BotanicalArt from '@/components/BotanicalArt';
 import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, ArrowUpRight, Eye, EyeOff, LockKeyhole, Settings2 } from 'lucide-react';
-type User = {id: string; email: string; role: 'PATIENT' | 'DOCTOR' | 'ADMIN'; verifiedAt: string | null};
+type User = {id: string; email: string; role: 'PATIENT' | 'DOCTOR' | 'ADMIN'; verifiedAt: string | null; emailVerifiedAt: string | null};
 const portalName = { PATIENT: 'Patient', DOCTOR: 'Doctor', ADMIN: 'Admin' };
 const formTitle = { login: 'Sign in', register: 'Create patient account', invite: 'Accept invitation' };
 const hindiFormTitle = { login: 'साइन इन करें', register: 'रोगी खाता बनाएँ', invite: 'आमंत्रण स्वीकार करें' };
@@ -153,6 +153,8 @@ export default function Portal() {
             )}
             </div>
             <div id="portal-account" className="session-controls"><div className="account-identity"><span className="account-avatar"><UserRound aria-hidden="true"/></span><div><strong>{hindi ? 'आपका खाता' : 'Your account'}</strong><p>{user.email}</p></div></div><div className="flex flex-wrap gap-4">
+              {user.emailVerifiedAt ? <span>{hindi ? 'ईमेल सत्यापित है' : 'Email verified'}</span> :
+                <a href="/account/verify" className="underline">{hindi ? 'ईमेल सत्यापित करें' : 'Verify email'}</a>}
               <button className="underline" disabled={busy} onClick={() => signOut('logout')}>{hindi ? 'साइन आउट करें' : 'Sign out'}</button>
               <button className="underline" disabled={busy} onClick={() => signOut('logout-all')}>{hindi ? 'सभी उपकरणों से साइन आउट करें' : 'Sign out on all devices'}</button>
             </div></div>
@@ -182,6 +184,7 @@ export default function Portal() {
             <button disabled={busy} className="bg-emerald-700 text-white rounded p-3 w-full">{busy ? (hindi ? 'कृपया प्रतीक्षा करें…' : 'Please wait…') : hindi ? hindiFormTitle[mode] : formTitle[mode]}</button>
             {mode === 'login' ? (
               <div className="flex flex-wrap gap-4">
+                <a href="/account/verify" className="underline">{hindi ? 'सत्यापन लिंक प्राप्त करें' : 'Get a verification link'}</a>
                 <a href="/account/reset" className="underline">{hindi ? 'पासवर्ड भूल गए?' : 'Forgot password?'}</a>
                 <button disabled={busy} type="button" className="underline" onClick={() => changeMode('register')}>{hindi ? 'रोगी खाता बनाएँ' : 'Create patient account'}</button>
                 <button disabled={busy} type="button" className="underline" onClick={() => changeMode('invite')}>{hindi ? 'मेरे पास आमंत्रण है' : 'I have an invitation'}</button>

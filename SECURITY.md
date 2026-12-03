@@ -45,7 +45,7 @@ This document defines AyurSutra 2.0's security requirements, source observations
 ### Remaining Security and Release Work
 1. **Rate Limiting & Brute-Force Protection**: Add booking throughput limits and verify per-client controls at the production reverse proxy before public exposure.
 2. **Account Lifecycle**:
-   - Production email delivery and email verification workflows.
+   - Production email delivery and a product decision on which actions require verified email.
 3. **Database Concurrency & Integrity**: Shared consultation/therapy exclusions are implemented and tested. Preserve them in future additive migrations and verify production database roles cannot disable constraints.
 4. **Audit Logging**: Clinical record reads are audited. Deployment-level audit retention and restricted database permissions still require independent review.
 5. **File Uploads (Future)**: If medical document uploads are added later, enforce strict MIME/magic-byte validation, size caps, randomized storage keys, private object storage, and malware scanning.
@@ -82,3 +82,5 @@ The Phase 3 audits historically reported four high backend and fifteen frontend 
 - A private local pg_dump was restored into a separately named database. Fifteen table counts, migration history and the audit mutation trigger were verified. Neither the source database nor its volume was reset.
 - A bounded source scan checked private-key and API-key patterns without printing matched values. It does not replace an independent secret/security audit.
 - Practitioner rescheduling requires a verified assigned doctor and the existing transaction/exclusion rules; it audits the action and notifies the patient. Admin lifecycle controls use the existing session-revoking API.
+
+Email verification binds the purpose-specific digest to an active user ID and the current normalized email. Resending replaces the previous link. Link opening is read-only until explicit form submission. Confirmation persists only emailVerifiedAt. Login and current access remain available to existing accounts. Practitioner approval remains admin-controlled. Product policy on future email verification gates is open.

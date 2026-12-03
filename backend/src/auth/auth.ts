@@ -36,7 +36,7 @@ const options = {
   sameSite: 'strict' as const,
   path: '/',
 };
-export const publicUser = { id: true, email: true, role: true, verifiedAt: true } as const;
+export const publicUser = { id: true, email: true, role: true, verifiedAt: true, emailVerifiedAt: true } as const;
 
 export function parseCredentials(body: unknown) {
   if (!body || typeof body !== 'object') throw new BadRequestException('Invalid credentials');
@@ -126,7 +126,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     });
     return {
       token,
-      user: { id: user.id, email: user.email, role: user.role, verifiedAt: user.verifiedAt },
+      user: { id: user.id, email: user.email, role: user.role, verifiedAt: user.verifiedAt, emailVerifiedAt: user.emailVerifiedAt },
     };
   }
 

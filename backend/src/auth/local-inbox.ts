@@ -18,8 +18,11 @@ export async function prepareInbox() {
   return origin;
 }
 
-export async function deliverLink(email: string, subject: string, link: string) {
+export async function deliverLink(email: string, purpose: 'reset' | 'verify', link: string) {
+  const subject = purpose === 'reset' ? 'Reset your AyurSutra password' : 'Verify your AyurSutra email';
+  const hindi = purpose === 'reset' ? 'अपना आयुरसूत्र पासवर्ड रीसेट करें।' : 'अपना आयुरसूत्र ईमेल सत्यापित करें।';
   const message = ['From: AyurSutra <local@ayursutra.invalid>', 'To: ' + email, 'Subject: ' + subject,
-    'Content-Type: text/plain; charset=utf-8', '', subject, '', link, ''].join('\r\n');
+    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit',
+    '', subject, hindi, '', 'Open this link within 30 minutes. यह लिंक 30 मिनट के लिए मान्य है।', link, ''].join('\r\n');
   await writeFile(join(inboxDirectory(), randomUUID() + '.eml'), message, { mode: 0o600, flag: 'wx' });
 }

@@ -137,6 +137,7 @@ before(async () => {
   ) {
     throw new Error('TEST_DATABASE_URL must point to the dedicated local ayursutra_test database without URL options');
   }
+  process.env.NODE_ENV = 'test';
   process.env.DATABASE_URL = testDatabaseUrl;
   process.env.APP_ORIGIN = origin;
   app = await createApp();
@@ -225,6 +226,41 @@ test('password recovery replaces and expires links and atomically revokes sessio
   await request('/auth/login', 200, { body: { email, password: newPassword } });
   for (let i = 0; i < 5; i++) await request('/auth/reset/request', 204, { body: { email: testEmail('limit') } });
   await request('/auth/reset/request', 429, { body: { email: testEmail('limit') } });
+});
+
+test('email links are account-bound, single-use and independent of practitioner approval', async () => {
+  const { takeLink } = require('./read-test-mail.cjs');
+  const user = await fixture('confirm-email', 'DOCTOR');
+  const email = user.user.email;
+  const path = '/auth/verify';
+  const issue = async () => {
+    await request(path + '/request', 204, { body: { email } });
+    return new URL(await takeLink(email, 'verify')).hash.slice(1);
+  };
+  const confirm = (token, status) => request(path + '/confirm', status, { body: { token } });
+  await request(path + '/request', 204, { body: { email: testEmail('absent') } });
+  assert.equal((await request('/auth/me', 200, { cookie: user.cookie })).data.emailVerifiedAt, null);
+  const first = await issue();
+  const expired = await issue();
+  await confirm(first, 400);
+  await database.accountLink.updateMany({ where: { userId: user.id }, data: { expiresAt: new Date(0) } });
+  await confirm(expired, 400);
+  const changed = await issue();
+  await database.user.update({ where: { id: user.id }, data: { email: testEmail('new-address') } });
+  await confirm(changed, 400);
+  await database.user.update({ where: { id: user.id }, data: { email } });
+  const fresh = await issue();
+  await request('/auth/reset/confirm', 400, { body: { token: fresh, password } });
+  const race = await Promise.all([confirm(fresh), confirm(fresh)]);
+  assert.deepEqual(race.map(r => r.status).sort(), [204, 400]);
+  await confirm(fresh, 400);
+  const verified = (await request('/auth/me', 200, { cookie: (await login(email)).cookie })).data;
+  assert.ok(verified.emailVerifiedAt);
+  assert.equal(verified.verifiedAt, null);
+  assert.equal((await request('/dashboard/summary', 200, { cookie: user.cookie })).data.verificationPending, true);
+  await request(path + '/request', 204, { body: { email } });
+  assert.equal(await database.accountLink.count({ where: { userId: user.id } }), 0);
+  await request(path + '/request', 429, { body: { email } });
 });
 
 function interval(startMinute, endMinute) {
