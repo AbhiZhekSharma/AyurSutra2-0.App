@@ -24,7 +24,8 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .hero-description { color: hsl(var(--ay-muted)); font-size: 15px; line-height: 1.9; margin-top: 26px; max-width: 430px; }
 .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 26px; margin-top: 32px; }
 .premium-button { display: inline-flex; align-items: center; justify-content: center; gap: 20px; padding: 15px 24px; border-radius: 9px; background: hsl(var(--ay-green)); color: white; font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px hsl(157 40% 25% / .12); }
-.premium-button:hover { background: hsl(157 40% 20%); }
+.premium-button:hover,
+.wellness-app button.premium-button:hover:not(:disabled) { background: hsl(157 40% 20%); }
 .text-link { display: inline-flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; }
 .hero-assurances { display: flex; flex-wrap: wrap; gap: 22px; margin-top: 42px; color: hsl(var(--ay-muted)); font-size: 11px; }
 .hero-assurances span { display: flex; gap: 7px; align-items: center; }
@@ -255,7 +256,9 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 @media (prefers-reduced-motion: no-preference) {
   .premium-button, .premium-portal button, .portal-menu a { transition: background .18s, box-shadow .18s, transform .18s; }
   .premium-button:hover { transform: translateY(-2px); box-shadow: 0 10px 26px hsl(156 31% 21% / .17); }
-  .hero-copy, .hero-garden, #auth-form { animation: care-enter .5s both; }
+  .hero-copy, .hero-garden { animation: care-enter .5s both; }
+  #auth-form { animation: auth-enter .24s ease-out both; }
+  @keyframes auth-enter { from { transform: translateY(8px); } to { transform: translateY(0); } }
   .hero-garden { animation-delay: .1s; }
   .phase-cards li:hover { transform: translateY(-4px); transition: transform .2s; }
   .botanical-art { animation: botanical-sway 9s ease-in-out infinite alternate; transform-origin: center bottom; }
@@ -441,3 +444,30 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .agenda-controls button { min-width: 44px; display: inline-grid; place-items: center; }
 .therapy-agenda ul { display: grid; gap: 8px; padding: 0; list-style: none; }
 .therapy-agenda li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; background: white; border-radius: 9px; padding: 10px; }
+
+/* Accessibility fallback: suppress decorative motion when requested. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy,
+  .hero-garden,
+  #auth-form,
+  .botanical-art,
+  .account-card,
+  .workflow-feedback,
+  .workspace-hub,
+  .care-plan,
+  .panel-loading i,
+  .metric-track > span,
+  .care-values article,
+  .phase-cards li {
+    animation: none !important;
+  }
+
+  .premium-button,
+  .premium-portal button,
+  .portal-menu a,
+  .workspace-quick a,
+  .workspace-primary,
+  .phase-cards li {
+    transition: none !important;
+  }
+}

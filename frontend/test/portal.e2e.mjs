@@ -315,6 +315,7 @@ try {
   await screenshot(mobile, 'hindi-mobile-sign-in');
   await mobile.getByRole('button', { name: 'रोगी खाता बनाएँ', exact: true }).click();
   await mobile.getByRole('heading', { name: 'रोगी खाता बनाएँ', exact: true }).waitFor();
+  await mobile.locator('.signup-submit').hover();
   await checkAccessibility(mobile, 'Hindi registration');
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await mobile.getByRole('button', { name: 'साइन इन पर लौटें' }).click();

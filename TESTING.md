@@ -177,3 +177,7 @@ Migration 20261204000100_email_code_attempts applied successfully to ayursutra_t
 Installed Edge passed the full three-role browser suite against ayursutra_test, including verification codes from the simulated inbox, existing link verification and password reset, scheduling, role isolation, and mobile accessibility assertions. The test runner exited successfully. A sanitized API error appeared during shutdown after the success marker. Prisma validation and status confirmed 12 migrations. The verification capture is under frontend/test-results/c1c710a5-b4d8-4b88-8de5-05bf6c19c8ae.
 
 The first hosted run (47309164035) passed the dependency audits, fresh database migration, integration suite, lint and build. Chromium failed the doctor mobile metrics focus assertion. The test now activates each page, waits for the overview to load, and uses Tab to reach the metrics. Installed Chrome passed the full suite with that change.
+
+## Windows and registration accessibility, 2026-12-05
+
+Reviewed PR #1 and retained its motion rules alongside the local registration animation. The PR's hosted Chromium job still found a contrast failure. The signup button now keeps a dark background when hovered so the shared wellness hover rule cannot lighten it. Installed Chrome passed the full isolated portal suite with registration hover included in the Hindi axe scan. The Vite production build passed. Sanitized captures and diagnostics are under frontend/test-results/2feb5a9b-6ec5-4218-b30a-26758279ff61.
