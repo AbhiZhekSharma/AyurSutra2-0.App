@@ -163,3 +163,9 @@ The recovery form follow-up was verified with installed Chrome against the test 
 Chrome reproduced ERR_CONNECTION_REFUSED on the reported localhost portal. Direct probes found the API and frontend ports closed. Docker reported healthy PostgreSQL and the supervisor log recorded a Compose timeout before either application started. A separate Chrome proxy check reproduced ECONNREFUSED on port 3000 and received JSON HTTP 503 from Vite.
 
 The updated Windows launcher started both listeners and reported readiness. A controlled test stopped the checkout-owned API process. Chrome observed HTTP 503, then HTTP 200. The supervisor launched a new backend process and the frontend kept its original PID. The existing patient session survived. Fresh patient, doctor and administrator logins succeeded afterward. No database restart was needed for the API recovery test. PowerShell parsing, frontend TypeScript, Vite config TypeScript, zero-warning lint and the launcher build passed.
+
+### Portal calendar and operational summary, 2026-12-04
+
+Backend TypeScript build and all 25 PostgreSQL integration tests passed against ayursutra_test. The frontend passed ESLint with zero warnings, the application type check, and the Vite production build. Chrome rendered all three role workspaces on the isolated test stack and verified that both clinical roles could see a newly scheduled therapy on its date. The first full Chrome run stopped at mobile metrics focus after a viewport resize. The test now waits for the focusable mobile element. The next Chrome attempt stopped at browser launch timeout.
+
+An Edge rerun started the isolated API but ended without a test result when the local execution session was interrupted. Before-and-after screenshots in .ayursutra-local/workspace-before and .ayursutra-local/workspace-after use synthetic accounts. The before captures use the Windows dev portal, and the after captures use the isolated Chrome workflow with a populated calendar.

@@ -433,3 +433,11 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .signup-privacy input[type="checkbox"] { width: 21px; min-height: 21px; accent-color: #25634a; }
 .signup-privacy p { grid-column: 2; }
 .signup-submit { justify-content: center; }
+
+.therapy-agenda { padding: 16px; border-radius: 14px; border: 1px solid #d7e7da; background: #eff5ed; }
+.therapy-agenda h3 { display: flex; align-items: center; gap: 9px; color: #204936; font-weight: 700; }
+.agenda-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.premium-portal .therapy-agenda .agenda-controls input { width: auto; max-width: 100%; padding-inline: 8px; }
+.agenda-controls button { min-width: 44px; display: inline-grid; place-items: center; }
+.therapy-agenda ul { display: grid; gap: 8px; padding: 0; list-style: none; }
+.therapy-agenda li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; background: white; border-radius: 9px; padding: 10px; }

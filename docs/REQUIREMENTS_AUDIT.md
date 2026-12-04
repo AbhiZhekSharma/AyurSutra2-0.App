@@ -57,3 +57,7 @@ The starting point was the running Windows preview at localhost:8080. Chrome ope
 Current limits include the bounded appointment and admin list sizes, in-app reminder delivery, provider credentials, hosted CI, legal policy, and independent device, accessibility and security reviews. This audit covers the active flows and code inventory. It does not claim every possible control state, deployment or integration combination was exercised.
 
 Patient signup now creates the full name in the patient profile in the same transaction as the account. Public responses have the same status and body for new, duplicate and reserved addresses. The form exposes inline validation, password confirmation and an account-data notice acknowledgment. Clinical or legal consent workflows remain separate release decisions.
+
+### Calendar and operational follow-up
+
+Patient and verified practitioner sessions can now be browsed by local date across treatment plans, while the underlying plan and phase controls retain their existing actions. The admin overview includes aggregate consultation and patient volumes. Item-level appointment oversight, patient lifecycle controls, treatment-plan amendments and a unified resource calendar remain separate from this implementation.

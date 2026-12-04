@@ -1,6 +1,7 @@
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { useEffect, useState, type FormEvent } from 'react';
 import LoadingPanel from './LoadingPanel';
+import TherapyAgenda from './TherapyAgenda';
 import { apiFetch } from '@/lib/api';
 import TherapyScheduler from './TherapyScheduler';
 import { useLanguage } from '@/lib/language';
@@ -82,6 +83,7 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
   return (
     <section className="care-workspace space-y-4">
       <h2 className="text-xl font-semibold">{copy("Treatment journey")}</h2>
+      {plans && <TherapyAgenda sessions={plans.flatMap(plan => plan.sessions)}/>}
       {message ? <p className={'workflow-feedback ' + (failed ? 'is-error' : '')} role={failed ? 'alert' : 'status'}>{copy(message)}</p> :
         !plans && <LoadingPanel label={copy('Loading treatment plans…')}/>}
       <button type="button" className="underline" onClick={() => { setMessage(''); setFailed(false); setVersion((previous) => previous + 1); }}>{copy("Refresh treatment journey")}</button>

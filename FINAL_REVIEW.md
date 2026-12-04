@@ -66,3 +66,7 @@ Installed Edge passed the synthetic role suite and 390-pixel keyboard and axe ch
 The public landing and sign-in use responsive local Ayurvedic artwork. The patient, practitioner and administrator portals have distinct shortcuts, a shared visual hierarchy and named bars built from existing counts. Appointment filters and counterpart names make visits easier to identify. Therapy options, records, notifications and profiles use consistent loading, empty or error feedback where applicable. The browser and PostgreSQL regressions passed. See docs/REQUIREMENTS_AUDIT.md for before-and-after details and uncovered states.
 
 CMS encryption and synthetic restore have been exercised locally. Production key custody, off-device transfer and scheduling, monitoring and alert routing, hosted CI, approved mail credentials and consent/retention decisions remain open. Independent accessibility, security, privacy and clinical language reviews are also still required before release.
+
+### Portal follow-up, 2026-12-04
+
+The portal now includes a patient profile greeting, a daily therapy calendar for care participants, and administrator consultation and patient totals. The remaining product gaps are listed in ROADMAP.md. The changes add no database migration or production service dependency.

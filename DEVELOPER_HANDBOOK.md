@@ -315,3 +315,7 @@ Send displayName, email, password and privacyAcknowledged set to true. timeZone 
 Start AyurSutra through the Windows launcher in the signed-in desktop session. Startup reuses a healthy local PostgreSQL container. An already healthy container can satisfy the readiness check if Docker Compose was slow to return. The supervisor restarts an exited checkout-owned app process independently with a bounded retry budget. After restart it checks the live frontend and the database-backed API proxy before reporting Ready.
 
 During the brief API outage, the local Vite proxy can return HTTP 503 with a short JSON message. The frontend can retry safe reads and CSRF setup once. It leaves sign-in, registration, reset and other writes to explicit user submission. Check .ayursutra-local/supervisor.log and the per-process startup logs if recovery takes longer than expected. The launcher runs on demand and should be opened again after Windows sign-out or reboot.
+
+### Portal calendar and operational counts
+
+The treatment journey daily calendar uses the participant-scoped sessions from GET /api/v1/care. It groups by the start date in the browser time zone and shows the reservation status. The patient greeting uses the existing own-profile response and updates after a profile save. The admin dashboard returns active patient accounts, requested consultations, and future confirmed consultations from GET /api/v1/dashboard/summary. Consultation counts exclude therapy reservations, and the response contains aggregate values only.

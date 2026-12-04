@@ -185,6 +185,7 @@ try {
   assert.equal(enrolled.role, 'PATIENT');
   assert.equal(enrolled.patientProfile.displayName, 'Synthetic browser patient');
   await login(patient, patientEmail, 'Patient');
+  await patient.getByRole('heading', { name: 'Welcome, Synthetic browser patient' }).waitFor();
   assert.equal((await patient.request.get(`${origin}/api/v1/admin/doctors`)).status(), 403);
   await patient.getByLabel('Verified practitioner').selectOption(doctorRecord.id);
   const book = async (time) => {
@@ -214,6 +215,8 @@ try {
   await journey.getByLabel('Session time').selectOption(interval(9));
   await action(doctor, journey.getByRole('button', { name: 'Schedule session' }), '/sessions');
   await journey.getByText(`${therapy.name} ·`, { exact: false }).waitFor();
+  await doctor.getByLabel('Therapy date').fill(interval(9).slice(0, 10));
+  await doctor.getByRole('region', { name: 'Therapy calendar' }).getByText(therapy.name, { exact: true }).waitFor();
   await journey.getByText('Shared clinical records and prescriptions', { exact: true }).click();
   await journey.getByLabel('Medication', { exact: true }).fill('Synthetic test item');
   await journey.getByLabel('Dose', { exact: true }).fill('Test placeholder');
@@ -223,6 +226,8 @@ try {
   await screenshot(doctor, 'doctor-treatment-journey');
 
   await patient.reload();
+  await patient.getByLabel('Therapy date').fill(interval(9).slice(0, 10));
+  await patient.getByRole('region', { name: 'Therapy calendar' }).getByText(therapy.name, { exact: true }).waitFor();
   const patientJourney = patient.locator('article').filter({ hasText: 'Synthetic care journey' });
   await patientJourney.getByLabel('Report symptoms').fill('Synthetic symptom report');
   await action(patient, patientJourney.getByRole('button', { name: 'Submit report' }), '/symptoms');
@@ -265,7 +270,7 @@ try {
     await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'portal-account', role);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), role + ' mobile width');
-    const metrics = page.locator('.summary-stats');
+    const metrics = page.locator('.summary-stats[tabindex="0"]');
     await metrics.focus();
     assert.ok(await metrics.evaluate(element => element === document.activeElement && element.tabIndex === 0), role + ' mobile metrics focus');
     await checkAccessibility(page, role + ' mobile');
@@ -275,6 +280,7 @@ try {
   await action(patient, patient.getByRole('button', { name: 'Sign out', exact: true }), '/auth/logout', 204);
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
   await login(patient, patientEmail, 'Patient');
+  await patient.getByRole('heading', { name: 'Welcome, Synthetic browser patient' }).waitFor();
   await db.session.updateMany({ where: { user: { email: patientEmail } }, data: { expiresAt: new Date(0) } });
   await patient.reload();
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();

@@ -47,6 +47,10 @@ export default function Portal() {
   const [visiblePassword, setVisiblePassword] = useState(false);
   const [activeSection, setActiveSection] = useState('portal-overview');
   const [failed, setFailed] = useState(false);
+  const [profileWelcome, setProfileWelcome] = useState<{ id: string; name: string }>();
+  const updateWelcome = useCallback((name: string) => {
+    if (user) setProfileWelcome({ id: user.id, name });
+  }, [user]);
   const pendingDoctor = user?.role === 'DOCTOR' && !user.verifiedAt;
 
 
@@ -164,13 +168,13 @@ export default function Portal() {
           <>
             <div className="dashboard-heading"><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
 
-            <WorkspaceWelcome role={user.role} pending={pendingDoctor} onNavigate={showSection}/>
+            <WorkspaceWelcome role={user.role} pending={pendingDoctor} displayName={user.role === 'PATIENT' && profileWelcome?.id === user.id ? profileWelcome.name : undefined} onNavigate={showSection}/>
             <div id="portal-overview" tabIndex={-1}><Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>} ><DashboardSummary key={user.id}/></Suspense></div>
             <div id="portal-notices" tabIndex={-1}><NotificationInbox key={user.id}/></div>
             <div id="portal-workspace" tabIndex={-1} className="space-y-5">
             {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div id="portal-invitations" tabIndex={-1} className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div id="portal-audit" tabIndex={-1} className="workspace-section"><AuditPanel/></div></> : (
               <>
-                <div id="portal-profile" tabIndex={-1} className="workspace-section"><ProfileEditor key={user.id} role={user.role}/></div>
+                <div id="portal-profile" tabIndex={-1} className="workspace-section"><ProfileEditor key={user.id} role={user.role} onDisplayName={updateWelcome}/></div>
                 {user.role === 'DOCTOR' && !user.verifiedAt ? <p>{copy('Appointment and availability tools unlock after an admin verifies your credentials.')}</p> : (
                   <>
                     <div id="portal-appointments" tabIndex={-1} className="workspace-section"><Appointments role={user.role}/></div>

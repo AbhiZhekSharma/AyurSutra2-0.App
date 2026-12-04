@@ -108,3 +108,7 @@ Appointment lists return the counterpart display name only for the already autho
 ### Patient signup account disclosure
 
 Registration hashes the submitted password before checking address eligibility. New, existing and invitation-reserved addresses receive the same HTTP 202 body, with no account or profile values. Unavailable addresses cannot overwrite credentials or profiles. The account, patient profile and audit event are created in one transaction. Registration rejects client-supplied roles, and single-use elevated invitations remain the only public route into elevated onboarding. The data-use acknowledgment is distinct from any future consent policy.
+
+### Portal calendar and operational metrics
+
+The calendar uses the existing participant authorization on treatment plans. The profile greeting reads only the signed-in patient's own saved name. Additional operational counts require the existing administrator session and expose no appointment, patient, or treatment record details.

@@ -26,7 +26,7 @@ function formList(form: FormData, name: string) {
   return Array.from(new Set(formText(form, name).split(',').map((value) => value.trim()).filter(Boolean)));
 }
 
-export default function ProfileEditor({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
+export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT' | 'DOCTOR'; onDisplayName: (name: string) => void }) {
   const copy = useWorkflowCopy();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -45,11 +45,12 @@ export default function ProfileEditor({ role }: { role: 'PATIENT' | 'DOCTOR' }) 
       const data: { profile: Profile | null } = await response.json();
       if (current) {
         setProfile(data.profile);
+        onDisplayName(data.profile?.displayName ?? '');
         setState('ready');
       }
     }).catch(() => { if (current) setState('failed'); });
     return () => { current = false; };
-  }, [attempt, path]);
+  }, [attempt, path, onDisplayName]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,7 +78,9 @@ export default function ProfileEditor({ role }: { role: 'PATIENT' | 'DOCTOR' }) 
       const response = await apiFetch(path, body, 'PUT');
       if (response.status === 400) throw new Error('Check the profile fields and try again.');
       if (!response.ok) throw new Error('Unable to save the profile. Try again.');
-      setProfile(await response.json());
+      const saved: Profile = await response.json();
+      setProfile(saved);
+      onDisplayName(saved.displayName);
       setMessage('Profile saved.');
     } catch (error) {
       setSaveFailed(true);

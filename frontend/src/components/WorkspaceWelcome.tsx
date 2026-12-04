@@ -26,9 +26,10 @@ const headlines = {
   PENDING: ['Practitioner verification pending', 'चिकित्सक सत्यापन लंबित है'],
 } as const;
 
-export default function WorkspaceWelcome({ role, pending, onNavigate }: {
+export default function WorkspaceWelcome({ role, pending, displayName, onNavigate }: {
   role: 'PATIENT' | 'DOCTOR' | 'ADMIN';
   pending: boolean;
+  displayName?: string;
   onNavigate: (id: string) => void;
 }) {
   const hi = useLanguage() === 'hi';
@@ -42,7 +43,7 @@ export default function WorkspaceWelcome({ role, pending, onNavigate }: {
   return <section className="workspace-hub" aria-labelledby="workspace-title">
     <div className="workspace-intro">
       <span className="workspace-intro-icon"><CalendarDays aria-hidden="true"/></span>
-      <h1 id="workspace-title">{headlines[workspace][language]}</h1>
+      <h1 id="workspace-title">{displayName ? (hi ? `${displayName} जी, स्वागत है` : `Welcome, ${displayName}`) : headlines[workspace][language]}</h1>
       <a href={'#' + target} onClick={() => onNavigate(target)} className="workspace-primary">{primary}<ArrowUpRight aria-hidden="true" size={16}/></a>
     </div>
     <div className="workspace-quick">

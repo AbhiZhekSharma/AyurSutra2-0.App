@@ -94,3 +94,9 @@ Local production packaging, restricted database permissions, deliberate database
 ### Product workflow refinement
 
 The living requirements audit records the running-browser review and the role-workspace redesign. Continue to verify participant, staff and administrator workflows with synthetic records. The encrypted backup handoff has been exercised locally. Production storage and key custody, hosted CI, approved email configuration and policy decisions remain release gates.
+
+## Portal completion follow-up
+
+- Completed the participant-scoped daily therapy calendar, patient profile greeting, and aggregate admin consultation and patient counts.
+- Remaining product work includes practitioner amendments to saved plans, patient account lifecycle management, item-level appointment oversight for authorized operators, and a unified resource occupancy calendar.
+- Release gates remain hosted CI, configured production email and monitoring destinations, off-device backup storage and restore rehearsal with the chosen destination, policy decisions, and independent reviews.

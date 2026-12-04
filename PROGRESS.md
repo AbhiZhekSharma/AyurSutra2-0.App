@@ -163,3 +163,7 @@ Password recovery now confirms and can reveal the new password before submitting
 ## Windows connectivity and automatic recovery, 2026-12-04
 
 Chrome reproduced connection refusal because both application listeners were down. The previous supervisor timed out waiting for the Compose command, although the project PostgreSQL container was healthy. Startup now reuses the healthy container and checks it again after a Compose timeout. Command output waits are bounded, the Vite portal reports temporary API unavailability, and the supervisor restarts exited owned services independently.
+
+## Participant therapy calendars and operational metrics, 2026-12-04
+
+The patient welcome uses the saved profile display name, with a generic welcome when no profile exists. Patient and verified practitioner journeys have a daily therapy calendar using their existing scoped sessions. The admin overview now shows active patients, requested consultations, and upcoming confirmed consultations. These additions reuse the existing profile, care and summary endpoints and require no migration.
