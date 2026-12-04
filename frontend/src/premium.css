@@ -255,7 +255,9 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 @media (prefers-reduced-motion: no-preference) {
   .premium-button, .premium-portal button, .portal-menu a { transition: background .18s, box-shadow .18s, transform .18s; }
   .premium-button:hover { transform: translateY(-2px); box-shadow: 0 10px 26px hsl(156 31% 21% / .17); }
-  .hero-copy, .hero-garden, #auth-form { animation: care-enter .5s both; }
+  .hero-copy, .hero-garden { animation: care-enter .5s both; }
+  #auth-form { animation: auth-enter .24s ease-out both; }
+  @keyframes auth-enter { from { transform: translateY(8px); } to { transform: translateY(0); } }
   .hero-garden { animation-delay: .1s; }
   .phase-cards li:hover { transform: translateY(-4px); transition: transform .2s; }
   .botanical-art { animation: botanical-sway 9s ease-in-out infinite alternate; transform-origin: center bottom; }
@@ -441,3 +443,30 @@ body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
 .agenda-controls button { min-width: 44px; display: inline-grid; place-items: center; }
 .therapy-agenda ul { display: grid; gap: 8px; padding: 0; list-style: none; }
 .therapy-agenda li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; background: white; border-radius: 9px; padding: 10px; }
+
+/* Accessibility fallback: suppress decorative motion when requested. */
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy,
+  .hero-garden,
+  #auth-form,
+  .botanical-art,
+  .account-card,
+  .workflow-feedback,
+  .workspace-hub,
+  .care-plan,
+  .panel-loading i,
+  .metric-track > span,
+  .care-values article,
+  .phase-cards li {
+    animation: none !important;
+  }
+
+  .premium-button,
+  .premium-portal button,
+  .portal-menu a,
+  .workspace-quick a,
+  .workspace-primary,
+  .phase-cards li {
+    transition: none !important;
+  }
+}
