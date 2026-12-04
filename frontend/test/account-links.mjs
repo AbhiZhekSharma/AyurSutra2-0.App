@@ -21,6 +21,19 @@ export async function checkReset(browser, origin, user, oldPassword, password) {
     assert.equal(new URL(page.url()).hash, '');
     await page.goto(url);
     await page.getByLabel(/New password/).fill(password);
+    const confirmation = page.getByLabel('Confirm password', { exact: true });
+    await confirmation.fill('Synthetic mismatched password');
+    await page.getByRole('button', { name: 'Show passwords' }).click();
+    assert.equal(await confirmation.getAttribute('type'), 'text');
+    await page.getByRole('button', { name: 'Hide passwords' }).click();
+    let submissions = 0;
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/auth/reset/confirm')) submissions++;
+    });
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await page.getByRole('alert').filter({ hasText: 'Enter the same password again.' }).waitFor();
+    assert.equal(submissions, 0);
+    await confirmation.fill(password);
     await page.getByRole('button', { name: 'Change password' }).click();
     await page.getByText(/Your password has changed/).waitFor();
     await previous.reload();

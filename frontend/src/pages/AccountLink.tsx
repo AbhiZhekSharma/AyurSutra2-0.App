@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Leaf, LoaderCircle, LockKeyhole, MailCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Leaf, LoaderCircle, LockKeyhole, MailCheck } from 'lucide-react';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/language';
@@ -11,6 +11,9 @@ export default function AccountLink({ purpose }: { purpose: 'reset' | 'verify' }
   const [token, setToken] = useState(() => window.location.hash.slice(1));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+  const [visiblePassword, setVisiblePassword] = useState(false);
+  const [confirmError, setConfirmError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<'invalid' | 'limit' | 'offline' | 'failed'>();
@@ -21,6 +24,9 @@ export default function AccountLink({ purpose }: { purpose: 'reset' | 'verify' }
       setDone(false);
       setError(undefined);
       setPassword('');
+      setConfirmation('');
+      setVisiblePassword(false);
+      setConfirmError(false);
       window.history.replaceState(window.history.state, '', window.location.pathname);
     }
     openLink();
@@ -35,6 +41,10 @@ export default function AccountLink({ purpose }: { purpose: 'reset' | 'verify' }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (token && !verification && password !== confirmation) {
+      setConfirmError(true);
+      return;
+    }
     setBusy(true);
     setError(undefined);
     try {
@@ -45,6 +55,8 @@ export default function AccountLink({ purpose }: { purpose: 'reset' | 'verify' }
         return;
       }
       setPassword('');
+      setConfirmation('');
+      setVisiblePassword(false);
       setDone(true);
     } catch { setError('failed'); }
     finally { setBusy(false); }
@@ -60,15 +72,28 @@ export default function AccountLink({ purpose }: { purpose: 'reset' | 'verify' }
     {done ? <p className="workflow-feedback" role="status">{token ? complete : sent}</p> :
       <form onSubmit={submit} aria-busy={busy} className="space-y-4">
         {token && verification && <p>{hi ? 'अपने ईमेल पते की पुष्टि करने के लिए नीचे बटन दबाएँ।' : 'Select the button below to confirm your email address.'}</p>}
-        {token && !verification && <label className="block">{hi ? 'नया पासवर्ड (12–128 अक्षर)' : 'New password (12–128 characters)'}
-          <input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} className="block border rounded p-2 w-full"/></label>}
+        {token && !verification && <>
+          <label htmlFor="reset-password" className="block">{hi ? 'नया पासवर्ड (12–128 अक्षर)' : 'New password (12–128 characters)'}</label>
+          <span className="password-field">
+            <input id="reset-password" type={visiblePassword ? 'text' : 'password'} autoComplete="new-password" required minLength={12} maxLength={128}
+              value={password} onChange={event => { setPassword(event.target.value); setConfirmError(false); }} className="block border rounded p-2 w-full"/>
+            <button type="button" aria-pressed={visiblePassword} aria-label={visiblePassword ? (hi ? 'पासवर्ड छिपाएँ' : 'Hide passwords') : (hi ? 'पासवर्ड दिखाएँ' : 'Show passwords')}
+              onClick={() => setVisiblePassword(!visiblePassword)}>{visiblePassword ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}</button>
+          </span>
+          <label className="block">{hi ? 'पासवर्ड की पुष्टि करें' : 'Confirm password'}
+            <input type={visiblePassword ? 'text' : 'password'} autoComplete="new-password" required maxLength={128} value={confirmation}
+              aria-invalid={confirmError || undefined} aria-describedby={confirmError ? 'reset-password-error' : undefined}
+              onChange={event => { setConfirmation(event.target.value); setConfirmError(false); }} className="block border rounded p-2 w-full"/>
+          </label>
+          {confirmError && <p id="reset-password-error" role="alert" className="workflow-feedback is-error">{hi ? 'दोनों पासवर्ड एक जैसे होने चाहिए।' : 'Enter the same password again.'}</p>}
+        </>}
         {!token && <label className="block">{hi ? 'ईमेल' : 'Email'}<input type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} className="block border rounded p-2 w-full"/></label>}
         <button disabled={busy} className="premium-button">{busy && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true"/>}{token ? (verification ? verifyTitle : hi ? 'पासवर्ड बदलें' : 'Change password') : (hi ? 'लिंक भेजें' : 'Send link')}</button>
       </form>}
     {error && <p className="workflow-feedback is-error" role="alert">{error === 'offline' ? (hi ? 'ईमेल सेवा अभी उपलब्ध नहीं है। कुछ देर बाद फिर कोशिश करें।' : 'Email delivery is temporarily unavailable. Please try again later.') : error === 'limit' ? (hi ? 'कुछ देर बाद फिर कोशिश करें।' : 'Too many requests. Please try again later.') :
       error === 'invalid' ? (hi ? 'यह लिंक अमान्य है या इसकी अवधि समाप्त हो गई है।' : 'This link is invalid or has expired.') :
       (hi ? 'अनुरोध पूरा नहीं हुआ। फिर कोशिश करें।' : 'Request failed. Please try again.')}</p>}
-    {((token && error) || (done && !token)) && <button className="underline" onClick={() => { setToken(''); setDone(false); setError(undefined); setPassword(''); }}>{hi ? 'नया लिंक अनुरोध करें' : 'Request another link'}</button>}
+    {((token && error) || (done && !token)) && <button className="underline" onClick={() => { setToken(''); setDone(false); setError(undefined); setPassword(''); setConfirmation(''); setVisiblePassword(false); setConfirmError(false); }}>{hi ? 'नया लिंक अनुरोध करें' : 'Request another link'}</button>}
     <Link to="/portal" className="wellness-back"><ArrowLeft aria-hidden="true"/>{hi ? 'साइन इन पर लौटें' : 'Back to sign in'}</Link>
     </section>
   </main>;

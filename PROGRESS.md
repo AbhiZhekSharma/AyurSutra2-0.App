@@ -157,3 +157,5 @@ Reviewed the running public and signed-in workflows, then shipped the photograph
 ## Patient signup and account verification, 2026-12-04
 
 Reproduced the form error on a duplicate synthetic address and verified that a fresh address already created one account. Replaced address-dependent responses with neutral 202 acknowledgments, preserved uniqueness and elevated invitation rules, and added atomic patient-profile creation. The bilingual signup form now has full name, validated email, password feedback and confirmation, visibility controls, inline errors, loading feedback and an account-data notice acknowledgment.
+
+Password recovery now confirms and can reveal the new password before submitting. Chrome verified that a mismatch leaves the link usable and matching passwords complete the reset.
