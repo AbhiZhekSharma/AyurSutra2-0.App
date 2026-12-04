@@ -23,7 +23,15 @@ test('dashboard shows scoped clinical aggregates and operational admin counts', 
   assert.equal((await request(path, 200, { cookie: unrelated.cookie })).data.appointments.CONFIRMED, 0);
   assert.deepEqual((await request(path, 200, { cookie: pending.cookie })).data, { role: 'DOCTOR', verificationPending: true });
   const { data } = await request(path, 200, { cookie: admin.cookie });
-  assert.deepEqual(Object.keys(data).sort(), ['activeClinics', 'pendingDoctors', 'role', 'therapyTypes', 'verifiedDoctors']);
+  assert.deepEqual(Object.keys(data).sort(), ['activeClinics', 'activePatients', 'pendingDoctors', 'requestedVisits', 'role', 'therapyTypes', 'upcomingVisits', 'verifiedDoctors']);
+  assert.ok(data.activePatients >= 2);
+  assert.ok(data.upcomingVisits >= 1);
+  await database.appointment.create({ data: {
+    patientId: patient.id, doctorId: doctor.id, status: 'REQUESTED', ...interval(360, 390),
+  } });
+  const updated = (await request(path, 200, { cookie: admin.cookie })).data;
+  assert.equal(updated.requestedVisits, data.requestedVisits + 1);
+  assert.equal(updated.upcomingVisits, data.upcomingVisits);
 });
 
 test('therapy scheduling shares booking constraints, respects plan order and restricts session changes', async () => {

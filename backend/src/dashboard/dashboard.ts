@@ -11,13 +11,16 @@ class DashboardController {
   async summary(@Req() request: IncomingMessage) {
     const user = await this.auth.current(request);
     if (user.role === 'ADMIN') {
-      const [activeClinics, verifiedDoctors, pendingDoctors, therapyTypes] = await this.db.$transaction([
+      const [activeClinics, verifiedDoctors, pendingDoctors, therapyTypes, activePatients, requestedVisits, upcomingVisits] = await this.db.$transaction([
         this.db.clinic.count(),
         this.db.user.count({ where: { role: 'DOCTOR', active: true, verifiedAt: { not: null } } }),
         this.db.user.count({ where: { role: 'DOCTOR', active: true, verifiedAt: null } }),
         this.db.therapyType.count(),
+        this.db.user.count({ where: { role: 'PATIENT', active: true } }),
+        this.db.appointment.count({ where: { status: 'REQUESTED', therapySession: null } }),
+        this.db.appointment.count({ where: { status: 'CONFIRMED', startsAt: { gte: new Date() }, therapySession: null } }),
       ]);
-      return { role: 'ADMIN', activeClinics, verifiedDoctors, pendingDoctors, therapyTypes };
+      return { role: 'ADMIN', activeClinics, verifiedDoctors, pendingDoctors, therapyTypes, activePatients, requestedVisits, upcomingVisits };
     }
     if (user.role === 'DOCTOR' && !user.verifiedAt) return { role: 'DOCTOR', verificationPending: true };
 

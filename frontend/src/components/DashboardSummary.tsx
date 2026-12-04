@@ -11,9 +11,10 @@ const hindiLabels: Record<string, string> = {
   'Requested appointments': 'अनुरोधित अपॉइंटमेंट', 'Confirmed appointments': 'पुष्ट अपॉइंटमेंट',
   'Completed appointments': 'पूर्ण अपॉइंटमेंट', 'Closed appointments': 'बंद अपॉइंटमेंट',
   'Upcoming therapy sessions': 'आगामी चिकित्सा सत्र', 'Completed milestones': 'पूर्ण पड़ाव', 'Total milestones': 'कुल पड़ाव',
+  'Active patients': 'सक्रिय रोगी', 'Upcoming confirmed visits': 'आगामी पुष्ट परामर्श',
 };
 
-type Operational = { role: 'ADMIN'; activeClinics: number; verifiedDoctors: number; pendingDoctors: number; therapyTypes: number };
+type Operational = { role: 'ADMIN'; activeClinics: number; verifiedDoctors: number; pendingDoctors: number; therapyTypes: number; activePatients: number; requestedVisits: number; upcomingVisits: number };
 type Pending = { role: 'DOCTOR'; verificationPending: true };
 type Clinical = {
   role: 'DOCTOR' | 'PATIENT'; verificationPending: false;
@@ -52,6 +53,8 @@ export default function DashboardSummary() {
   const counts: [string, number][] = !summary ? [] : summary.role === 'ADMIN' ? [
     ['Clinics', summary.activeClinics], ['Verified doctors', summary.verifiedDoctors],
     ['Doctors awaiting verification', summary.pendingDoctors], ['Therapy types', summary.therapyTypes],
+    ['Active patients', summary.activePatients], ['Requested appointments', summary.requestedVisits],
+    ['Upcoming confirmed visits', summary.upcomingVisits],
   ] : summary.verificationPending === true ? [] : [
     ['Requested appointments', summary.appointments.REQUESTED], ['Confirmed appointments', summary.appointments.CONFIRMED],
     ['Completed appointments', summary.appointments.COMPLETED], ['Closed appointments', summary.appointments.CANCELLED],
