@@ -6,6 +6,7 @@ import PatientSignup from '@/components/PatientSignup';
 import LoadingPanel from '@/components/LoadingPanel';
 import WorkspaceWelcome from '@/components/WorkspaceWelcome';
 import AccountInvitationForm from '@/components/AccountInvitationForm';
+import EmailVerificationCode from '@/components/EmailVerificationCode';
 import ProfileEditor from '@/components/ProfileEditor';
 import CatalogManager from '@/components/CatalogManager';
 import TreatmentJourney from '@/components/TreatmentJourney';
@@ -190,6 +191,9 @@ export default function Portal() {
                 <a href="/account/verify" className="underline">{hindi ? 'ईमेल सत्यापित करें' : 'Verify email'}</a>}
               <button className="underline" disabled={busy} onClick={() => signOut('logout')}>{hindi ? 'साइन आउट करें' : 'Sign out'}</button>
               <button className="underline" disabled={busy} onClick={() => signOut('logout-all')}>{hindi ? 'सभी उपकरणों से साइन आउट करें' : 'Sign out on all devices'}</button>
+              {!user.emailVerifiedAt && <EmailVerificationCode key={user.id} onVerified={() => {
+                setUser(current => current?.id === user.id ? { ...current, emailVerifiedAt: new Date().toISOString() } : current);
+              }}/>}
             </div></div>
           </>
         ) : mode === 'register' ? (

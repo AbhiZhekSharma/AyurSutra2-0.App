@@ -76,6 +76,7 @@ model AccountLink {
   email String
   digest String @unique
   expiresAt DateTime @db.Timestamptz(3)
+  attempts Int @default(0)
   @@id([userId, purpose])
 }
 

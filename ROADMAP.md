@@ -100,3 +100,13 @@ The living requirements audit records the running-browser review and the role-wo
 - Completed the participant-scoped daily therapy calendar, patient profile greeting, and aggregate admin consultation and patient counts.
 - Remaining product work includes practitioner amendments to saved plans, patient account lifecycle management, item-level appointment oversight for authorized operators, and a unified resource occupancy calendar.
 - Release gates remain hosted CI, configured production email and monitoring destinations, off-device backup storage and restore rehearsal with the chosen destination, policy decisions, and independent reviews.
+
+## Expanded patient access and daily care roadmap
+
+1. Add signed-in email codes first. Continue with Google OIDC, SMS verification, international number validation, risk-controlled OTP login and privileged MFA. Keep invitations and staff approval authoritative. Require proof of control of the existing account before linking.
+2. Add resumable onboarding and derive age and completion from stored data. Product and legal owners must settle guardian authorization, privacy wording and which treatment actions require verified contact details.
+3. Add Easy Care Mode, including accessible non-speech input. Obtain approval for any processing of health information by a speech service.
+4. Add clinician-authored daily plans and database-backed adherence. Deliver reminder preferences, quiet hours, retries and delivery tracking before enabling external notification channels.
+5. Add region-aware emergency calling, secure patient uploads and consent-scoped caregiver access. Exercise role, ownership, mobile and failure cases before releasing each workflow.
+
+The owner authorized publishing completed, reviewed milestones to AyurSutra2-0.App. Deployment remains a separate approval.

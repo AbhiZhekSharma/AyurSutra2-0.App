@@ -112,3 +112,7 @@ Registration hashes the submitted password before checking address eligibility. 
 ### Portal calendar and operational metrics
 
 The calendar uses the existing participant authorization on treatment plans. The profile greeting reads only the signed-in patient's own saved name. Additional operational counts require the existing administrator session and expose no appointment, patient, or treatment record details.
+
+### Signed-in email verification codes
+
+Code issue and redemption use the existing session and CSRF controls. The destination is the signed-in account email. Challenges expire in ten minutes and have five attempts and a one-minute resend cooldown. A purpose- and account-bound HMAC protects the stored code digest. Request and confirmation throttles also apply. The account row lock serializes issuance and redemption. Successful confirmation consumes both verification methods and changes only email ownership status. Password recovery and account suspension clear pending codes. Production delivery uses the configured provider and a required secret. Development pickup is a private, loopback-only email simulation.

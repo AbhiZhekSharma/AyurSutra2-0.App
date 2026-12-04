@@ -167,3 +167,7 @@ Chrome reproduced connection refusal because both application listeners were dow
 ## Participant therapy calendars and operational metrics, 2026-12-04
 
 The patient welcome uses the saved profile display name, with a generic welcome when no profile exists. Patient and verified practitioner journeys have a daily therapy calendar using their existing scoped sessions. The admin overview now shows active patients, requested consultations, and upcoming confirmed consultations. These additions reuse the existing profile, care and summary endpoints and require no migration.
+
+## Signed-in email verification codes, 2026-12-04
+
+The portal account panel supports bilingual email code verification through the existing account mail adapter. It preserves verification links, password recovery and invitation-only elevated onboarding. The forward migration adds a persistent attempt counter to AccountLink. Google linking, SMS, OTP sign-in and MFA are still open.

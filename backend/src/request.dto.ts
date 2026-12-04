@@ -41,6 +41,11 @@ export class LinkTokenDto {
   token!: string;
 }
 
+export class VerificationCodeDto {
+  @Matches(/^\d{8}$/)
+  code!: string;
+}
+
 export class PasswordLinkDto extends LinkTokenDto {
   @IsString()
   @Length(12, 128)

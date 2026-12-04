@@ -1,3 +1,4 @@
+import mailbox from '../../backend/test/read-test-mail.cjs';
 import { checkReset, checkVerification } from './account-links.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -186,6 +187,12 @@ try {
   assert.equal(enrolled.patientProfile.displayName, 'Synthetic browser patient');
   await login(patient, patientEmail, 'Patient');
   await patient.getByRole('heading', { name: 'Welcome, Synthetic browser patient' }).waitFor();
+  await patient.getByText('Verify email with a code', { exact: true }).click();
+  await action(patient, patient.getByRole('button', { name: 'Send code', exact: true }), '/verify/code/request', 204);
+  await patient.getByLabel('Eight-digit code').fill(await mailbox.takeCode(patientEmail));
+  await action(patient, patient.getByRole('button', { name: 'Verify code', exact: true }), '/verify/code/confirm', 204);
+  await patient.getByText('Email verified', { exact: true }).waitFor();
+  await screenshot(patient, 'patient-email-code-verified');
   assert.equal((await patient.request.get(`${origin}/api/v1/admin/doctors`)).status(), 403);
   await patient.getByLabel('Verified practitioner').selectOption(doctorRecord.id);
   const book = async (time) => {

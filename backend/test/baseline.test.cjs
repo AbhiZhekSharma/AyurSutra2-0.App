@@ -818,3 +818,36 @@ test('slots, booking and rescheduling share doctor, patient and resource conflic
   await assert.rejects(database.appointment.create({ data: { ...conflict, roomId: room.id } }), /Appointment_no_room_overlap/);
   await assert.rejects(database.appointment.create({ data: { ...conflict, resourceId: resource.id } }), /Appointment_no_resource_overlap/);
 });
+
+test('signed-in email codes enforce ownership, cooldown, expiry, attempt limits and atomic redemption', async () => {
+  const { takeCode } = require('./read-test-mail.cjs');
+  const account = await fixture('verify-code', 'PATIENT');
+  const other = await fixture('verify-code-other', 'DOCTOR');
+  const issue = '/auth/verify/code/request';
+  const confirm = '/auth/verify/code/confirm';
+  const session = { cookie: account.cookie };
+  const where = { userId_purpose: { userId: account.id, purpose: 'verify-code' } };
+  await request(issue, 401, { body: {} });
+  await request(issue, 204, { ...session, body: {} });
+  const code = await takeCode(account.user.email);
+  const first = await database.accountLink.findUniqueOrThrow({ where });
+  assert.notEqual(first.digest, code);
+  await request(issue, 204, { ...session, body: {} });
+  assert.deepEqual(await database.accountLink.findUniqueOrThrow({ where }), first);
+  await request(confirm, 400, { cookie: other.cookie, body: { code } });
+  const wrong = code === '00000000' ? '00000001' : '00000000';
+  for (let attempt = 0; attempt < 5; attempt++) await request(confirm, 400, { ...session, body: { code: wrong } });
+  await request(confirm, 400, { ...session, body: { code } });
+  assert.equal((await database.accountLink.findUniqueOrThrow({ where })).attempts, 5);
+  await database.accountLink.update({ where, data: { expiresAt: new Date(0), attempts: 0 } });
+  await request(confirm, 400, { ...session, body: { code } });
+  await request(issue, 204, { ...session, body: {} });
+  const fresh = await takeCode(account.user.email);
+  const results = await Promise.all([1, 2].map(() => request(confirm, undefined, { ...session, body: { code: fresh } })));
+  assert.deepEqual(results.map(result => result.status).sort(), [204, 400]);
+  assert.equal(await database.accountLink.findUnique({ where }), null);
+  assert.ok((await database.user.findUniqueOrThrow({ where: { id: account.id } })).emailVerifiedAt);
+  const unchanged = await database.user.findUniqueOrThrow({ where: { id: other.id } });
+  assert.equal(unchanged.emailVerifiedAt, null);
+  assert.equal(unchanged.verifiedAt, null);
+});

@@ -65,10 +65,11 @@ UNION ALL SELECT 'audit', count(*), md5(string_agg(id || action::text, ',' ORDER
 '@
         $original = $comparison | docker compose --env-file $rehearsalFile -f compose.rehearsal.yml exec -T postgres psql -X -U postgres -d $source -At -v ON_ERROR_STOP=1
         $restored = $comparison | docker compose --env-file $rehearsalFile -f compose.rehearsal.yml exec -T postgres psql -X -U postgres -d $target -At -v ON_ERROR_STOP=1
-        if (($original -join "`n") -ne ($restored -join "`n") -or -not ($original -match '^migrations\|11\|')) {
+        $migrationCount = @(Get-ChildItem backend/prisma/migrations -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'migration.sql') }).Count
+        if (($original -join "`n") -ne ($restored -join "`n") -or -not ($original -match "^migrations\|$migrationCount\|")) {
             throw 'Database restore comparison failed.'
         }
-        Write-Host 'Matched 11 migration checksums and synthetic user, profile and audit records.'
+        Write-Host "Matched $migrationCount migration checksums and synthetic user, profile and audit records."
         verifyPermissions $target
         $env:REHEARSAL_DATABASE = $target
         dc up -d --no-build --wait --wait-timeout 65 api web

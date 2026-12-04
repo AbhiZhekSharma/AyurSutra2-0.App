@@ -69,6 +69,7 @@ export class AccountLinksController {
         return;
       }
       await tx.user.update({ where: { id: link.userId }, data: { passwordHash } });
+      await tx.accountLink.deleteMany({ where: { userId: link.userId, purpose: 'verify-code' } });
       await tx.session.deleteMany({ where: { userId: link.userId } });
     });
   }

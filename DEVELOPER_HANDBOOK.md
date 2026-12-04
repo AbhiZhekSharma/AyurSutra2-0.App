@@ -319,3 +319,7 @@ During the brief API outage, the local Vite proxy can return HTTP 503 with a sho
 ### Portal calendar and operational counts
 
 The treatment journey daily calendar uses the participant-scoped sessions from GET /api/v1/care. It groups by the start date in the browser time zone and shows the reservation status. The patient greeting uses the existing own-profile response and updates after a profile save. The admin dashboard returns active patient accounts, requested consultations, and future confirmed consultations from GET /api/v1/dashboard/summary. Consultation counts exclude therapy reservations, and the response contains aggregate values only.
+
+### Email verification codes
+
+Open Account in the portal and expand Verify email with a code. Use the existing ACCOUNT_MAIL_MODE configuration. In local inbox mode, open the synthetic email in the private development inbox and enter its eight-digit code. Production uses the same account mail sender configuration and sends only the verification message. The signed-in request endpoint is POST /api/v1/auth/verify/code/request. Submit the code to POST /api/v1/auth/verify/code/confirm with the existing CSRF header. Migration 20261204000100_email_code_attempts adds the attempt counter to AccountLink.

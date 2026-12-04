@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, ServiceUnavailableException } from '@nestjs/common';
 import { deliverLink, prepareInbox } from './local-inbox';
 
-export type LinkPurpose = 'reset' | 'verify';
+export type LinkPurpose = 'reset' | 'verify' | 'verify-code';
 type MailConfig = { mode: 'disabled' } | { mode: 'inbox' } | { mode: 'resend'; key: string; sender: string };
 
 export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig {
@@ -18,6 +18,10 @@ export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig {
 }
 
 export function accountMessage(purpose: LinkPurpose, link: string) {
+  if (purpose === 'verify-code') return {
+    subject: 'Your AyurSutra email verification code',
+    text: "Enter this code within 10 minutes. इसे 10 मिनट के भीतर दर्ज करें।\r\n\r\n" + link,
+  };
   const subject = purpose === 'reset' ? 'Reset your AyurSutra password' : 'Verify your AyurSutra email';
   const hindi = purpose === 'reset' ? 'अपना आयुरसूत्र पासवर्ड रीसेट करें।' : 'अपना आयुरसूत्र ईमेल सत्यापित करें।';
   return { subject, text: [subject, hindi, '', 'Open this link within 30 minutes. यह लिंक 30 मिनट के लिए मान्य है।', link, ''].join('\r\n') };
@@ -74,6 +78,6 @@ export class AccountMail implements OnModuleDestroy {
   }
 
   private link(origin: string, purpose: LinkPurpose, token: string) {
-    return origin + '/account/' + purpose + '#' + token;
+    return purpose === 'verify-code' ? token : origin + '/account/' + purpose + '#' + token;
   }
 }
