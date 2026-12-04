@@ -269,7 +269,17 @@ function Invoke-Supervisor {
         if (!(Invoke-BoundedProcess $node ('"' + (Join-Path $backendRoot 'node_modules\typescript\bin\tsc') + '"') $backendRoot 90 'backend-build.log')) { throw 'Backend compilation failed or timed out. See backend-build.log.' }
         if (Test-StopRequested) { return }
         Write-Stage 'Building the frontend for stable local preview.'
-        if (!(Invoke-BoundedProcess $node ('"' + $vite + '" build') $frontendRoot 120 'frontend-build.log')) { throw 'Frontend compilation failed or timed out. See frontend-build.log.' }
+        $buildArgs = '"' + $vite + '" build'
+        $built = Invoke-BoundedProcess $node $buildArgs $frontendRoot 120 'frontend-build.log'
+        if (!$built -and !(Test-StopRequested)) {
+            $lastBuildLine = Get-Content -LiteralPath (Join-Path $runtime 'frontend-build.log') -Tail 1
+            if ($lastBuildLine -eq 'Local command exceeded its bounded timeout.') {
+                Write-Stage 'The frontend build timed out. Retrying once.'
+                $built = Invoke-BoundedProcess $node $buildArgs $frontendRoot 120 'frontend-build-retry.log'
+            }
+        }
+        if (Test-StopRequested) { return }
+        if (!$built) { throw 'Frontend compilation failed. See frontend-build.log and, if retried, frontend-build-retry.log.' }
         if (Test-StopRequested) { return }
 
         $apps = @(
@@ -281,15 +291,20 @@ function Invoke-Supervisor {
             Save-State 'Starting' @($running.Values | ForEach-Object { $_.entry })
         }
         $ready = $false
-        $deadline = (Get-Date).AddSeconds(60)
+        $deadline = (Get-Date).AddSeconds(90)
         while ((Get-Date) -lt $deadline -and !(Test-StopRequested)) {
-            if ($running.Values | Where-Object { $_.process.HasExited }) { throw 'An app exited during startup. See the app logs.' }
-            if ((Test-Api 'http://127.0.0.1:3000/api/v1/health') -and (Test-Portal 'http://127.0.0.1:8080') -and
-                (Test-Api 'http://127.0.0.1:8080/api/v1/health')) { $ready = $true; break }
+            foreach ($app in $apps) {
+                $process = $running[$app.name].process
+                if ($process.HasExited) { throw "$($app.name) exited during startup with code $($process.ExitCode). See its stdout and stderr logs." }
+            }
+            $apiReady = Test-Api 'http://127.0.0.1:3000/api/v1/health'
+            $portalReady = Test-Portal 'http://127.0.0.1:8080'
+            $proxyReady = $apiReady -and (Test-Api 'http://127.0.0.1:8080/api/v1/health')
+            if ($apiReady -and $portalReady -and $proxyReady) { $ready = $true; break }
             Start-Sleep -Seconds 2
         }
         if (Test-StopRequested) { return }
-        if (!$ready) { throw 'The local frontend and PostgreSQL-backed API did not become ready.' }
+        if (!$ready) { throw "Local readiness timed out. Database-backed API: $apiReady. Frontend and script asset: $portalReady. API proxy: $proxyReady. See the app logs." }
         Save-State 'Ready' @($running.Values | ForEach-Object { $_.entry })
         Write-Stage 'Local application is ready.'
         $recovering = $false

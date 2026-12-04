@@ -110,3 +110,7 @@ The living requirements audit records the running-browser review and the role-wo
 5. Add region-aware emergency calling, secure patient uploads and consent-scoped caregiver access. Exercise role, ownership, mobile and failure cases before releasing each workflow.
 
 The owner authorized publishing completed, reviewed milestones to AyurSutra2-0.App. Deployment remains a separate approval.
+
+### December 5 continuation
+
+Restore and verify Windows operation first, then continue authentication and progressive onboarding. Ayurvedic assessments and journals feed clinician-approved daily care, which in turn feeds persistent notifications and optional wellness activities. Clinical content and privacy decisions precede using patient data for AyurAI or sharing it with voice, caregiver, or emergency-contact services. Publish each verified milestone independently. Private staging is approved and requires tested access restrictions before sharing its URL.

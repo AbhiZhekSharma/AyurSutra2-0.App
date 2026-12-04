@@ -61,3 +61,13 @@ Patient signup now creates the full name in the patient profile in the same tran
 ### Calendar and operational follow-up
 
 Patient and verified practitioner sessions can now be browsed by local date across treatment plans, while the underlying plan and phase controls retain their existing actions. The admin overview includes aggregate consultation and patient volumes. Item-level appointment oversight, patient lifecycle controls, treatment-plan amendments and a unified resource calendar remain separate from this implementation.
+
+## Resumption checklist, 2026-12-05
+
+| State | Scope |
+| --- | --- |
+| Implemented and previously verified | Password login and recovery, email link and signed-in code verification, invitations, staff approval and suspension, session revocation, appointments, three-phase plans, therapy scheduling, symptoms, clinical notes, prescriptions, in-app notifications, and role-based dashboards. |
+| Partial | Patient profile and signup, participant and operational calendars, medication reminders, bilingual accessibility, clinician and administrator workflows, and local Windows readiness and recovery. |
+| Missing | OIDC and explicit linking, email OTP login, SMS verification, enforced privileged MFA, resumable onboarding and guardian handling, clinician-approved My Daily Care and adherence, persistent multichannel jobs, Ayurveda assessment and journals, AyurQuest, AyurAI, assisted care, and expanded emergency workflows. |
+| Reproduced or logged failure | Historical Windows startup readiness timeout, and hosted Chromium registration contrast failure. A fresh local readiness check succeeded before changes. |
+| External dependencies | Approved Google and SMS configuration for live testing, approved clinical content, guardian/consent/retention decisions, speech and AI data processing decisions, and access-controlled Render/Vercel staging configuration. |

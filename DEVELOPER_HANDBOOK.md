@@ -323,3 +323,9 @@ The treatment journey daily calendar uses the participant-scoped sessions from G
 ### Email verification codes
 
 Open Account in the portal and expand Verify email with a code. Use the existing ACCOUNT_MAIL_MODE configuration. In local inbox mode, open the synthetic email in the private development inbox and enter its eight-digit code. Production uses the same account mail sender configuration and sends only the verification message. The signed-in request endpoint is POST /api/v1/auth/verify/code/request. Submit the code to POST /api/v1/auth/verify/code/confirm with the existing CSRF header. Migration 20261204000100_email_code_attempts adds the attempt counter to AccountLink.
+
+### Showcase launcher and private staging
+
+Run SHOWCASE_MODE.bat from File Explorer after signing into Windows. It uses the regular supervisor, checks Docker and the existing database, and opens the portal only after readiness. On failure it displays the supervisor log path. Use CHECK_STATUS.bat to inspect listeners and both direct and proxied readiness. Use STOP_AYURSUTRA.bat for shutdown. Showcase mode uses the existing database and never seeds or signs in an account.
+
+Private staging uses a separate Neon database, a Render API, and a protected Vercel frontend. Keep migration and runtime credentials separate in hosting secret settings. Run Prisma migrate deploy as the migration role and provision synthetic users only. The frontend must proxy /api/v1 to the API and use its protected HTTPS origin as APP_ORIGIN. Verify the browser receives same-origin Secure cookies and that direct API access cannot bypass the staging perimeter. Validate anonymous denial, authorized access, readiness and origin/CSRF checks before sharing a staging address. No staging project URL has been verified.

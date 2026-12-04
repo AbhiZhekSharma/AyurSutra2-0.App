@@ -171,3 +171,7 @@ The patient welcome uses the saved profile display name, with a generic welcome 
 ## Signed-in email verification codes, 2026-12-04
 
 The portal account panel supports bilingual email code verification through the existing account mail adapter. It preserves verification links, password recovery and invitation-only elevated onboarding. The forward migration adds a persistent attempt counter to AccountLink. Google linking, SMS, OTP sign-in and MFA are still open.
+
+## Windows showcase and accessible registration, 2026-12-05
+
+Added SHOWCASE_MODE.bat around the existing supervisor. Windows startup now logs distinct readiness checks and retries once after a frontend build timeout. Restarted the existing stack and verified that a second showcase launch reused both application processes. The reviewed motion rules from PR #1 are incorporated with an additional signup-hover contrast fix.

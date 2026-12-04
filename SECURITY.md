@@ -116,3 +116,7 @@ The calendar uses the existing participant authorization on treatment plans. The
 ### Signed-in email verification codes
 
 Code issue and redemption use the existing session and CSRF controls. The destination is the signed-in account email. Challenges expire in ten minutes and have five attempts and a one-minute resend cooldown. A purpose- and account-bound HMAC protects the stored code digest. Request and confirmation throttles also apply. The account row lock serializes issuance and redemption. Successful confirmation consumes both verification methods and changes only email ownership status. Password recovery and account suspension clear pending codes. Production delivery uses the configured provider and a required secret. Development pickup is a private, loopback-only email simulation.
+
+### Showcase and private staging boundaries
+
+Showcase mode starts the same loopback services and does not seed, reset or automatically sign into the database. The existing process ownership check still gates shutdown. Private staging remains pending an access perimeter for both frontend and API. The identified Neon project exists, and the connected Vercel and Render inventories showed no AyurSutra frontend project or API service. No staging secrets, deployment, or local data transfer were performed.
