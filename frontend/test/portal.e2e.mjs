@@ -273,10 +273,6 @@ try {
     const page = pages[role];
     await page.bringToFront();
     await page.setViewportSize({ width: 390, height: 844 });
-    const account = page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: 'Account' });
-    await account.focus();
-    await page.keyboard.press('Enter');
-    assert.equal(await page.evaluate(() => document.activeElement?.id), 'portal-account', role);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), role + ' mobile width');
     const metrics = page.locator('.summary-stats[tabindex="0"]');
     const overview = page.getByRole('region', { name: 'Overview' });
@@ -285,6 +281,10 @@ try {
     await overview.getByRole('button', { name: 'Refresh overview' }).focus();
     await page.keyboard.press('Tab');
     await metrics.and(page.locator(':focus')).waitFor();
+    const account = page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: 'Account' });
+    await account.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'portal-account', role);
     await checkAccessibility(page, role + ' mobile');
     await page.setViewportSize({ width: 1360, height: 960 });
   }
