@@ -271,6 +271,7 @@ try {
 
   for (const role of ['Patient', 'Doctor', 'Admin']) {
     const page = pages[role];
+    await page.bringToFront();
     await page.setViewportSize({ width: 390, height: 844 });
     const account = page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: 'Account' });
     await account.focus();
@@ -278,8 +279,12 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'portal-account', role);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), role + ' mobile width');
     const metrics = page.locator('.summary-stats[tabindex="0"]');
-    await metrics.focus();
-    assert.ok(await metrics.evaluate(element => element === document.activeElement && element.tabIndex === 0), role + ' mobile metrics focus');
+    const overview = page.getByRole('region', { name: 'Overview' });
+    await overview.and(page.locator('[aria-busy="false"]')).waitFor();
+    await metrics.waitFor();
+    await overview.getByRole('button', { name: 'Refresh overview' }).focus();
+    await page.keyboard.press('Tab');
+    await metrics.and(page.locator(':focus')).waitFor();
     await checkAccessibility(page, role + ' mobile');
     await page.setViewportSize({ width: 1360, height: 960 });
   }
