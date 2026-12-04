@@ -1,7 +1,7 @@
 import { Availability, AdminDoctors } from "./Management";
 import Appointments from "./Appointments";
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
-import { apiFetch, apiSessionEvent } from '@/lib/api';
+import { apiFetch, apiSessionEvent, connectionMessage } from '@/lib/api';
 import PatientSignup from '@/components/PatientSignup';
 import LoadingPanel from '@/components/LoadingPanel';
 import WorkspaceWelcome from '@/components/WorkspaceWelcome';
@@ -24,6 +24,7 @@ type FormMode = keyof typeof formTitle;
 
 async function api(path: string, body?: unknown) {
   const response = await apiFetch(`/api/v1/auth/${path}`, body);
+  if ([502, 503, 504].includes(response.status)) throw new Error(connectionMessage);
   if (response.status === 401) throw new Error('Invalid credentials or expired session');
   if (response.status === 400 && path === 'invitations/accept') throw new Error('This invitation is invalid or expired. Ask your clinic for a new invitation.');
   if (response.status === 429) throw new Error('Too many attempts. Wait a few minutes and try again.');

@@ -159,3 +159,7 @@ Reviewed the running public and signed-in workflows, then shipped the photograph
 Reproduced the form error on a duplicate synthetic address and verified that a fresh address already created one account. Replaced address-dependent responses with neutral 202 acknowledgments, preserved uniqueness and elevated invitation rules, and added atomic patient-profile creation. The bilingual signup form now has full name, validated email, password feedback and confirmation, visibility controls, inline errors, loading feedback and an account-data notice acknowledgment.
 
 Password recovery now confirms and can reveal the new password before submitting. Chrome verified that a mismatch leaves the link usable and matching passwords complete the reset.
+
+## Windows connectivity and automatic recovery, 2026-12-04
+
+Chrome reproduced connection refusal because both application listeners were down. The previous supervisor timed out waiting for the Compose command, although the project PostgreSQL container was healthy. Startup now reuses the healthy container and checks it again after a Compose timeout. Command output waits are bounded, the Vite portal reports temporary API unavailability, and the supervisor restarts exited owned services independently.

@@ -69,18 +69,30 @@ function Invoke-BoundedProcess([string]$Executable, [string]$Arguments, [string]
         [void]$process.Start()
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
+        $deadline = (Get-Date).AddSeconds($Seconds)
         if (!$process.WaitForExit($Seconds * 1000)) {
             $process.Kill()
             Add-Content -LiteralPath (Join-Path $runtime $LogName) -Value 'Local command exceeded its bounded timeout.'
             return $false
         }
-        ($stdout.GetAwaiter().GetResult() + $stderr.GetAwaiter().GetResult()) | Set-Content -LiteralPath (Join-Path $runtime $LogName)
+        $waitMs = [Math]::Max(0, [int]($deadline - (Get-Date)).TotalMilliseconds)
+        if ([Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout, $stderr), $waitMs)) {
+            ($stdout.Result + $stderr.Result) | Set-Content -LiteralPath (Join-Path $runtime $LogName)
+        } else {
+            'Command exited while a descendant still held the output pipe.' | Set-Content -LiteralPath (Join-Path $runtime $LogName)
+        }
         return ($process.ExitCode -eq 0)
     } finally { $process.Dispose() }
 }
 
 function Test-DockerEngine([string]$Executable) {
     return (Invoke-BoundedProcess $Executable 'version --format {{.Server.Version}}' $projectRoot 15 'docker-health.log')
+}
+
+function Test-ProjectPostgres([string]$Executable) {
+    $log = 'postgres-health.log'
+    if (!(Invoke-BoundedProcess $Executable 'inspect --format {{.State.Health.Status}} ayursutra-postgres' $projectRoot 15 $log)) { return $false }
+    return ((Get-Content -LiteralPath (Join-Path $runtime $log) -Raw).Trim() -eq 'healthy' -and (Test-LocalPort 5432))
 }
 
 function Start-DockerDesktop([string]$Executable) {
@@ -190,18 +202,31 @@ function Start-LocalTask {
     throw "Startup has not reached readiness. Inspect $supervisorLog or run CHECK_STATUS.bat."
 }
 
+function Start-SupervisedApp($App, [string]$Node) {
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+    $argument = ($App.args + ' "' + $App.entry + '"' + $App.suffix).Trim()
+    $stdout = Join-Path $runtime "$($App.name)-$stamp.stdout.log"
+    $stderr = Join-Path $runtime "$($App.name)-$stamp.stderr.log"
+    $process = Start-Process -FilePath $Node -ArgumentList $argument -WorkingDirectory $App.directory -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+    Write-Stage "Started $($App.name) on port $($App.port)."
+    return @{
+        process = $process
+        entry = @{ id = $process.Id; startedUtc = $process.StartTime.ToUniversalTime().ToString('o'); name = $App.name; port = $App.port; entryPoint = $App.entry }
+    }
+}
+
 function Invoke-Supervisor {
-    $children = @()
-    $handles = @()
+    $running = @{}
+    $restarts = @{ backend = @(); frontend = @() }
     $failed = $false
     New-Item -ItemType Directory -Path $runtime -Force | Out-Null
     try {
         Write-Stage 'Starting the on-demand Windows supervisor.'
         Save-State 'Starting'
         if (Test-StopRequested) { return }
-        $node = (Get-Command node.exe).Source
-        $npm = (Get-Command npm.cmd).Source
-        $docker = (Get-Command docker.exe).Source
+        Write-Stage 'Resolving the Node and Docker executables.'
+        $node = (Get-Command node.exe -CommandType Application | Select-Object -First 1).Source
+        $docker = (Get-Command docker.exe -CommandType Application | Select-Object -First 1).Source
         $backendRoot = Join-Path $projectRoot 'backend'
         $frontendRoot = Join-Path $projectRoot 'frontend'
         $envFile = Join-Path $backendRoot '.env'
@@ -220,19 +245,25 @@ function Invoke-Supervisor {
             }
         }
         Write-Stage 'Checking the Docker API.'
-        if (!(Test-DockerEngine $docker)) {
+        $engineReady = Test-DockerEngine $docker
+        if (!$engineReady) {
             Write-Stage 'Starting Docker Desktop.'
             Start-DockerDesktop $docker
         }
         $engineDeadline = (Get-Date).AddSeconds(90)
-        while (!(Test-DockerEngine $docker) -and (Get-Date) -lt $engineDeadline -and !(Test-StopRequested)) {
-            Start-Sleep -Seconds 3
+        while (!$engineReady -and (Get-Date) -lt $engineDeadline -and !(Test-StopRequested)) {
+            $engineReady = Test-DockerEngine $docker
+            if (!$engineReady) { Start-Sleep -Seconds 3 }
         }
         if (Test-StopRequested) { return }
-        if (!(Test-DockerEngine $docker)) { throw 'Docker engine is still unavailable. Open Docker Desktop and inspect its engine status.' }
-        if (Test-StopRequested) { return }
-        Write-Stage 'Waiting for the existing Compose database.'
-        if (!(Invoke-BoundedProcess $docker 'compose up -d --no-recreate --pull never --wait --wait-timeout 60 postgres' $projectRoot 80 'docker-compose.log')) { throw 'PostgreSQL did not become healthy within the bounded timeout. Inspect docker-compose.log and Docker Desktop.' }
+        if (!$engineReady) { throw 'Docker engine is still unavailable. Open Docker Desktop and inspect its engine status.' }
+        if (!(Test-ProjectPostgres $docker)) {
+            Write-Stage 'Waiting for the existing Compose database.'
+            $composeReady = Invoke-BoundedProcess $docker 'compose up -d --no-recreate --pull never --wait --wait-timeout 60 postgres' $projectRoot 80 'docker-compose.log'
+            if (!(Test-StopRequested) -and !$composeReady -and !(Test-ProjectPostgres $docker)) {
+                throw 'PostgreSQL did not become healthy within the bounded timeout. Inspect docker-compose.log and Docker Desktop.'
+            }
+        } else { Write-Stage 'Reusing the healthy project PostgreSQL container.' }
         if (Test-StopRequested) { return }
         Write-Stage 'Building the backend with the existing installed dependencies.'
         if (!(Invoke-BoundedProcess $node ('"' + (Join-Path $backendRoot 'node_modules\typescript\bin\tsc') + '"') $backendRoot 90 'backend-build.log')) { throw 'Backend compilation failed or timed out. See backend-build.log.' }
@@ -241,34 +272,49 @@ function Invoke-Supervisor {
         if (!(Invoke-BoundedProcess $node ('"' + $vite + '" build') $frontendRoot 120 'frontend-build.log')) { throw 'Frontend compilation failed or timed out. See frontend-build.log.' }
         if (Test-StopRequested) { return }
 
-        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        foreach ($app in @(
+        $apps = @(
             @{ name = 'backend'; port = 3000; directory = $backendRoot; entry = (Join-Path $backendRoot 'dist\main.js'); args = ('--env-file="' + $envFile + '"'); suffix = '' },
             @{ name = 'frontend'; port = 8080; directory = $frontendRoot; entry = $vite; args = ''; suffix = ' preview --host 127.0.0.1 --port 8080 --strictPort' }
-        )) {
-            $argument = ($app.args + ' "' + $app.entry + '"' + $app.suffix).Trim()
-            $stdout = Join-Path $runtime "$($app.name)-$stamp.stdout.log"
-            $stderr = Join-Path $runtime "$($app.name)-$stamp.stderr.log"
-            $process = Start-Process -FilePath $node -ArgumentList $argument -WorkingDirectory $app.directory -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
-            $handles += $process
-            $children += @{ id = $process.Id; startedUtc = $process.StartTime.ToUniversalTime().ToString('o'); name = $app.name; port = $app.port; entryPoint = $app.entry }
-            Save-State 'Starting' $children
-            Write-Stage "Started $($app.name) on port $($app.port)."
+        )
+        foreach ($app in $apps) {
+            $running[$app.name] = Start-SupervisedApp $app $node
+            Save-State 'Starting' @($running.Values | ForEach-Object { $_.entry })
         }
         $ready = $false
         $deadline = (Get-Date).AddSeconds(60)
         while ((Get-Date) -lt $deadline -and !(Test-StopRequested)) {
-            if ($handles | Where-Object HasExited) { throw 'An app exited during startup. See the app logs.' }
+            if ($running.Values | Where-Object { $_.process.HasExited }) { throw 'An app exited during startup. See the app logs.' }
             if ((Test-Api 'http://127.0.0.1:3000/api/v1/health') -and (Test-Portal 'http://127.0.0.1:8080') -and
                 (Test-Api 'http://127.0.0.1:8080/api/v1/health')) { $ready = $true; break }
             Start-Sleep -Seconds 2
         }
         if (Test-StopRequested) { return }
         if (!$ready) { throw 'The local frontend and PostgreSQL-backed API did not become ready.' }
-        Save-State 'Ready' $children
+        Save-State 'Ready' @($running.Values | ForEach-Object { $_.entry })
         Write-Stage 'Local application is ready.'
+        $recovering = $false
         while (!(Test-StopRequested)) {
-            if ($handles | Where-Object HasExited) { throw 'An app exited after startup. See the app logs.' }
+            foreach ($app in $apps) {
+                $child = $running[$app.name]
+                if (!$child.process.HasExited) { continue }
+                $now = Get-Date
+                $recent = @($restarts[$app.name] | Where-Object { $_ -gt $now.AddMinutes(-2) })
+                if ($recent.Count -ge 4) { throw "$($app.name) exceeded its restart budget. See the app logs." }
+                Write-Stage "$($app.name) exited. Restarting the owned service."
+                Save-State 'Restarting' @($running.Values | ForEach-Object { $_.entry })
+                Start-Sleep -Seconds 2
+                if (Test-StopRequested) { return }
+                if (Test-LocalPort $app.port) { throw "Port $($app.port) has another listener. No existing process was stopped." }
+                $restarts[$app.name] = $recent + $now
+                $running[$app.name] = Start-SupervisedApp $app $node
+                Save-State 'Restarting' @($running.Values | ForEach-Object { $_.entry })
+                $recovering = $true
+            }
+            if ($recovering -and (Test-Api 'http://127.0.0.1:8080/api/v1/health') -and (Test-Portal 'http://127.0.0.1:8080')) {
+                Save-State 'Ready' @($running.Values | ForEach-Object { $_.entry })
+                Write-Stage 'Local application recovered.'
+                $recovering = $false
+            }
             Start-Sleep -Seconds 2
         }
     } catch {
@@ -276,6 +322,7 @@ function Invoke-Supervisor {
         Write-Stage $_.Exception.Message
         throw
     } finally {
+        $children = @($running.Values | ForEach-Object { $_.entry })
         foreach ($entry in $children) {
             if (Test-OwnedChild $entry) { Stop-Process -Id $entry.id -ErrorAction SilentlyContinue }
         }

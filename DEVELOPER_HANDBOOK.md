@@ -309,3 +309,9 @@ WorkspaceWelcome defines shortcuts by role and verification status. Sidebar and 
 ### Patient registration response
 
 Send displayName, email, password and privacyAcknowledged set to true. timeZone is optional and defaults to UTC. Public registration can create only PATIENT accounts. A valid request returns HTTP 202 with status accepted, regardless of whether the address is new, already registered or reserved for an active invitation. Use the normal sign-in or account recovery flow after submission. The data-use acknowledgment is informational. Clinical and legal consent require separate policy and workflow decisions.
+
+### During a local API restart
+
+Start AyurSutra through the Windows launcher in the signed-in desktop session. Startup reuses a healthy local PostgreSQL container. An already healthy container can satisfy the readiness check if Docker Compose was slow to return. The supervisor restarts an exited checkout-owned app process independently with a bounded retry budget. After restart it checks the live frontend and the database-backed API proxy before reporting Ready.
+
+During the brief API outage, the local Vite proxy can return HTTP 503 with a short JSON message. The frontend can retry safe reads and CSRF setup once. It leaves sign-in, registration, reset and other writes to explicit user submission. Check .ayursutra-local/supervisor.log and the per-process startup logs if recovery takes longer than expected. The launcher runs on demand and should be opened again after Windows sign-out or reboot.

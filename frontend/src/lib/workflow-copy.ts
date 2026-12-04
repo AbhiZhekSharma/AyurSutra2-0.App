@@ -49,6 +49,7 @@ const hindi: Record<string, string> = {
   "Unable to load appointments.": "अपॉइंटमेंट लोड नहीं हो सके।",
   "Registration received. Try signing in, or reset your password if you already have an account.": "पंजीकरण अनुरोध मिला। साइन इन करें या मौजूदा खाते का पासवर्ड रीसेट करें।",
   "This invitation is invalid or expired. Ask your clinic for a new invitation.": "यह आमंत्रण अमान्य है या खत्म हो गया है। क्लिनिक से नया आमंत्रण माँगें।",
+  "Care services are temporarily unavailable. Check your connection and try again.": "देखभाल सेवाएँ अभी उपलब्ध नहीं हैं। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
   "Loading appointments…": "अपॉइंटमेंट लोड हो रहे हैं…",
   "Choose a practitioner": "चिकित्सक चुनें",
   "No verified practitioners are available.": "कोई सत्यापित चिकित्सक उपलब्ध नहीं है।",
