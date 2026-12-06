@@ -190,3 +190,8 @@ Hosted run 47401470323 passed migration, integration and build steps but timed o
 Local Chrome portal workflow passed, including clinician creation and editing and patient journey and calendar viewing. The PostgreSQL baseline passed 26/26 before the final extension of the phase assertions.
 
 The expanded PostgreSQL suite passed 26/26 with all three phase fields, ownership checks, invalid activity dates, patient completion and repeat submission. Backend and frontend builds, frontend type checking and ESLint passed. The installed Chrome workflow reached its final success assertion after checking assigned activities and clinician visibility of patient completion.
+
+## Personalized in-app reminders — December 6
+
+Both TypeScript builds, frontend type checking and ESLint with zero warnings passed. PostgreSQL regression passed 27/27 on ayursutra_test. Coverage includes category opt-in, scope denial, restrictions, saved reminder instructions, spring and autumn DST boundaries, queue deduplication, transaction rollback on transient failure, backoff, and delivery through a newly initialized application. The source credential-pattern scan passed. The browser suite uses isolated synthetic accounts.
+Installed Chrome passed the full portal workflow (1/1). It exercised patient opt-in, a doctor scheduling against the assigned activity and editing the note, patient snooze and cancellation, a Hindi greeting delivered into the inbox, and the admin queue check.

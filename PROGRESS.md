@@ -181,3 +181,9 @@ Assigned clinicians can save instructions independently for each treatment phase
 
 ## Daily activities and adherence
 Clinicians can assign dated activities. Patients can record completion and clinicians see the same saved progress. The additive DailyActivity migration was applied to development and isolated test databases.
+
+## December 6 · Smart care reminders
+
+The machine booted at 11:04 local time after the previous supervisor run. The on-demand task was idle, its recorded child PIDs were gone, and PostgreSQL was healthy. START_AYURSUTRA restored both listeners. Installed Chrome rendered the landing heading on localhost and the portal on 127.0.0.1. Browser QA uses its own API and preview ports.
+
+Patients can opt in by category, set quiet hours and language, schedule personal wellness messages, postpone or cancel pending reminders, and view their in-app history. Assigned doctors can schedule and revise reminders against plan records, edit patient-facing reminder notes, and set care restrictions. The daily care view shows local-date activities, progress, upcoming therapies and medication reminders. Admin queue health exposes aggregate counts.

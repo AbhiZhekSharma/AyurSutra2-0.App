@@ -123,3 +123,9 @@ Showcase mode starts the same loopback services and does not seed, reset or auto
 
 ## Treatment instructions and daily activities
 Only the verified doctor assigned to a writable plan can change phase instructions or assign an activity. The participating patient can record completion. Repeated completion preserves the original timestamp. Plan reads remain participant-scoped. Audit events contain actor and plan identifiers and omit clinical text.
+
+## Care reminder boundaries
+
+Personal engagement starts off. Clinical schedules require a verified assigned doctor, an existing plan source and patient category opt-in. Delivery rechecks the source and patient account. Completed or skipped activities and changes to plan restrictions cancel pending reminders. Self-scheduled hydration is suppressed when a recorded care restriction exists. The clinician remains responsible for assessing combined conditions before approving an activity. The app does not infer contraindications or generate clinical recommendations.
+
+Patient-facing clinical notes are available inside the authenticated portal. External channel contracts accept a generic preview and opaque identifiers. The local preview adapter never contacts a provider. Approval of essential-message policy, external consent, retention and escalation is still open. Existing appointment and prescription inbox events continue under their existing behavior.

@@ -4,6 +4,8 @@ import LoadingPanel from './LoadingPanel';
 import TherapyAgenda from './TherapyAgenda';
 import { apiFetch } from '@/lib/api';
 import TherapyScheduler from './TherapyScheduler';
+import { CareReminders } from './CareReminders';
+import { careLabel } from '@/lib/care-labels';
 import { useLanguage } from '@/lib/language';
 
 const phases = [
@@ -13,11 +15,12 @@ const phases = [
 ] as const;
 type Path = `/api/v1/${string}`;
 type Plan = {
-  id: string; appointmentId: string; title: string; appointment: { status: string };
+  id: string; appointmentId: string; title: string; appointment: { status: string;patient:{carePreferences:{zone:string}|null} };
   preparationInstructions: string | null;
   therapyInstructions: string | null;
   recoveryInstructions: string | null;
-  activities: { id: string; title: string; localDate: string; completedAt: string | null }[];
+  restrictions: string | null;
+  activities: { id: string; title: string; localDate: string; category:string; skippedAt:string|null; completedAt: string | null }[];
   milestones: { id: string; phase: string; title: string; completedAt: string | null }[];
   symptoms: { id: string; description: string; createdAt: string }[];
   sessions: { id: string; phase: string; therapyName: string; reservation: { startsAt: string; endsAt: string; status: string } }[];
@@ -107,18 +110,40 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
       )}
       {plans?.map((plan) => {
         const writable = ['CONFIRMED', 'COMPLETED'].includes(plan.appointment.status);
+        const patientToday = new Intl.DateTimeFormat('en-CA',{timeZone:plan.appointment.patient.carePreferences?.zone??'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
         return <article key={plan.id} className="care-plan space-y-3 rounded border p-3">
           <h3 className="font-semibold">{plan.title}</h3>
+          {plan.restrictions && <p>{language==='hi'?'देखभाल संबंधी प्रतिबंध':'Care restrictions'} · {plan.restrictions}</p>}
+          {role==='DOCTOR' && writable && <>
+            <details><summary>{language==='hi'?'प्रतिबंध बदलें':'Update care restrictions'}</summary>
+              <form onSubmit={submit(`/api/v1/care/${plan.id}/restrictions`)}><label>{language==='hi'?'संशोधित प्रतिबंध':'Revised restrictions'}<textarea required name="description" maxLength={2000} defaultValue={plan.restrictions??''}/></label>
+                <button disabled={busy}>{language==='hi'?'सहेजें और अनुस्मारक रद्द करें':'Save and cancel pending plan reminders'}</button></form>
+            </details>
+            <CareReminders doctor planId={plan.id} sources={[
+              ...plan.activities.filter(a=>!a.completedAt&&!a.skippedAt).map(a=>({category:a.category,id:a.id,label:a.title})),
+              ...plan.prescriptions.map(p=>({category:'MEDICATION',id:p.id,label:p.medication})),
+              ...plan.sessions.filter(s=>s.reservation.status==='CONFIRMED').map(s=>({category:'THERAPY',id:s.id,label:s.therapyName})),
+              ...plan.observations.map(o=>({category:'REPORT',id:o.id,label:o.title})),
+              ...(plan.preparationInstructions?[{category:'PREPARATION',id:plan.id,label:careLabel('PREPARATION',language==='hi')}]:[]),
+              ...(plan.recoveryInstructions?[{category:'RECOVERY',id:plan.id,label:careLabel('RECOVERY',language==='hi')}]:[]),
+              ...(plan.appointment.status==='CONFIRMED'?[{category:'FOLLOW_UP',id:plan.appointmentId,label:careLabel('FOLLOW_UP',language==='hi')}]:[])
+            ]}/>
+          </>}
           <section className="space-y-2">
             <h4>{language === 'hi' ? 'दैनिक गतिविधियाँ' : 'Daily activities'}</h4>
             {plan.activities.length === 0 && <p>{language === 'hi' ? 'अभी कोई गतिविधि निर्धारित नहीं है।' : 'No activities assigned yet.'}</p>}
             {plan.activities.map(activity => <div key={activity.id}>
               <time dateTime={activity.localDate.slice(0, 10)}>{new Date(activity.localDate).toLocaleDateString(language, { timeZone: 'UTC' })}</time>
-              {' · '}{activity.title}{' · '}{copy(activity.completedAt ? 'Completed' : 'Pending')}
-              {role === 'PATIENT' && writable && !activity.completedAt && <button disabled={busy} onClick={() => void save(`/api/v1/care/${plan.id}/activities/${activity.id}/complete`, {})}>{copy('Mark complete')}</button>}
+              {' · '}{activity.title}{' · '}{activity.skippedAt ? (language==='hi'?'छोड़ा गया':'Skipped') : copy(activity.completedAt ? 'Completed' : 'Pending')}
+              {!activity.completedAt && !activity.skippedAt && activity.localDate.slice(0,10)<patientToday && <span> · {language==='hi'?'समय बीत गया':'Past due'}</span>}
+              {role === 'PATIENT' && writable && !activity.completedAt && !activity.skippedAt && <>
+                <button disabled={busy} onClick={() => void save(`/api/v1/care/${plan.id}/activities/${activity.id}/complete`, {})}>{copy('Mark complete')}</button>
+                <button disabled={busy} onClick={() => void save(`/api/v1/care/${plan.id}/activities/${activity.id}/skip`, {})}>{language==='hi'?'छोड़ें':'Skip activity'}</button>
+              </>}
             </div>)}
             {role === 'DOCTOR' && writable && <form onSubmit={submit(`/api/v1/care/${plan.id}/activities`)}>
               <label>{language === 'hi' ? 'गतिविधि' : 'Activity'}<input className={field} name="title" required maxLength={160}/></label>
+              <label>{language==='hi'?'गतिविधि का प्रकार':'Activity type'}<select name="category">{['ACTIVITY','YOGA','VYAYAM','PRANAYAMA','AHARA','VIHARA','DINACHARYA','HYDRATION'].map(k=><option key={k} value={k}>{careLabel(k,language==='hi')}</option>)}</select></label>
               <label>{language === 'hi' ? 'रोगी की स्थानीय तारीख' : 'Patient-local date'}<input className={field} type="date" name="localDate" required/></label>
               <button disabled={busy}>{language === 'hi' ? 'गतिविधि निर्धारित करें' : 'Assign activity'}</button>
             </form>}

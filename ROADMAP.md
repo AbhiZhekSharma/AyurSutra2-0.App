@@ -119,7 +119,7 @@ Restore and verify Windows operation first, then continue authentication and pro
 
 - [x] Extend assigned-doctor treatment planning with editable preparation and recovery instructions. Test patient read access, unrelated-doctor denial and persisted edits after reload.
 - [x] Add clinician-approved daily activities linked to the plan, patient-local dates and persisted adherence. Derive the patient timeline and doctor progress view from the same activity records.
-- [ ] Add opt-in reminder delivery with quiet hours, snoozing, deduplication and restart-safe retries. Verify delivery histories using synthetic recipients.
+- [x] Add opt-in reminder delivery with quiet hours, snoozing, deduplication and restart-safe retries. Verify delivery histories using synthetic recipients.
 - [ ] Expose minimum necessary patient-scoped read tools to AyurAI. Exercise source citations, unavailable inference and cross-patient isolation before enabling an inference provider.
 - [ ] Connect AyurQuest timers and accessible activity controls to approved activities. Verify pause, resume, completion and weekly history without assigning clinical goals automatically.
 - [ ] Exercise the resulting patient, doctor and admin journeys on desktop and mobile, including Hindi, keyboard and reduced motion settings.

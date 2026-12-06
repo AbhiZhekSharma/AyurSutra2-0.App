@@ -11,6 +11,7 @@ import ProfileEditor from '@/components/ProfileEditor';
 import CatalogManager from '@/components/CatalogManager';
 import TreatmentJourney from '@/components/TreatmentJourney';
 import NotificationInbox from '@/components/NotificationInbox';
+import { CareReminders, ReminderHealth } from '@/components/CareReminders';
 const DashboardSummary = lazy(() => import('@/components/DashboardSummary'));
 import AuditPanel from '@/components/AuditPanel';
 import LanguageSwitch from '@/components/LanguageSwitch';
@@ -171,7 +172,7 @@ export default function Portal() {
 
             <WorkspaceWelcome role={user.role} pending={pendingDoctor} displayName={user.role === 'PATIENT' && profileWelcome?.id === user.id ? profileWelcome.name : undefined} onNavigate={showSection}/>
             <div id="portal-overview" tabIndex={-1}><Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>} ><DashboardSummary key={user.id}/></Suspense></div>
-            <div id="portal-notices" tabIndex={-1}><NotificationInbox key={user.id}/></div>
+            <div id="portal-notices" tabIndex={-1}><NotificationInbox key={user.id}/>{user.role === 'PATIENT' && <CareReminders key={'care-'+user.id}/>}{user.role==='ADMIN' && <ReminderHealth/>}</div>
             <div id="portal-workspace" tabIndex={-1} className="space-y-5">
             {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div id="portal-invitations" tabIndex={-1} className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div id="portal-audit" tabIndex={-1} className="workspace-section"><AuditPanel/></div></> : (
               <>
