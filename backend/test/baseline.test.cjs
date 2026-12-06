@@ -6,6 +6,62 @@ const { AuthService, Database, hashPassword } = require('../dist/auth/auth');
 const { AuthThrottle } = require('../dist/auth/throttle');
 const { loadConfig } = require('../dist/config');
 const { suggestSlots } = require('../dist/scheduling/slots');
+const { CareWorker, quietUntil } = require('../dist/notifications/care-worker');
+
+test('care scheduling respects consent, restart, quiet hours, DST, patient isolation and idempotent delivery',async()=>{
+  const patient=await fixture('care-queue','PATIENT');
+  const other=await fixture('care-outsider','PATIENT');
+  const base='/notifications/care';
+  const admin=await fixture('care-monitor','ADMIN');
+  await request(base+'/health',403,{cookie:patient.cookie});
+  assert.equal(typeof (await request(base+'/health',200,{cookie:admin.cookie})).data.due,'number');
+  const at=new Date(Date.now()+86400000).toISOString();
+  const body={category:'MORNING',at,days:2};
+  await request(base,400,{cookie:patient.cookie,body});
+  const prefs={categories:['MORNING'],language:'hi',zone:'America/New_York',quietStart:'00:00',quietEnd:'00:00'};
+  await request(base+'/preferences',201,{cookie:patient.cookie,body:prefs});
+  assert.equal((await request(base,201,{cookie:patient.cookie,body})).data.count,2);
+  assert.equal((await request(base,201,{cookie:patient.cookie,body})).data.count,0);
+  const [job,next]=(await request(base,200,{cookie:patient.cookie})).data.upcoming;
+  const { localPreview }=require('../dist/notifications/delivery');
+  for(const channel of ['EMAIL','SMS','PUSH']){
+    assert.equal(localPreview(channel,'hi').status,'PREVIEW_ONLY');
+    assert.notEqual(localPreview(channel,'hi').preview,localPreview(channel,'en').preview);
+  }
+  await request(base+'/'+job.id+'/adjust',404,{cookie:other.cookie,body:{action:'CANCEL'}});
+  await request(base+'/'+next.id+'/adjust',201,{cookie:patient.cookie,body:{action:'SNOOZE'}});
+  const now=new Date();
+  await database.careReminder.update({where:{id:job.id},data:{dueAt:new Date('2000-01-01')}});
+  // Simulate a transient inbox write failure inside a real claiming transaction.
+  const failingDb={
+    $executeRaw:database.$executeRaw.bind(database),
+    $transaction:fn=>database.$transaction(tx=>fn(new Proxy(tx,{get(target,key){
+      if(key==='notification')return {upsert:async()=>{throw Error('Synthetic transient failure');}};
+      return target[key];
+    }})))
+  };
+  await new CareWorker(failingDb).deliverOne(now);
+  const retry=await database.careReminder.findUniqueOrThrow({where:{id:job.id}});
+  assert.equal(retry.attempts,1);
+  assert.equal(retry.status,'PENDING');
+  assert.ok(+retry.dueAt>+now);
+  assert.equal(await database.notification.count({where:{reminderId:job.id}}),0);
+  await database.careReminder.update({where:{id:job.id},data:{dueAt:new Date('2000-01-01')}});
+  // A fresh Nest application and Prisma pool pick up the committed retry.
+  const restarted=await createApp();
+  try {
+    await restarted.init();
+    await Promise.all([restarted.get(CareWorker).deliverOne(now),new CareWorker(database).deliverOne(now)]);
+  } finally {
+    await restarted.close();
+  }
+  assert.equal(await database.notification.count({where:{reminderId:job.id}}),1);
+  assert.equal((await request('/notifications',200,{cookie:patient.cookie})).data.reminderLanguage,'hi');
+  await request(base+'/preferences',201,{cookie:patient.cookie,body:{...prefs,categories:[]}});
+  assert.equal((await request(base,200,{cookie:patient.cookie})).data.upcoming.length,0);
+  assert.equal(quietUntil(new Date('2026-03-08T06:30Z'),prefs.zone,'22:00','03:00').toISOString(),'2026-03-08T07:00:00.000Z');
+  assert.equal(quietUntil(new Date('2026-11-01T05:30Z'),prefs.zone,'22:00','02:00').toISOString(),'2026-11-01T07:00:00.000Z');
+});
 
 test('dashboard shows scoped clinical aggregates and operational admin counts', async () => {
   const patient = await fixture('analytics-patient', 'PATIENT');
@@ -86,11 +142,28 @@ test('assigned care participants can share milestones, reports and clinical reco
   await request('/care', 403, { cookie: admin.cookie });
   const plan = (await request('/care', 201, { cookie: doctor.cookie, body })).data;
   const route = '/care/' + plan.id + '/instructions';
+  const care='/notifications/care';
+  const optional={language:'en',zone:'UTC',quietStart:'00:00',quietEnd:'00:00',categories:['ACTIVITY','HYDRATION']};
+  await request(care+'/preferences',201,{cookie:patient.cookie,body:optional});
   const activities = '/care/' + plan.id + '/activities';
   const assignment = { title: 'Synthetic daily activity', localDate: '2026-12-06' };
   await request(activities, 403, { cookie: patient.cookie, body: assignment });
   await request(activities, 400, { cookie: doctor.cookie, body: { ...assignment, localDate: '2026-02-30' } });
   const activity = (await request(activities, 201, { cookie: doctor.cookie, body: assignment })).data;
+  const schedule={category:'ACTIVITY',planId:plan.id,source:activity.id,days:1,at:new Date(Date.now()+86400000).toISOString()};
+  await request(care,403,{cookie:patient.cookie,body:schedule});
+  const stranger=await fixture('reminder-stranger','DOCTOR',true);
+  await request(care,404,{cookie:stranger.cookie,body:schedule});
+  await request(care,201,{cookie:doctor.cookie,body:schedule});
+  const planned=(await request(care,200,{cookie:patient.cookie})).data.upcoming[0];
+  const notePath=care+'/'+planned.id+'/instructions';
+  await request(notePath,403,{cookie:patient.cookie,body:{instructions:'Synthetic reminder'}});
+  await request(notePath,404,{cookie:stranger.cookie,body:{instructions:'Synthetic reminder'}});
+  await request(notePath,201,{cookie:doctor.cookie,body:{instructions:'Synthetic reminder'}});
+  assert.equal((await request(care,200,{cookie:patient.cookie})).data.upcoming[0].patientInstructions,'Synthetic reminder');
+  await request('/care/'+plan.id+'/restrictions',201,{cookie:doctor.cookie,body:{description:'Synthetic combined restrictions; review hydration and movement with the assigned clinician.'}});
+  assert.equal((await request(care,200,{cookie:patient.cookie})).data.upcoming.length,0);
+  await request(care,400,{cookie:patient.cookie,body:{category:'HYDRATION',days:1,at:schedule.at}});
   assert.equal(activity.localDate.slice(0, 10), assignment.localDate);
   const adherence = activities + '/' + activity.id + '/complete';
   await request(adherence, 404, { cookie: other.cookie, body: {} });

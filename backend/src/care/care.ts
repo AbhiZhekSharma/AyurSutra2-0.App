@@ -10,6 +10,7 @@ import { SlotQueryDto, TimeIntervalDto, uuidPattern } from '../request.dto';
 import { futureInterval, SchedulingService } from '../scheduling/scheduling';
 import { Interval } from '../scheduling/slots';
 import { notify } from '../notifications/notifications';
+import { activities } from '../notifications/care-worker';
 
 function trim({ value }: { value: unknown }) {
   return typeof value === 'string' ? value.trim() : value;
@@ -28,6 +29,8 @@ class PlanDto extends TitleDto {
 }
 
 class ActivityDto extends TitleDto {
+  @IsOptional() @IsIn(activities)
+  category?: string;
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   localDate!: string;
 }
@@ -145,7 +148,7 @@ class CareController {
           symptoms: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
           observations: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
           prescriptions: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
-          appointment: { select: { status: true } },
+          appointment: { select: { status: true, patient: {select:{carePreferences:{select:{zone:true}}}} } },
           sessions: { orderBy: { reservation: { startsAt: 'asc' } }, take: 200, include: { reservation: { select: reservationFields } } },
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
@@ -194,7 +197,7 @@ class CareController {
     if (!Number.isFinite(localDate.getTime()) || localDate.toISOString().slice(0, 10) !== body.localDate) throw new BadRequestException();
     return this.write(async tx => {
       await this.requireWritable(tx, id, actor.where);
-      const activity = await tx.dailyActivity.create({ data: { planId: id, title: body.title, localDate } });
+      const activity = await tx.dailyActivity.create({ data: { planId: id, title: body.title, localDate, category: body.category } });
       await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, id);
       return activity;
     });
@@ -209,9 +212,36 @@ class CareController {
       await this.requireWritable(tx, id, actor.where);
       const where = { id: activityId, planId: id };
       if (!await tx.dailyActivity.findFirst({ where, select: { id: true } })) throw new NotFoundException();
-      const changed = await tx.dailyActivity.updateMany({ where: { ...where, completedAt: null }, data: { completedAt: new Date() } });
+      const changed = await tx.dailyActivity.updateMany({ where: { ...where, completedAt: null, skippedAt: null }, data: { completedAt: new Date() } });
+      if (!changed.count && await tx.dailyActivity.count({ where: { ...where, skippedAt: { not: null } } })) throw new ConflictException();
       if (changed.count) await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, id);
+      await tx.careReminder.updateMany({where:{planId:id,source:activityId,status:'PENDING'},data:{status:'CANCELLED'}});
       return { completed: true };
+    });
+  }
+
+  @Post(':id/activities/:activityId/skip')
+  async skipActivity(@Req() request: IncomingMessage, @Param('id') id: string, @Param('activityId') activityId: string) {
+    const actor = await this.participant(request, 'PATIENT');
+    return this.write(async tx => {
+      await this.requireWritable(tx, id, actor.where);
+      const changed = await tx.dailyActivity.updateMany({where:{id:activityId,planId:id,completedAt:null,skippedAt:null},data:{skippedAt:new Date()}});
+      if (!changed.count) throw new NotFoundException();
+      await tx.careReminder.updateMany({where:{planId:id,source:activityId,status:'PENDING'},data:{status:'CANCELLED'}});
+      await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, id);
+      return {skipped:true};
+    });
+  }
+
+  @Post(':id/restrictions')
+  async restrictions(@Req() request: IncomingMessage,@Param('id') id:string,@Body() body:SymptomDto) {
+    const actor = await this.participant(request, 'DOCTOR');
+    return this.write(async tx => {
+      await this.requireWritable(tx,id,actor.where);
+      await tx.treatmentPlan.update({where:{id},data:{restrictions:body.description}});
+      await tx.careReminder.updateMany({where:{planId:id,status:'PENDING'},data:{status:'CANCELLED'}});
+      await audit(tx,'TREATMENT_PLAN_CHANGED',actor.id,id);
+      return {id};
     });
   }
 

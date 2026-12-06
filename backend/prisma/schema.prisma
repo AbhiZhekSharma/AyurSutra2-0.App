@@ -45,6 +45,7 @@ enum PanchakarmaPhase {
   PASCHATKARMA
 }
 enum NotificationKind {
+  CARE_REMINDER
   APPOINTMENT_REQUESTED
   APPOINTMENT_CHANGED
   THERAPY_CHANGED
@@ -68,6 +69,8 @@ model User {
   patientProfile PatientProfile?
   doctorProfile DoctorProfile?
   notifications Notification[]
+  carePreferences CarePreferences?
+  careReminders CareReminder[]
 }
 model AccountLink {
   userId String
@@ -216,6 +219,8 @@ model TreatmentPlan {
   preparationInstructions String?
   therapyInstructions String?
   recoveryInstructions String?
+  restrictions String?
+  reminders CareReminder[]
   activities DailyActivity[]
   milestones TreatmentMilestone[]
   symptoms SymptomReport[]
@@ -225,6 +230,8 @@ model TreatmentPlan {
 }
 
 model DailyActivity {
+  category String @default("ACTIVITY")
+  skippedAt DateTime? @db.Timestamptz(3)
   id String @id @default(uuid())
   planId String
   plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
@@ -292,6 +299,8 @@ model Prescription {
 }
 
 model Notification {
+  reminderId String? @unique
+  reminder CareReminder? @relation(fields: [reminderId], references: [id], onDelete: Restrict)
   id String @id @default(uuid())
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -302,4 +311,33 @@ model Notification {
   readAt DateTime? @db.Timestamptz(3)
   @@index([userId, availableAt])
   @@unique([userId, prescriptionId, availableAt], map: "Notification_medication_reminder_key")
+}
+
+model CarePreferences {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language String
+  zone String
+  quietStart String
+  quietEnd String
+  categories String[]
+}
+
+model CareReminder {
+  patientInstructions String?
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  planId String?
+  plan TreatmentPlan? @relation(fields: [planId], references: [id], onDelete: Restrict)
+  source String
+  category String
+  scheduledAt DateTime @db.Timestamptz(3)
+  dueAt DateTime @db.Timestamptz(3)
+  status String @default("PENDING")
+  attempts Int @default(0)
+  notification Notification?
+  @@unique([userId, category, source, scheduledAt])
+  @@index([status, dueAt])
+  @@index([planId])
 }

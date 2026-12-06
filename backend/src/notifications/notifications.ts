@@ -4,6 +4,8 @@ import { IsISO8601, Matches } from 'class-validator';
 import { IncomingMessage } from 'node:http';
 import { AuthModule, AuthService, Database } from '../auth/auth';
 import { uuidPattern } from '../request.dto';
+import { CareWorker } from './care-worker';
+import { CareRemindersController } from './care-reminders';
 
 export async function notify(db: Pick<Prisma.TransactionClient, 'notification'>, userId: string, kind: Exclude<NotificationKind, 'MEDICATION_REMINDER'>) {
   await db.notification.create({ data: { userId, kind }, select: { id: true } });
@@ -27,14 +29,15 @@ class NotificationsController {
   async inbox(@Req() request: IncomingMessage) {
     const user = await this.auth.current(request);
     const now = new Date();
-    const select = { id: true, kind: true, availableAt: true, readAt: true } as const;
+    const select = { id: true, kind: true, availableAt: true, readAt: true, reminder: { select: { category: true } } } as const;
     const [recent, upcoming] = await Promise.all([
       this.db.notification.findMany({ where: { userId: user.id, availableAt: { lte: now } },
         orderBy: [{ availableAt: 'desc' }, { id: 'desc' }], take: 50, select }),
       this.db.notification.findMany({ where: { userId: user.id, kind: 'MEDICATION_REMINDER', availableAt: { gt: now }, readAt: null },
         orderBy: [{ availableAt: 'asc' }, { id: 'asc' }], take: 50, select }),
     ]);
-    return { recent, upcoming };
+    const prefs = user.role === 'PATIENT' && await this.db.carePreferences.findUnique({where:{userId:user.id},select:{language:true}});
+    return { recent, upcoming, reminderLanguage: prefs ? prefs.language : undefined };
   }
 
   @Post('medication-reminders')
@@ -71,5 +74,5 @@ class NotificationsController {
   }
 }
 
-@Module({ imports: [AuthModule], controllers: [NotificationsController] })
+@Module({ imports: [AuthModule], controllers: [CareRemindersController, NotificationsController], providers: [CareWorker] })
 export class NotificationsModule {}
