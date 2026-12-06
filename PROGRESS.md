@@ -178,3 +178,6 @@ Added SHOWCASE_MODE.bat around the existing supervisor. Windows startup now logs
 
 ## Doctor-managed phase instructions
 Assigned clinicians can save instructions independently for each treatment phase. Patients see the saved text in their journey and matching calendar sessions. Migration 20261205000100_phase_instructions adds three nullable text columns to TreatmentPlan.
+
+## Daily activities and adherence
+Clinicians can assign dated activities. Patients can record completion and clinicians see the same saved progress. The additive DailyActivity migration was applied to development and isolated test databases.

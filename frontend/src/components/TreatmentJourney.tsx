@@ -17,6 +17,7 @@ type Plan = {
   preparationInstructions: string | null;
   therapyInstructions: string | null;
   recoveryInstructions: string | null;
+  activities: { id: string; title: string; localDate: string; completedAt: string | null }[];
   milestones: { id: string; phase: string; title: string; completedAt: string | null }[];
   symptoms: { id: string; description: string; createdAt: string }[];
   sessions: { id: string; phase: string; therapyName: string; reservation: { startsAt: string; endsAt: string; status: string } }[];
@@ -108,6 +109,20 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
         const writable = ['CONFIRMED', 'COMPLETED'].includes(plan.appointment.status);
         return <article key={plan.id} className="care-plan space-y-3 rounded border p-3">
           <h3 className="font-semibold">{plan.title}</h3>
+          <section className="space-y-2">
+            <h4>{language === 'hi' ? 'दैनिक गतिविधियाँ' : 'Daily activities'}</h4>
+            {plan.activities.length === 0 && <p>{language === 'hi' ? 'अभी कोई गतिविधि निर्धारित नहीं है।' : 'No activities assigned yet.'}</p>}
+            {plan.activities.map(activity => <div key={activity.id}>
+              <time dateTime={activity.localDate.slice(0, 10)}>{new Date(activity.localDate).toLocaleDateString(language, { timeZone: 'UTC' })}</time>
+              {' · '}{activity.title}{' · '}{copy(activity.completedAt ? 'Completed' : 'Pending')}
+              {role === 'PATIENT' && writable && !activity.completedAt && <button disabled={busy} onClick={() => void save(`/api/v1/care/${plan.id}/activities/${activity.id}/complete`, {})}>{copy('Mark complete')}</button>}
+            </div>)}
+            {role === 'DOCTOR' && writable && <form onSubmit={submit(`/api/v1/care/${plan.id}/activities`)}>
+              <label>{language === 'hi' ? 'गतिविधि' : 'Activity'}<input className={field} name="title" required maxLength={160}/></label>
+              <label>{language === 'hi' ? 'रोगी की स्थानीय तारीख' : 'Patient-local date'}<input className={field} type="date" name="localDate" required/></label>
+              <button disabled={busy}>{language === 'hi' ? 'गतिविधि निर्धारित करें' : 'Assign activity'}</button>
+            </form>}
+          </section>
           {plan.milestones.length > 0 && <progress className="wellness-progress" value={plan.milestones.filter((milestone) => milestone.completedAt).length} max={plan.milestones.length} aria-label={copy('Treatment journey')}/>}
           <p>{language === 'hi'
             ? `${plan.milestones.length} में से ${plan.milestones.filter((milestone) => milestone.completedAt).length} पड़ाव पूरे हुए`

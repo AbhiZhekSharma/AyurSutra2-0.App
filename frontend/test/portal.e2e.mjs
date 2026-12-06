@@ -222,6 +222,9 @@ try {
     await journey.getByText(text, { exact: true }).first().waitFor();
   }
   await journey.getByLabel('Milestone', { exact: true }).fill('Synthetic milestone');
+  await journey.getByLabel('Activity', { exact: true }).fill('Synthetic daily activity');
+  await journey.getByLabel('Patient-local date').fill(interval(9).slice(0, 10));
+  await action(doctor, journey.getByRole('button', { name: 'Assign activity' }), '/activities');
   await action(doctor, journey.getByRole('button', { name: 'Add milestone' }), '/milestones');
   await action(doctor, journey.getByRole('button', { name: 'Mark complete' }), '/complete');
   await journey.getByLabel('Therapy').selectOption(therapy.id);
@@ -246,6 +249,9 @@ try {
   await patientJourney.getByText('Updated synthetic instructions', { exact: true }).waitFor();
   await patient.getByRole('region', { name: 'Therapy calendar' }).getByText('Updated synthetic instructions').waitFor();
   await patientJourney.getByLabel('Report symptoms').fill('Synthetic symptom report');
+  await action(patient, patientJourney.getByRole('button', { name: 'Mark complete' }), '/complete');
+  await doctor.getByRole('button', { name: 'Refresh treatment journey' }).click();
+  await journey.getByText(/Synthetic daily activity · Completed/).waitFor();
   await action(patient, patientJourney.getByRole('button', { name: 'Submit report' }), '/symptoms');
   await patientJourney.getByText('Synthetic symptom report', { exact: true }).waitFor();
   await patientJourney.getByText('Shared clinical records and prescriptions', { exact: true }).click();

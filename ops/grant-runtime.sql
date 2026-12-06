@@ -7,3 +7,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   "TherapySession", "ClinicalObservation", "Prescription", "Notification", "AccountLink"
   TO ayursutra_api;
 GRANT SELECT, INSERT ON "AuditLog" TO ayursutra_api;
+GRANT SELECT, INSERT ON "DailyActivity" TO ayursutra_api;
+GRANT UPDATE ("completedAt") ON "DailyActivity" TO ayursutra_api;

@@ -27,6 +27,11 @@ class PlanDto extends TitleDto {
   appointmentId!: string;
 }
 
+class ActivityDto extends TitleDto {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  localDate!: string;
+}
+
 class MilestoneDto extends TitleDto {
   @IsEnum(PanchakarmaPhase)
   phase!: PanchakarmaPhase;
@@ -135,6 +140,7 @@ class CareController {
       const plans = await tx.treatmentPlan.findMany({
         where: { appointment: actor.where },
         include: {
+          activities: { orderBy: [{ localDate: 'asc' }, { id: 'asc' }] },
           milestones: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 200 },
           symptoms: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
           observations: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
@@ -177,6 +183,35 @@ class CareController {
       await tx.treatmentPlan.update({ where: { id }, data: { [field]: body.description } });
       await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, id);
       return { id };
+    });
+  }
+
+  @Post(':id/activities')
+  async assignActivity(@Req() request: IncomingMessage, @Param('id') id: string, @Body() body: ActivityDto) {
+    const actor = await this.participant(request, 'DOCTOR');
+    checkId(id);
+    const localDate = new Date(body.localDate + 'T00:00:00Z');
+    if (!Number.isFinite(localDate.getTime()) || localDate.toISOString().slice(0, 10) !== body.localDate) throw new BadRequestException();
+    return this.write(async tx => {
+      await this.requireWritable(tx, id, actor.where);
+      const activity = await tx.dailyActivity.create({ data: { planId: id, title: body.title, localDate } });
+      await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, id);
+      return activity;
+    });
+  }
+
+  @Post(':id/activities/:activityId/complete')
+  async completeActivity(@Req() request: IncomingMessage, @Param('id') id: string, @Param('activityId') activityId: string) {
+    const actor = await this.participant(request, 'PATIENT');
+    checkId(id);
+    checkId(activityId);
+    return this.write(async tx => {
+      await this.requireWritable(tx, id, actor.where);
+      const where = { id: activityId, planId: id };
+      if (!await tx.dailyActivity.findFirst({ where, select: { id: true } })) throw new NotFoundException();
+      const changed = await tx.dailyActivity.updateMany({ where: { ...where, completedAt: null }, data: { completedAt: new Date() } });
+      if (changed.count) await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, id);
+      return { completed: true };
     });
   }
 

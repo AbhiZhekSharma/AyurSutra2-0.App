@@ -120,3 +120,6 @@ Code issue and redemption use the existing session and CSRF controls. The destin
 ### Showcase and private staging boundaries
 
 Showcase mode starts the same loopback services and does not seed, reset or automatically sign into the database. The existing process ownership check still gates shutdown. Private staging remains pending an access perimeter for both frontend and API. The identified Neon project exists, and the connected Vercel and Render inventories showed no AyurSutra frontend project or API service. No staging secrets, deployment, or local data transfer were performed.
+
+## Treatment instructions and daily activities
+Only the verified doctor assigned to a writable plan can change phase instructions or assign an activity. The participating patient can record completion. Repeated completion preserves the original timestamp. Plan reads remain participant-scoped. Audit events contain actor and plan identifiers and omit clinical text.

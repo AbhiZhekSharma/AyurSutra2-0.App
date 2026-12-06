@@ -216,11 +216,22 @@ model TreatmentPlan {
   preparationInstructions String?
   therapyInstructions String?
   recoveryInstructions String?
+  activities DailyActivity[]
   milestones TreatmentMilestone[]
   symptoms SymptomReport[]
   sessions TherapySession[]
   observations ClinicalObservation[]
   prescriptions Prescription[]
+}
+
+model DailyActivity {
+  id String @id @default(uuid())
+  planId String
+  plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  title String
+  localDate DateTime @db.Date
+  completedAt DateTime? @db.Timestamptz(3)
+  @@index([planId, localDate])
 }
 
 model TherapySession {

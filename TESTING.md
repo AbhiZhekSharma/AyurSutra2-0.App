@@ -188,3 +188,5 @@ Hosted run 47401470323 passed migration, integration and build steps but timed o
 
 ## Phase instructions
 Local Chrome portal workflow passed, including clinician creation and editing and patient journey and calendar viewing. The PostgreSQL baseline passed 26/26 before the final extension of the phase assertions.
+
+The expanded PostgreSQL suite passed 26/26 with all three phase fields, ownership checks, invalid activity dates, patient completion and repeat submission. Backend and frontend builds, frontend type checking and ESLint passed. The installed Chrome workflow reached its final success assertion after checking assigned activities and clinician visibility of patient completion.
