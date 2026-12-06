@@ -3,7 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/lib/language';
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 
-type Session = { id: string; therapyName: string; reservation: { startsAt: string; endsAt: string; status: string } };
+type Session = { instructions: string | null; id: string; therapyName: string; reservation: { startsAt: string; endsAt: string; status: string } };
 const dayKey = (date: Date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
   .map(value => String(value).padStart(2, '0')).join('-');
 
@@ -30,10 +30,11 @@ export default function TherapyAgenda({ sessions }: { sessions: Session[] }) {
       <button type="button" onClick={() => setDay(dayKey(new Date()))}>{hi ? 'आज' : 'Today'}</button>
     </div>
     <p role="status">{hi ? `${visible.length} सत्र` : `${visible.length} ${visible.length === 1 ? 'session' : 'sessions'}`}</p>
-    {visible.length ? <ul>{visible.map(({ id, therapyName, reservation }) => <li key={id}>
+    {visible.length ? <ul>{visible.map(({ id, therapyName, reservation, instructions }) => <li key={id}>
       <strong>{therapyName}</strong>
       <span><time dateTime={reservation.startsAt}>{time.format(new Date(reservation.startsAt))}</time> – {time.format(new Date(reservation.endsAt))}</span>
       <span>{copy(reservation.status.toLowerCase())}</span>
+      {instructions && <p className="basis-full whitespace-pre-wrap">{instructions}</p>}
     </li>)}</ul> : <p className="workflow-empty">{hi ? 'इस तारीख के लिए कोई चिकित्सा सत्र नहीं है।' : 'No therapy sessions on this date.'}</p>}
   </section>;
 }

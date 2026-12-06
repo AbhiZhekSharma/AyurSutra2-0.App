@@ -214,6 +214,13 @@ try {
   await doctor.getByLabel('Plan title').fill('Synthetic care journey');
   const plan = await action(doctor, doctor.getByRole('button', { name: 'Create plan' }), '/care');
   const journey = doctor.locator('article').filter({ has: doctor.getByRole('heading', { name: 'Synthetic care journey' }) });
+  const editor = journey.locator('section').filter({ has: doctor.getByRole('heading', { name: /Pradhanakarma/i }) }).locator('details').first();
+  await editor.locator('summary').click();
+  for (const text of ['Synthetic instructions', 'Updated synthetic instructions']) {
+    await editor.locator('textarea').fill(text);
+    await action(doctor, editor.getByRole('button', { name: 'Save instructions' }), '/instructions');
+    await journey.getByText(text, { exact: true }).first().waitFor();
+  }
   await journey.getByLabel('Milestone', { exact: true }).fill('Synthetic milestone');
   await action(doctor, journey.getByRole('button', { name: 'Add milestone' }), '/milestones');
   await action(doctor, journey.getByRole('button', { name: 'Mark complete' }), '/complete');
@@ -236,6 +243,8 @@ try {
   await patient.getByLabel('Therapy date').fill(interval(9).slice(0, 10));
   await patient.getByRole('region', { name: 'Therapy calendar' }).getByText(therapy.name, { exact: true }).waitFor();
   const patientJourney = patient.locator('article').filter({ hasText: 'Synthetic care journey' });
+  await patientJourney.getByText('Updated synthetic instructions', { exact: true }).waitFor();
+  await patient.getByRole('region', { name: 'Therapy calendar' }).getByText('Updated synthetic instructions').waitFor();
   await patientJourney.getByLabel('Report symptoms').fill('Synthetic symptom report');
   await action(patient, patientJourney.getByRole('button', { name: 'Submit report' }), '/symptoms');
   await patientJourney.getByText('Synthetic symptom report', { exact: true }).waitFor();

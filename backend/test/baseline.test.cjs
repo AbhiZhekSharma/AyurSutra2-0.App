@@ -85,6 +85,22 @@ test('assigned care participants can share milestones, reports and clinical reco
   await request('/care', 403, { cookie: patient.cookie, body });
   await request('/care', 403, { cookie: admin.cookie });
   const plan = (await request('/care', 201, { cookie: doctor.cookie, body })).data;
+  const route = '/care/' + plan.id + '/instructions';
+  const update = { phase: 'PURVAKARMA', description: 'Synthetic preparation' };
+  await request(route, 403, { cookie: patient.cookie, body: update });
+  const outsider = await fixture('instruction-doctor', 'DOCTOR', true);
+  await request(route, 404, { cookie: outsider.cookie, body: update });
+  await request(route, 201, { cookie: doctor.cookie, body: update });
+  await request(route, 201, { cookie: doctor.cookie, body: { ...update, description: 'Revised preparation' } });
+  await request(route, 400, { cookie: doctor.cookie, body: { phase: 'UNKNOWN', description: 'Synthetic' } });
+  await request(route, 400, { cookie: doctor.cookie, body: { ...update, description: '  ' } });
+  await request(route, 201, { cookie: doctor.cookie, body: { phase: 'PRADHANAKARMA', description: 'परीक्षण निर्देश' } });
+  await request(route, 201, { cookie: doctor.cookie, body: { phase: 'PASCHATKARMA', description: 'Synthetic recovery' } });
+  const stored = await database.treatmentPlan.findUniqueOrThrow({ where: { id: plan.id } });
+  assert.equal(stored.preparationInstructions, 'Revised preparation');
+  assert.equal(stored.therapyInstructions, 'परीक्षण निर्देश');
+  assert.equal(stored.recoveryInstructions, 'Synthetic recovery');
+  assert.equal((await request('/care', 200, { cookie: patient.cookie })).data.find(p => p.id === plan.id).preparationInstructions, 'Revised preparation');
   await request('/care', 409, { cookie: doctor.cookie, body });
   const milestone = (await request(`/care/${plan.id}/milestones`, 201, {
     cookie: doctor.cookie, body: { title: 'Synthetic milestone', phase: 'PURVAKARMA' },

@@ -39,6 +39,11 @@ class SymptomDto {
   description!: string;
 }
 
+class PhaseInstructionsDto extends SymptomDto {
+  @IsEnum(PanchakarmaPhase)
+  phase!: PanchakarmaPhase;
+}
+
 class TherapySlotQuery extends SlotQueryDto {
   @Matches(uuidPattern)
   therapyTypeId!: string;
@@ -158,6 +163,20 @@ class CareController {
       const plan = await tx.treatmentPlan.create({ data: body });
       await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, plan.id);
       return plan;
+    });
+  }
+
+  @Post(':id/instructions')
+  @Header('Cache-Control', 'no-store')
+  async instructions(@Req() request: IncomingMessage, @Param('id') id: string, @Body() body: PhaseInstructionsDto) {
+    const actor = await this.participant(request, 'DOCTOR');
+    checkId(id);
+    const field = { PURVAKARMA: 'preparationInstructions', PRADHANAKARMA: 'therapyInstructions', PASCHATKARMA: 'recoveryInstructions' }[body.phase];
+    return this.write(async tx => {
+      await this.requireWritable(tx, id, actor.where);
+      await tx.treatmentPlan.update({ where: { id }, data: { [field]: body.description } });
+      await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, id);
+      return { id };
     });
   }
 

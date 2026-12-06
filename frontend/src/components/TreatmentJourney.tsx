@@ -14,12 +14,21 @@ const phases = [
 type Path = `/api/v1/${string}`;
 type Plan = {
   id: string; appointmentId: string; title: string; appointment: { status: string };
+  preparationInstructions: string | null;
+  therapyInstructions: string | null;
+  recoveryInstructions: string | null;
   milestones: { id: string; phase: string; title: string; completedAt: string | null }[];
   symptoms: { id: string; description: string; createdAt: string }[];
   sessions: { id: string; phase: string; therapyName: string; reservation: { startsAt: string; endsAt: string; status: string } }[];
   observations: { id: string; title: string; narrative: string; createdAt: string }[];
   prescriptions: { id: string; medication: string; dose: string; instructions: string; createdAt: string }[];
 };
+function phaseText(plan: Plan, phase: string) {
+  if (phase === 'PURVAKARMA') return plan.preparationInstructions;
+  if (phase === 'PRADHANAKARMA') return plan.therapyInstructions;
+  if (phase === 'PASCHATKARMA') return plan.recoveryInstructions;
+  return null;
+}
 type Appointment = { id: string; startsAt: string; status: string; counterpartName: string | null };
 
 async function request<Result>(path: Path, body?: unknown): Promise<Result> {
@@ -83,7 +92,7 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
   return (
     <section className="care-workspace space-y-4">
       <h2 className="text-xl font-semibold">{copy("Treatment journey")}</h2>
-      {plans && <TherapyAgenda sessions={plans.flatMap(plan => plan.sessions)}/>}
+      {plans && <TherapyAgenda sessions={plans.flatMap(plan => plan.sessions.map(session => ({ ...session, instructions: phaseText(plan, session.phase) })))}/>}
       {message ? <p className={'workflow-feedback ' + (failed ? 'is-error' : '')} role={failed ? 'alert' : 'status'}>{copy(message)}</p> :
         !plans && <LoadingPanel label={copy('Loading treatment plans…')}/>}
       <button type="button" className="underline" onClick={() => { setMessage(''); setFailed(false); setVersion((previous) => previous + 1); }}>{copy("Refresh treatment journey")}</button>
@@ -106,6 +115,17 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
           {!writable && <p>{copy("This journey is read-only because its appointment is closed.")}</p>}
           {phases.map(([phase, label]) => <section key={phase} className="space-y-2 rounded-r-lg border-l-4 border-emerald-600 bg-emerald-50 p-3">
             <h4 className="font-medium">{copy(label)}</h4>
+            {phaseText(plan, phase) && <p className="whitespace-pre-wrap">{phaseText(plan, phase)}</p>}
+            {role === 'DOCTOR' && writable && <details>
+              <summary>{language === 'hi' ? 'निर्देश संपादित करें' : 'Edit phase instructions'}</summary>
+              <form key={phaseText(plan, phase) ?? ''} onSubmit={submit(`/api/v1/care/${plan.id}/instructions`)}>
+                <input type="hidden" name="phase" value={phase}/>
+                <label>{copy(label)} · {language === 'hi' ? 'निर्देश' : 'Instructions'}
+                  <textarea name="description" required maxLength={2000} className={field} defaultValue={phaseText(plan, phase) ?? ''}/>
+                </label>
+                <button disabled={busy}>{language === 'hi' ? 'निर्देश सहेजें' : 'Save instructions'}</button>
+              </form>
+            </details>}
             {plan.sessions.filter((session) => session.phase === phase).map((session) => <div key={session.id} className="space-y-1">
               <p>{session.therapyName} · {new Date(session.reservation.startsAt).toLocaleString(language)} · {copy(session.reservation.status.toLowerCase())}</p>
               {role === 'DOCTOR' && writable && session.reservation.status === 'CONFIRMED' && <>

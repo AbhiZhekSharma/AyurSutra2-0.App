@@ -175,3 +175,6 @@ The portal account panel supports bilingual email code verification through the 
 ## Windows showcase and accessible registration, 2026-12-05
 
 Added SHOWCASE_MODE.bat around the existing supervisor. Windows startup now logs distinct readiness checks and retries once after a frontend build timeout. Restarted the existing stack and verified that a second showcase launch reused both application processes. The reviewed motion rules from PR #1 are incorporated with an additional signup-hover contrast fix.
+
+## Doctor-managed phase instructions
+Assigned clinicians can save instructions independently for each treatment phase. Patients see the saved text in their journey and matching calendar sessions. Migration 20261205000100_phase_instructions adds three nullable text columns to TreatmentPlan.

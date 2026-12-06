@@ -185,3 +185,6 @@ Reviewed PR #1 and retained its motion rules alongside the local registration an
 Windows checks passed for STOP_AYURSUTRA.bat, SHOWCASE_MODE.bat through START_AYURSUTRA.bat, CHECK_STATUS.bat and OPEN_PRISMA_STUDIO.bat. The first cold start attempt hit the frontend build timeout. The next launch reached readiness. The database retained all 12 migrations. Studio returned HTTP 200 and stopped cleanly. During a controlled API crash the frontend returned 200 and retained its PID, the proxy temporarily returned 503, then database-backed readiness recovered. A second showcase launch reused both process IDs. A Windows reboot and the new automatic build retry path were not exercised.
 
 Hosted run 47401470323 passed migration, integration and build steps but timed out waiting for mobile metrics focus. The keyboard check now tests the metrics before navigating to the Account anchor, which schedules its own focus update. The full installed Chrome rerun passed. Synthetic screenshots are under frontend/test-results/0794f06f-010e-4e92-89cd-90241e4709c7.
+
+## Phase instructions
+Local Chrome portal workflow passed, including clinician creation and editing and patient journey and calendar viewing. The PostgreSQL baseline passed 26/26 before the final extension of the phase assertions.
