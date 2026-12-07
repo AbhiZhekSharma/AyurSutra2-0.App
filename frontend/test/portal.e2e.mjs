@@ -189,6 +189,12 @@ try {
   assert.equal(enrolled.patientProfile.displayName, 'Synthetic browser patient');
   await login(patient, patientEmail, 'Patient');
   await patient.getByRole('heading', { name: 'Welcome, Synthetic browser patient' }).waitFor();
+  const patientNav = patient.getByRole('navigation', { name: 'Portal navigation' });
+  const openPatientView = async (id) => {
+    await patient.evaluate(section => { location.hash = section; }, id);
+    await patient.locator('#' + id).waitFor();
+  };
+  await patientNav.getByRole('link', { name: 'Profile' }).click();
   await patient.getByText('Verify email with a code', { exact: true }).click();
   await action(patient, patient.getByRole('button', { name: 'Send code', exact: true }), '/verify/code/request', 204);
   await patient.getByLabel('Eight-digit code').fill(await mailbox.takeCode(patientEmail));
@@ -196,6 +202,7 @@ try {
   await patient.getByText('Email verified', { exact: true }).waitFor();
   await screenshot(patient, 'patient-email-code-verified');
   assert.equal((await patient.request.get(`${origin}/api/v1/admin/doctors`)).status(), 403);
+  await openPatientView('portal-appointments');
   await patient.getByLabel('Verified practitioner').selectOption(doctorRecord.id);
   const book = async (time) => {
     await patient.getByLabel('Available times').selectOption(time);
@@ -247,14 +254,17 @@ try {
   await screenshot(doctor, 'doctor-treatment-journey');
 
   await patient.reload();
+  await openPatientView('portal-journey');
   await patient.getByLabel('Therapy date').fill(interval(9).slice(0, 10));
   await patient.getByRole('region', { name: 'Therapy calendar' }).getByText(therapy.name, { exact: true }).waitFor();
   const patientJourney = patient.locator('article').filter({ hasText: 'Synthetic care journey' });
+  await openPatientView('portal-notices');
   await patient.getByText('My daily care reminders',{exact:true}).click();
   await patient.getByRole('checkbox',{name:'Assigned activity',exact:true}).check();
   await action(patient,patient.getByRole('button',{name:'Save preferences'}),'/preferences');
   await patient.getByText('My daily care reminders',{exact:true}).click();
   await doctor.getByText('Plan reminders',{exact:true}).click();
+  await openPatientView('portal-journey');
   const reminders=journey.locator('details').filter({has:doctor.getByRole('button',{name:'Schedule reminder'})});
   await reminders.getByLabel('Approved care record').selectOption({label:'Synthetic daily activity'});
   await reminders.getByLabel('First reminder (device time)').fill(interval(11).slice(0,16));
@@ -273,6 +283,7 @@ try {
   await patientJourney.getByText('Shared clinical records and prescriptions', { exact: true }).click();
   await patientJourney.getByText('Synthetic test item', { exact: true }).waitFor();
   await patientJourney.getByLabel('In-app reminder time').fill(interval(11).slice(0, 16));
+  await openPatientView('portal-notices');
   await patient.getByText('My daily care reminders',{exact:true}).click();
   const daily=patient.locator('details').filter({has:patient.getByRole('button',{name:'Save preferences'})});
   await daily.getByLabel('Morning greeting',{exact:true}).check();
@@ -291,31 +302,68 @@ try {
   const { CareWorker }=require('../../backend/dist/notifications/care-worker');
   await new CareWorker(db).deliverOne();
   await patient.getByText('My daily care reminders',{exact:true}).click();
+  await openPatientView('portal-journey');
   await action(patient, patientJourney.getByRole('button', { name: 'Set reminder' }), '/medication-reminders');
-  await patient.locator('summary').filter({ hasText: /^Notifications/ }).click();
+  await openPatientView('portal-notices');
   await patient.getByRole('button', { name: 'Refresh notifications' }).click();
   await patient.getByText('A prescription is available in your treatment journey').waitFor();
   await patient.getByText('सुप्रभात! आपका दिन स्वस्थ, सुरक्षित और खुशियों से भरा रहे।',{exact:true}).waitFor();
   await patient.getByText('Upcoming reminders').waitFor();
   await checkAccessibility(patient, 'Patient');
   await screenshot(patient, 'patient-journey');
-  await patient.getByRole('link',{name:'AyurAI',exact:true}).click();
+  if (process.env.PATIENT_UX_CAPTURE) {
+    const viewport = patient.viewportSize();
+    await patientNav.getByRole('link', {name:'Home',exact:true}).click();
+    await patient.getByRole('heading',{name:'Next appointment'}).waitFor();
+    for (const width of [1440, 768, 390]) {
+      await patient.setViewportSize({ width, height: 900 });
+      await patient.screenshot({ path: `${screenshots}patient-${process.env.PATIENT_UX_CAPTURE}-${width}.png`, animations: 'disabled' });
+      const dimensions = await patient.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }));
+      assert.equal(dimensions.document, dimensions.viewport, 'patient overview width '+width);
+      const targets = await patientNav.getByRole('link').evaluateAll(links => links.map(link=>[link.offsetWidth,link.offsetHeight]));
+      assert.equal(targets.length,4);
+      assert.ok(targets.every(([w,h])=>w>=44&&h>=44));
+      const widths = await patient.locator('.patient-card').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().width));
+      assert.equal(widths.length,4);
+      assert.ok(widths.every(cardWidth=>Math.abs(cardWidth-widths[0])<1));
+    }
+    await patient.setViewportSize(viewport);
+  }
+  const launcher=patient.getByRole('button',{name:'Open AyurAI'});
+  await patient.setViewportSize({width:390,height:844});
+  await launcher.focus();
+  await patient.keyboard.press('Enter');
   const chat=patient.locator('#portal-ayurai');
+  await chat.getByRole('button',{name:'Close AyurAI'}).and(patient.locator(':focus')).waitFor();
+  await patient.keyboard.press('Escape');
+  await launcher.and(patient.locator(':focus')).waitFor();
+  await launcher.click();
   await chat.getByRole('button',{name:'My active prescriptions'}).click();
   await chat.getByRole('log').getByText(/Synthetic test item/).waitFor();
   await chat.getByRole('log').getByText(/Source · Prescription/).waitFor();
+  assert.ok(await chat.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await checkAccessibility(patient, 'Patient AyurAI');
+  if(process.env.PATIENT_UX_CAPTURE) await patient.screenshot({path:`${screenshots}patient-chat-390.png`,animations:'disabled'});
   await chat.getByLabel('Your question').fill('Change appointment');
   await chat.getByRole('button',{name:'Ask AyurAI'}).click();
   await chat.getByRole('link',{name:'Review and confirm in the portal'}).click();
-  assert.equal(await patient.evaluate(()=>document.activeElement?.id),'portal-appointments');
+  await patient.locator('#portal-appointments:focus').waitFor();
+  await launcher.click();
   await chat.getByRole('button',{name:'Clear conversation'}).click();
   await chat.getByLabel('Your question').fill('Set reminder');
   await chat.getByRole('button',{name:'Ask AyurAI'}).click();
   await chat.getByRole('link',{name:'Review and confirm in the portal'}).click();
-  assert.ok(await patient.locator('#portal-care-reminders details').evaluate(element=>element.open));
+  await patient.locator('#portal-care-reminders details[open]').waitFor();
   await patient.getByText('My daily care reminders',{exact:true}).click();
+  await launcher.click();
   await chat.getByRole('button',{name:'Clear conversation'}).click();
+  await chat.getByRole('button',{name:'Close AyurAI'}).click();
+  await patient.setViewportSize({width:1360,height:960});
 
+  await patientNav.getByRole('link',{name:'Records',exact:true}).click();
+  await patientJourney.getByText('Synthetic test item',{exact:true}).waitFor();
+  await patientNav.getByRole('link',{name:'My Care',exact:true}).click();
+  await patient.getByRole('navigation',{name:'Care views'}).getByRole('link',{name:'Appointments'}).click();
   await patient.getByLabel('Verified practitioner').selectOption(doctorRecord.id);
   const extra = await book(interval(12));
   const extraCard = patient.locator('article').filter({ has: patient.getByText('requested', { exact: true }) });
@@ -342,15 +390,17 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), role + ' mobile width');
     const metrics = page.locator('.summary-stats[tabindex="0"]');
     const overview = page.getByRole('region', { name: 'Overview' });
-    await overview.and(page.locator('[aria-busy="false"]')).waitFor();
-    await metrics.waitFor();
-    await overview.getByRole('button', { name: 'Refresh overview' }).focus();
-    await page.keyboard.press('Tab');
-    await metrics.and(page.locator(':focus')).waitFor();
-    const account = page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: 'Account' });
+    if (role !== 'Patient') {
+      await overview.and(page.locator('[aria-busy="false"]')).waitFor();
+      await metrics.waitFor();
+      await overview.getByRole('button', { name: 'Refresh overview' }).focus();
+      await page.keyboard.press('Tab');
+      await metrics.and(page.locator(':focus')).waitFor();
+    }
+    const account = page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: role === 'Patient' ? 'Profile' : 'Account' });
     await account.focus();
     await page.keyboard.press('Enter');
-    assert.equal(await page.evaluate(() => document.activeElement?.id), 'portal-account', role);
+    await page.locator('#portal-account:focus').waitFor();
     await checkAccessibility(page, role + ' mobile');
     await page.setViewportSize({ width: 1360, height: 960 });
   }

@@ -54,7 +54,7 @@ export async function checkReset(browser, origin, user, oldPassword, password) {
 export async function checkVerification(browser, origin, user, password) {
   const page = await browser.newPage();
   try {
-    await page.goto(origin + '/portal');
+    await page.goto(origin + '/portal#portal-account');
     await page.getByLabel('Email', { exact: true }).fill(user.email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -75,14 +75,14 @@ export async function checkVerification(browser, origin, user, password) {
     await page.getByLabel('Email', { exact: true }).waitFor();
     await page.goto(fresh);
     await page.getByRole('button', { name: 'Verify email' }).waitFor();
-    await page.goto(origin + '/portal');
+    await page.goto(origin + '/portal#portal-account');
     await page.getByRole('link', { name: 'Verify email' }).waitFor();
     await page.goto(fresh);
     await page.getByLabel('Language').selectOption('hi');
     await page.getByRole('button', { name: 'ईमेल सत्यापित करें' }).click();
     await page.getByText('आपका ईमेल सत्यापित हो गया है।').waitFor();
     await page.getByLabel('भाषा').selectOption('en');
-    await page.goto(origin + '/portal');
+    await page.goto(origin + '/portal#portal-account');
     await page.getByText('Email verified', { exact: true }).waitFor();
   } finally { await page.close(); }
 }

@@ -1,0 +1,128 @@
+.premium-portal.role-patient {
+  --patient-gap: clamp(12px, 2vw, 22px);
+  --patient-padding: clamp(16px, 2.1vw, 28px);
+  --patient-radius: 16px;
+  --patient-surface: #fffefa;
+  --patient-text: #16382e;
+  --patient-target: 44px;
+}
+.role-patient [hidden] { display: none !important; }
+.role-patient .wellness-dashboard { max-width: 1120px; }
+.role-patient .patient-overview,
+.role-patient .patient-card-grid { display: grid; gap: var(--patient-gap); }
+.role-patient .patient-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.role-patient .patient-welcome,
+.role-patient .patient-card {
+  border: 1px solid hsl(var(--ay-line));
+  border-radius: var(--patient-radius);
+  padding: var(--patient-padding);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.role-patient .patient-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--patient-gap);
+  background: #183d31;
+  color: #fffefa;
+}
+.role-patient .patient-welcome h3 { font: 600 clamp(22px, 3vw, 32px)/1.2 Georgia, serif; }
+.role-patient .patient-welcome p { margin-top: 6px; font-size: 15px; }
+.role-patient .patient-card {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+  background: var(--patient-surface);
+  color: var(--patient-text);
+}
+.role-patient .patient-card h4 { display: flex; gap: 10px; align-items: center; font-size: 18px; font-weight: 650; }
+.role-patient .patient-card h4 svg { flex: none; }
+.role-patient .patient-card-content { font-size: 15px; line-height: 1.55; }
+.role-patient .patient-card-content time { display: block; }
+.role-patient .patient-card-content ul { list-style: disc; padding-inline-start: 1.3rem; }
+.role-patient .patient-card progress { width: 100%; accent-color: #2f6c50; }
+.role-patient .patient-action {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-height: var(--patient-target);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #e6efdf;
+  color: var(--patient-text);
+  font-size: 14px;
+  font-weight: 650;
+}
+.role-patient .patient-action:hover { background: #d6e8ce; }
+.role-patient .patient-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.role-patient .patient-welcome .patient-action:focus-visible { outline-color: white; }
+.role-patient .patient-care-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--patient-gap); }
+.role-patient .patient-statistics { margin-top: var(--patient-gap); }
+.role-patient .care-workspace[data-patient-section="records"] .care-plan > :not(h3, .plan-records),
+.role-patient .care-workspace[data-patient-section="activities"] .care-plan > :not(h3, .plan-activities) { display: none; }
+.premium-portal.role-patient .workspace-section p,
+.premium-portal.role-patient details { font-size: 15px; line-height: 1.55; }
+.role-patient .wellness-dashboard :is(button, summary, select, input:not([type="checkbox"], [type="radio"])) { min-height: var(--patient-target); }
+.role-patient .wellness-dashboard summary { padding-block: 10px; cursor: pointer; }
+.role-patient .workspace-section :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+.premium-portal.role-patient .wellness-brandbar { justify-content: flex-end; gap: 12px; }
+.role-patient .patient-brand { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: auto; min-height: 44px; font: 600 19px Georgia, serif; }
+.role-patient .patient-brand svg { flex-shrink: 0; }
+.role-patient .patient-chat-launch {
+  position: fixed;
+  right: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 35;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid #315b4b;
+  border-radius: 24px;
+  background: #15372d;
+  color: white;
+  box-shadow: 0 4px 14px #15372d36;
+}
+.role-patient .patient-chat {
+  position: fixed;
+  inset: auto 16px 20px auto;
+  margin: 0;
+  width: min(470px, calc(100% - 32px));
+  max-height: min(720px, calc(100dvh - 48px));
+  padding: 16px;
+  border: 1px solid #cbdacf;
+  border-radius: var(--patient-radius);
+  background: var(--patient-surface);
+  color: var(--patient-text);
+  box-shadow: 0 12px 50px #15372d35;
+}
+.role-patient .patient-chat[open] { display: flex; flex-direction: column; gap: 12px; }
+.role-patient .patient-chat::backdrop { background: #15372d25; }
+.role-patient .patient-chat-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 19px; font-weight: 650; }
+.role-patient .patient-chat-header button { display: grid; place-content: center; min-width: 44px; }
+.role-patient .patient-chat-body { min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.role-patient .patient-chat-body > p { margin-bottom: 12px; }
+.role-patient .patient-chat textarea { font-size: 16px; }
+.role-patient .patient-chat-form > button { background: #15372d; color: white; border-radius: 8px; }
+@media (max-width: 900px) {
+  .premium-portal.wellness-authenticated.role-patient { padding: 0 16px calc(138px + env(safe-area-inset-bottom)); }
+  .role-patient .portal-sidebar { inset: auto 8px max(8px, env(safe-area-inset-bottom)); width: auto; padding: 6px; border-radius: 14px; }
+  .role-patient .portal-sidebar > .wellness-brand, .role-patient .sidebar-caption { display: none; }
+  .role-patient .portal-menu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  .role-patient .portal-menu a { min-width: 44px; min-height: 50px; flex-direction: column; justify-content: center; padding: 5px 1px; gap: 4px; font-size: 12px; text-align: center; }
+  .role-patient .patient-chat-launch { bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .role-patient .patient-chat {
+    --chat-bottom: max(calc(76px + env(safe-area-inset-bottom)), var(--chat-keyboard-inset, 0px));
+    inset: auto 8px var(--chat-bottom) 8px;
+    width: auto;
+    max-width: none;
+    max-height: min(calc(var(--chat-viewport-height, 100dvh) - 16px), calc(100dvh - var(--chat-bottom) - 12px));
+  }
+}
+@media (max-width: 560px) {
+  .role-patient .patient-card-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -12,13 +12,15 @@ import CatalogManager from '@/components/CatalogManager';
 import TreatmentJourney from '@/components/TreatmentJourney';
 import NotificationInbox from '@/components/NotificationInbox';
 import AyurAi from '@/components/AyurAi';
+import PatientOverview from '@/components/PatientOverview';
+import './patient-portal.css';
 import { CareReminders, ReminderHealth } from '@/components/CareReminders';
 const DashboardSummary = lazy(() => import('@/components/DashboardSummary'));
 import AuditPanel from '@/components/AuditPanel';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { useLanguage } from '@/lib/language';
 import { useWorkflowCopy } from '@/lib/workflow-copy';
-import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, Eye, EyeOff, LockKeyhole, Settings2 } from 'lucide-react';
+import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, Eye, EyeOff, LockKeyhole, Settings2, FileText, MessageCircle } from 'lucide-react';
 type User = {id: string; email: string; role: 'PATIENT' | 'DOCTOR' | 'ADMIN'; verifiedAt: string | null; emailVerifiedAt: string | null};
 const portalName = { PATIENT: 'Patient', DOCTOR: 'Doctor', ADMIN: 'Admin' };
 const formTitle = { login: 'Sign in', register: 'Create patient account', invite: 'Accept invitation' };
@@ -49,6 +51,7 @@ export default function Portal() {
   const [roleIntent, setRoleIntent] = useState<User['role']>('PATIENT');
   const [visiblePassword, setVisiblePassword] = useState(false);
   const [activeSection, setActiveSection] = useState('portal-overview');
+  const [chatOpen, setChatOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [profileWelcome, setProfileWelcome] = useState<{ id: string; name: string }>();
   const updateWelcome = useCallback((name: string) => {
@@ -60,21 +63,35 @@ export default function Portal() {
   const showSection = useCallback((target: string) => {
     const destination = document.getElementById(target);
     if (!destination) return;
-    const detail = destination.querySelector('details');
-    if (detail) detail.open = true;
-    destination.focus({ preventScroll: true });
     setActiveSection(target);
-  }, []);
+    const focus = () => {
+      const detail = user?.role !== 'PATIENT' || ['portal-notices', 'portal-care-reminders'].includes(target)
+        ? destination.querySelector('details') : null;
+      if (detail) detail.open = true;
+      destination.focus({ preventScroll: true });
+      if (user?.role === 'PATIENT') window.scrollTo(0, 0);
+      else destination.scrollIntoView({ block: 'start' });
+    };
+    if (user?.role === 'PATIENT') requestAnimationFrame(focus);
+    else focus();
+  }, [user?.role]);
 
   useEffect(() => {
     if (!user) { setActiveSection('portal-overview'); return; }
     function followHash() {
       const target = window.location.hash.slice(1);
+      if (!target) {
+        if (user?.role === 'PATIENT') setActiveSection('portal-overview');
+        return;
+      }
+      if (target === 'portal-ayurai' && user?.role === 'PATIENT') {
+        setChatOpen(true);
+        return;
+      }
       if (!target.startsWith('portal-')) return;
       const section = document.getElementById(target);
       if (!section) return;
       showSection(target);
-      section.scrollIntoView({ block: 'start' });
     }
     followHash();
     window.addEventListener('hashchange', followHash);
@@ -134,6 +151,7 @@ export default function Portal() {
     setFailed(false);
     try {
       await api(path, {});
+      setChatOpen(false);
       setUser(null);
       setVisiblePassword(false);
     } catch {
@@ -144,6 +162,13 @@ export default function Portal() {
     }
   }
 
+  const patient = user?.role === 'PATIENT';
+  const patientView = ({
+    'portal-records': 'portal-journey', 'portal-daily': 'portal-journey',
+    'portal-care-reminders': 'portal-notices', 'portal-profile': 'portal-account', 'portal-workspace': 'portal-journey',
+  } as Record<string, string>)[activeSection] ?? activeSection;
+  const hide = (section: string) => patient && patientView !== section;
+
   return (
     <main className={`wellness-app premium-portal ${user ? 'wellness-authenticated role-' + user.role.toLowerCase() : 'wellness-signin'}`}>
       <a href={user ? '#portal-overview' : '#auth-form'} className="skip-link">{hindi ? 'मुख्य सामग्री पर जाएँ' : 'Skip to content'}</a>
@@ -151,7 +176,12 @@ export default function Portal() {
         <a href="/" className="wellness-brand"><span className="wellness-brand-icon"><Leaf aria-hidden="true"/></span><span>AyurSutra<small>{hindi ? 'आपकी देखभाल का स्थान' : 'YOUR CARE SPACE'}</small></span></a>
         <p className="sidebar-caption">{hindi ? 'आपका कार्यस्थल' : 'YOUR WORKSPACE'}</p>
         <nav className="portal-menu" aria-label={hindi ? 'पोर्टल नेविगेशन' : 'Portal navigation'}>
-          {([
+          {patient ? ([
+            ['portal-overview', LayoutDashboard, hindi ? 'होम' : 'Home'],
+            ['portal-journey', Sprout, hindi ? 'मेरी देखभाल' : 'My Care'],
+            ['portal-records', FileText, hindi ? 'रिकॉर्ड' : 'Records'],
+            ['portal-account', UserRound, hindi ? 'प्रोफ़ाइल' : 'Profile'],
+          ] as const).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={(target === 'portal-journey' ? ['portal-journey','portal-daily','portal-appointments'].includes(activeSection) : activeSection === target) ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>) : ([
             ['portal-overview', LayoutDashboard, hindi ? 'सारांश' : 'Overview'],
             ['portal-appointments', user.role === 'ADMIN' ? ShieldCheck : CalendarDays, user.role === 'ADMIN' ? (hindi ? 'चिकित्सक सत्यापन' : 'Practitioners') : (hindi ? 'अपॉइंटमेंट' : 'Appointments')],
             ['portal-journey', user.role === 'ADMIN' ? Settings2 : Sprout, user.role === 'ADMIN' ? (hindi ? 'क्लिनिक और उपचार' : 'Clinic management') : (hindi ? 'उपचार यात्रा' : 'Treatment journey')],
@@ -159,38 +189,52 @@ export default function Portal() {
             ['portal-ayurai', Sprout, hindi ? 'आयुरएआई' : 'AyurAI'],
             ['portal-workspace', PanelsTopLeft, hindi ? 'सभी उपकरण' : 'All care tools'],
             ['portal-account', UserRound, hindi ? 'खाता' : 'Account'],
-          ] as const).filter(([target]) => (target!=='portal-ayurai'||user.role==='PATIENT') && !(pendingDoctor && ['portal-appointments', 'portal-journey'].includes(target))).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={activeSection === target ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>)}
+          ] as const).filter(([target]) => (patient ? !['portal-workspace','portal-ayurai'].includes(target) : target !== 'portal-ayurai') && !(pendingDoctor && ['portal-appointments', 'portal-journey'].includes(target))).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={(patient ? patientView : activeSection) === target ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{patient && target === 'portal-journey' ? (hindi ? 'देखभाल' : 'Care') : label}</span></a>)}
         </nav>
 
       </aside> : <aside className="auth-story"><a href="/" className="wellness-brand"><span className="wellness-brand-icon"><Leaf aria-hidden="true"/></span><span>AyurSutra<small>{hindi ? 'आयुर्वेद · देखभाल · जुड़ाव' : 'AYURVEDA · CARE · CONNECTION'}</small></span></a><div><p className="eyebrow">{hindi ? 'हर पड़ाव पर आपके साथ' : 'A LITTLE CLOSER TO BALANCE'}</p><h1>{hindi ? 'आपकी देखभाल।\nआपकी गति।' : <>Your care.<br/><em>Your own rhythm.</em></>}</h1><p>{hindi ? 'अपॉइंटमेंट से आगे की देखभाल तक, एक जुड़ी हुई आयुर्वेदिक यात्रा।' : 'From your first appointment to ongoing care. A more connected Ayurveda journey begins here.'}</p></div><p className="auth-story-foot"><ShieldCheck aria-hidden="true"/>{hindi ? 'सुरक्षित सत्र · खाते के अनुसार पहुँच' : 'Secure sessions · Account-based access'}</p></aside>}
       <section className={`wellness-shell ${user ? 'wellness-dashboard' : 'wellness-login'}`}>
         <header className="wellness-brandbar">
-          {user ? <span className="workspace-breadcrumb">{hindi ? 'मेरा कार्यस्थल' : 'My workspace'}<span>/</span>{hindi ? { PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role] : portalName[user.role]}</span> : <a href="/" className="auth-mobile-brand wellness-brand"><Leaf aria-hidden="true"/>AyurSutra</a>}
+          {patient ? <a href="/" className="patient-brand"><Leaf aria-hidden="true" size={18}/>AyurSutra</a> : user ? <span className="workspace-breadcrumb">{hindi ? 'मेरा कार्यस्थल' : 'My workspace'}<span>/</span>{hindi ? { PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role] : portalName[user.role]}</span> : <a href="/" className="auth-mobile-brand wellness-brand"><Leaf aria-hidden="true"/>AyurSutra</a>}
           <LanguageSwitch/>
+          {patient && <a className="patient-action" href="#portal-notices" aria-label={hindi ? 'सूचनाएँ' : 'Notifications'}><Bell aria-hidden="true" size={19}/></a>}
         </header>
         {loading ? <LoadingPanel label={hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}/> : user ? (
           <>
             <div className="dashboard-heading"><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
 
-            <WorkspaceWelcome role={user.role} pending={pendingDoctor} displayName={user.role === 'PATIENT' && profileWelcome?.id === user.id ? profileWelcome.name : undefined} onNavigate={showSection}/>
-            {user.role==='PATIENT' && <AyurAi key={user.id} navigate={showSection}/>}
-            <div id="portal-overview" tabIndex={-1}><Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>} ><DashboardSummary key={user.id}/></Suspense></div>
-            <div id="portal-notices" tabIndex={-1}><NotificationInbox key={user.id}/>{user.role === 'PATIENT' && <div id="portal-care-reminders" tabIndex={-1}><CareReminders key={'care-'+user.id}/></div>}{user.role==='ADMIN' && <ReminderHealth/>}</div>
+            {!patient && <WorkspaceWelcome role={user.role} pending={pendingDoctor} onNavigate={showSection}/>}
+            {patient && <><button className="patient-chat-launch" aria-label={hindi ? 'आयुरएआई खोलें' : 'Open AyurAI'} aria-haspopup="dialog" onClick={() => setChatOpen(true)}><MessageCircle aria-hidden="true" size={22}/><span>AyurAI</span></button>
+              <AyurAi key={user.id} open={chatOpen} onClose={() => setChatOpen(false)} navigate={target => { setChatOpen(false); showSection(target); }}/></>}
+            <div id="portal-overview" tabIndex={-1} hidden={hide('portal-overview')}>
+              {patient ? <PatientOverview key={user.id} name={profileWelcome?.id === user.id ? profileWelcome.name : undefined}/> :
+                <Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>}> <DashboardSummary key={user.id}/></Suspense>}
+            </div>
+            <div id="portal-notices" tabIndex={-1} hidden={hide('portal-notices')}><NotificationInbox key={user.id}/>{patient && <div id="portal-care-reminders" tabIndex={-1}><CareReminders key={'care-'+user.id}/></div>}{user.role==='ADMIN' && <ReminderHealth/>}</div>
             <div id="portal-workspace" tabIndex={-1} className="space-y-5">
             {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div id="portal-invitations" tabIndex={-1} className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div id="portal-audit" tabIndex={-1} className="workspace-section"><AuditPanel/></div></> : (
               <>
-                <div id="portal-profile" tabIndex={-1} className="workspace-section"><ProfileEditor key={user.id} role={user.role} onDisplayName={updateWelcome}/></div>
+                <div id="portal-profile" tabIndex={-1} className="workspace-section" hidden={hide('portal-account')}><ProfileEditor key={user.id} role={user.role} onDisplayName={updateWelcome}/></div>
                 {user.role === 'DOCTOR' && !user.verifiedAt ? <p>{copy('Appointment and availability tools unlock after an admin verifies your credentials.')}</p> : (
                   <>
-                    <div id="portal-appointments" tabIndex={-1} className="workspace-section"><Appointments role={user.role}/></div>
+                    <div id="portal-appointments" tabIndex={-1} className="workspace-section" hidden={hide('portal-appointments')}><Appointments role={user.role}/></div>
                     {user.role === 'DOCTOR' && <div id="portal-availability" tabIndex={-1} className="workspace-section"><Availability/></div>}
-                    <div id="portal-journey" tabIndex={-1} className="workspace-section"><TreatmentJourney role={user.role}/></div>
+                    <div id="portal-journey" tabIndex={-1} className="workspace-section" hidden={hide('portal-journey')}>
+                      {patient && <nav aria-label={hindi ? 'देखभाल दृश्य' : 'Care views'} className="patient-care-nav">
+                        <a className="patient-action" href="#portal-journey">{hindi ? 'उपचार यात्रा' : 'Treatment journey'}</a>
+                        <a className="patient-action" id="portal-daily" href="#portal-daily">{hindi ? 'दैनिक गतिविधियाँ' : 'Daily activities'}</a>
+                        <a className="patient-action" id="portal-records" href="#portal-records">{hindi ? 'चिकित्सा रिकॉर्ड' : 'Medical records'}</a>
+                        <a className="patient-action" href="#portal-appointments">{hindi ? 'अपॉइंटमेंट' : 'Appointments'}</a>
+                      </nav>}
+                      <TreatmentJourney role={user.role} patientSection={activeSection === 'portal-records' ? 'records' : activeSection === 'portal-daily' ? 'activities' : undefined}/>
+                      {patient && activeSection === 'portal-journey' && <details className="patient-statistics"><summary>{hindi ? 'देखभाल के आँकड़े' : 'Care statistics'}</summary><Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>}> <DashboardSummary key={user.id}/></Suspense></details>}
+                    </div>
                   </>
                 )}
               </>
             )}
             </div>
-            <div id="portal-account" tabIndex={-1} className="session-controls"><div className="account-identity"><span className="account-avatar"><UserRound aria-hidden="true"/></span><div><strong>{hindi ? 'आपका खाता' : 'Your account'}</strong><p>{user.email}</p></div></div><div className="flex flex-wrap gap-4">
+            <div id="portal-account" tabIndex={-1} className="session-controls" hidden={hide('portal-account')}><div className="account-identity"><span className="account-avatar"><UserRound aria-hidden="true"/></span><div><strong>{hindi ? 'आपका खाता' : 'Your account'}</strong><p>{user.email}</p></div></div><div className="flex flex-wrap gap-4">
               {user.emailVerifiedAt ? <span>{hindi ? 'ईमेल सत्यापित है' : 'Email verified'}</span> :
                 <a href="/account/verify" className="underline">{hindi ? 'ईमेल सत्यापित करें' : 'Verify email'}</a>}
               <button className="underline" disabled={busy} onClick={() => signOut('logout')}>{hindi ? 'साइन आउट करें' : 'Sign out'}</button>

@@ -42,7 +42,7 @@ async function request<Result>(path: Path, body?: unknown): Promise<Result> {
   return response.json();
 }
 
-export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
+export default function TreatmentJourney({ role, patientSection }: { role: 'PATIENT' | 'DOCTOR'; patientSection?: 'records' | 'activities' }) {
   const copy = useWorkflowCopy();
   const language = useLanguage();
   const [plans, setPlans] = useState<Plan[]>();
@@ -94,9 +94,9 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
   const field = 'block w-full rounded border p-2';
 
   return (
-    <section className="care-workspace space-y-4">
-      <h2 className="text-xl font-semibold">{copy("Treatment journey")}</h2>
-      {plans && <TherapyAgenda sessions={plans.flatMap(plan => plan.sessions.map(session => ({ ...session, instructions: phaseText(plan, session.phase) })))}/>}
+    <section className="care-workspace space-y-4" data-patient-section={patientSection}>
+      <h2 className="text-xl font-semibold">{patientSection === 'records' ? (language === 'hi' ? 'चिकित्सा रिकॉर्ड' : 'Medical records') : patientSection === 'activities' ? (language === 'hi' ? 'दैनिक गतिविधियाँ' : 'Daily activities') : copy("Treatment journey")}</h2>
+      {plans && !patientSection && <TherapyAgenda sessions={plans.flatMap(plan => plan.sessions.map(session => ({ ...session, instructions: phaseText(plan, session.phase) })))}/>}
       {message ? <p className={'workflow-feedback ' + (failed ? 'is-error' : '')} role={failed ? 'alert' : 'status'}>{copy(message)}</p> :
         !plans && <LoadingPanel label={copy('Loading treatment plans…')}/>}
       <button type="button" className="underline" onClick={() => { setMessage(''); setFailed(false); setVersion((previous) => previous + 1); }}>{copy("Refresh treatment journey")}</button>
@@ -129,7 +129,7 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
               ...(plan.appointment.status==='CONFIRMED'?[{category:'FOLLOW_UP',id:plan.appointmentId,label:careLabel('FOLLOW_UP',language==='hi')}]:[])
             ]}/>
           </>}
-          <section className="space-y-2">
+          <section className="space-y-2 plan-activities">
             <h4>{language === 'hi' ? 'दैनिक गतिविधियाँ' : 'Daily activities'}</h4>
             {plan.activities.length === 0 && <p>{language === 'hi' ? 'अभी कोई गतिविधि निर्धारित नहीं है।' : 'No activities assigned yet.'}</p>}
             {plan.activities.map(activity => <div key={activity.id}>
@@ -193,8 +193,10 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
           ))}
           <h4 className="font-medium">{copy("Symptom reports")}</h4>
           {plan.symptoms.length ? plan.symptoms.map((report) => <p className="break-words" key={report.id}>{report.description}</p>) : <p>{copy("No reports yet.")}</p>}
-          <details className="space-y-3 rounded border p-2">
+          <details className="space-y-3 rounded border p-2 plan-records" open={patientSection === 'records' || undefined}>
             <summary className="cursor-pointer font-medium">{copy("Shared clinical records and prescriptions")}</summary>
+            {patientSection === 'records' && plan.observations.length === 0 && plan.prescriptions.length === 0 &&
+              <p>{language === 'hi' ? 'इस योजना में अभी कोई रिकॉर्ड साझा नहीं किया गया है।' : 'Your doctor hasn’t shared any records for this plan yet.'}</p>}
             <h4 className="font-medium">{copy("Observations")}</h4>
             {plan.observations.length === 0 && <p>{copy("No shared observations yet.")}</p>}
             {plan.observations.map((record) => <div key={record.id} className="clinical-record break-words">
