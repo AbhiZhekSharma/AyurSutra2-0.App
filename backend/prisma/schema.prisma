@@ -287,6 +287,8 @@ model ClinicalObservation {
 }
 
 model Prescription {
+  courseStart DateTime? @db.Timestamptz(3)
+  courseEnd DateTime? @db.Timestamptz(3)
   id String @id @default(uuid())
   planId String
   plan TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Restrict)

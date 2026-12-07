@@ -11,6 +11,7 @@ import { DomainModule } from './domain/domain.module';
 import { CareModule } from './care/care';
 import { NotificationsModule } from './notifications/notifications';
 import { DashboardModule } from './dashboard/dashboard';
+import { AyurAiModule } from './ayurai/ayurai';
 import { loadConfig } from './config';
 import { DatabaseUnavailableException, SafeExceptionsFilter } from './http-errors';
 import { performance } from 'node:perf_hooks';
@@ -37,7 +38,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [AccountLinksModule, AuthModule, AppointmentModule, AdminModule, DomainModule, CareModule, NotificationsModule, DashboardModule],
+  imports: [AccountLinksModule, AuthModule, AppointmentModule, AdminModule, DomainModule, CareModule, NotificationsModule, DashboardModule, AyurAiModule],
   controllers: [HealthController],
 })
 export class AppModule {}

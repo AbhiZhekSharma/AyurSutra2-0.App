@@ -85,6 +85,10 @@ class ObservationDto extends TitleDto {
 }
 
 class PrescriptionDto {
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  courseStart?: string;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  courseEnd?: string;
   @Transform(trim)
   @IsString()
   @Length(1, 160)
@@ -361,7 +365,11 @@ class CareController {
   @Header('Cache-Control', 'no-store')
   prescribe(@Req() request: IncomingMessage, @Param('id') id: string, @Body() body: PrescriptionDto) {
     return this.writeClinicalRecord(request, id, async (tx, patientId) => {
-      const record = await tx.prescription.create({ data: { planId: id, medication: body.medication, dose: body.dose, instructions: body.instructions } });
+      const start = body.courseStart && new Date(body.courseStart);
+      const end = body.courseEnd && new Date(body.courseEnd);
+      if ((body.courseStart || body.courseEnd) && (!start || !end || !(end > start) ||
+          start.toISOString() !== body.courseStart || end.toISOString() !== body.courseEnd)) throw new BadRequestException('Invalid course interval');
+      const record = await tx.prescription.create({ data: { planId: id, medication: body.medication, dose: body.dose, instructions: body.instructions, courseStart:body.courseStart,courseEnd:body.courseEnd } });
       await notify(tx, patientId, 'PRESCRIPTION_AVAILABLE');
       return record;
     });
