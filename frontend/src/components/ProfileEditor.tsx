@@ -106,7 +106,7 @@ export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT'
                 <input className={fieldClass} name="timeZone" defaultValue={patient?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone} required placeholder="Asia/Kolkata"/>
               </label>
               <label className="block">{copy("Phone with country code (optional)")}
-                <input className={fieldClass} name="phone" type="tel" defaultValue={patient?.phone ?? ''} maxLength={16} autoComplete="tel" placeholder="+12025550119"/>
+                <input className={fieldClass} name="phone" type="tel" defaultValue={patient?.phone ?? ''} autoComplete="tel" placeholder="+12025550119"/>
               </label>
             </>
           ) : (

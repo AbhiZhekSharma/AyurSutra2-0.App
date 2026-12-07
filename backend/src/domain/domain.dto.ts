@@ -9,6 +9,13 @@ function trimText({ value }: { value: unknown }) {
   return typeof value === 'string' ? value.trim() : value;
 }
 
+function normalizePatientPhone(input: { value: unknown }) {
+  const value = trimText(input);
+  return typeof value === 'string' && /^\+[\d ().-]+$/.test(value)
+    ? value.replace(/[ ().-]/g, '')
+    : value;
+}
+
 class DisplayNameDto {
   @Transform(trimText)
   @IsString()
@@ -21,6 +28,7 @@ export class PatientProfileDto extends DisplayNameDto {
   timeZone!: string;
 
   @IsOptional()
+  @Transform(normalizePatientPhone)
   @Matches(/^\+[1-9]\d{6,14}$/)
   phone?: string | null;
 }

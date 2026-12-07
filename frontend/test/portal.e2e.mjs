@@ -137,7 +137,17 @@ try {
     await incomplete.getByText('Complete your profile', { exact: true }).waitFor();
     if (process.env.PATIENT_UX_CAPTURE) await screenshot(incomplete, 'patient-stitch-incomplete-390');
     await incomplete.getByRole('link', { name: 'Open profile', exact: true }).click();
-    await incomplete.locator('#portal-profile details[open] input[name="displayName"]').waitFor();
+    const profileForm = incomplete.locator('#portal-profile details[open] form');
+    await profileForm.locator('input[name="displayName"]').fill('Synthetic Profile Save');
+    await profileForm.locator('input[name="timeZone"]').fill('Asia/Calcutta');
+    await profileForm.locator('input[name="phone"]').fill('+1 (202) 555-0119');
+    const saved = incomplete.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/profiles/patient'));
+    await profileForm.getByRole('button',{name:'Save profile',exact:true}).click();
+    assert.equal((await saved).status(),200);
+    await profileForm.getByText('Profile saved.',{exact:true}).waitFor();
+    await incomplete.reload();
+    await profileForm.locator('input[name="phone"]').waitFor();
+    assert.equal(await profileForm.locator('input[name="phone"]').inputValue(),'+12025550119');
   } finally {
     await incomplete.context().close();
   }

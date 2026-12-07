@@ -954,6 +954,10 @@ test('patients and doctors can save their own profiles without granting access o
   assert.equal(savedPatient.data.userId, patient.id);
   assert.equal(savedPatient.data.displayName, 'Synthetic Patient');
   assert.equal(savedPatient.data.phone, patientBody.phone);
+  const formattedPatient = await put('/profiles/patient', 200, patient.cookie, { ...patientBody, phone: '+1 (202) 555-0119' });
+  assert.equal(formattedPatient.data.phone, patientBody.phone);
+  await put('/profiles/patient', 400, patient.cookie, { ...patientBody, phone: '2025550119' });
+  assert.equal((await request('/profiles/patient', 200, { cookie: patient.cookie })).data.profile.phone, patientBody.phone);
   assert.equal((await request('/profiles/patient', 200, { cookie: otherPatient.cookie })).data.profile, null);
   assert.equal((await put('/profiles/patient', 200, patient.cookie, { ...patientBody, phone: null })).data.phone, null);
 
