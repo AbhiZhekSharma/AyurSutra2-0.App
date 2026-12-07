@@ -223,7 +223,21 @@ export default function TreatmentJourney({ role }: { role: 'PATIENT' | 'DOCTOR' 
                 <label className="block">{copy("Observation shared with the patient")}<textarea className={field} name="narrative" required maxLength={4000}/></label>
                 <button className="rounded border p-2" disabled={busy}>{copy("Share observation")}</button>
               </form>
-              <form className="space-y-2" onSubmit={submit(`/api/v1/care/${plan.id}/prescriptions`)}>
+              <form className="space-y-2" onSubmit={async event=>{
+                event.preventDefault();
+                const form=event.currentTarget;
+                const data=new FormData(form);
+                const start=String(data.get('courseStart')), end=String(data.get('courseEnd'));
+                if((start||end) && !(start && end && new Date(start)<new Date(end))){
+                  setFailed(true); setMessage(language==='hi'?'आरंभ और उसके बाद की समाप्ति दर्ज करें।':'Enter both course dates with the end after the start.'); return;
+                }
+                for(const [key,value] of [['courseStart',start],['courseEnd',end]]) {
+                  if(value)data.set(key,new Date(value).toISOString()); else data.delete(key);
+                }
+                if(await save(`/api/v1/care/${plan.id}/prescriptions`,Object.fromEntries(data)))form.reset();
+              }}>
+                <label className="block">{language==='hi'?'निर्धारित अवधि आरंभ (वैकल्पिक)':'Course start (optional)'}<input className={field} name="courseStart" type="datetime-local"/></label>
+                <label className="block">{language==='hi'?'निर्धारित अवधि समाप्ति (वैकल्पिक)':'Course end (optional)'}<input className={field} name="courseEnd" type="datetime-local"/></label>
                 <label className="block">{copy("Medication")}<input className={field} name="medication" required maxLength={160}/></label>
                 <label className="block">{copy("Dose")}<input className={field} name="dose" required maxLength={160}/></label>
                 <label className="block">{copy("Instructions")}<textarea className={field} name="instructions" required maxLength={1500}/></label>

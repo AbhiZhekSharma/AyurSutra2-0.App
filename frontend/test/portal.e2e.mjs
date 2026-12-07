@@ -238,6 +238,8 @@ try {
   await doctor.getByRole('region', { name: 'Therapy calendar' }).getByText(therapy.name, { exact: true }).waitFor();
   await journey.getByText('Shared clinical records and prescriptions', { exact: true }).click();
   await journey.getByLabel('Medication', { exact: true }).fill('Synthetic test item');
+  await journey.getByLabel('Course start (optional)').fill('2020-01-01T08:00');
+  await journey.getByLabel('Course end (optional)').fill('2099-01-01T08:00');
   await journey.getByLabel('Dose', { exact: true }).fill('Test placeholder');
   await journey.getByLabel('Instructions', { exact: true }).fill('Synthetic fixture only');
   await action(doctor, journey.getByRole('button', { name: 'Record prescription' }), '/prescriptions');
@@ -297,6 +299,22 @@ try {
   await patient.getByText('Upcoming reminders').waitFor();
   await checkAccessibility(patient, 'Patient');
   await screenshot(patient, 'patient-journey');
+  await patient.getByRole('link',{name:'AyurAI',exact:true}).click();
+  const chat=patient.locator('#portal-ayurai');
+  await chat.getByRole('button',{name:'My active prescriptions'}).click();
+  await chat.getByRole('log').getByText(/Synthetic test item/).waitFor();
+  await chat.getByRole('log').getByText(/Source · Prescription/).waitFor();
+  await chat.getByLabel('Your question').fill('Change appointment');
+  await chat.getByRole('button',{name:'Ask AyurAI'}).click();
+  await chat.getByRole('link',{name:'Review and confirm in the portal'}).click();
+  assert.equal(await patient.evaluate(()=>document.activeElement?.id),'portal-appointments');
+  await chat.getByRole('button',{name:'Clear conversation'}).click();
+  await chat.getByLabel('Your question').fill('Set reminder');
+  await chat.getByRole('button',{name:'Ask AyurAI'}).click();
+  await chat.getByRole('link',{name:'Review and confirm in the portal'}).click();
+  assert.ok(await patient.locator('#portal-care-reminders details').evaluate(element=>element.open));
+  await patient.getByText('My daily care reminders',{exact:true}).click();
+  await chat.getByRole('button',{name:'Clear conversation'}).click();
 
   await patient.getByLabel('Verified practitioner').selectOption(doctorRecord.id);
   const extra = await book(interval(12));

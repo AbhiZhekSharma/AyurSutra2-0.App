@@ -46,6 +46,6 @@ export async function apiFetch(path: `/api/v1/${string}`, body?: unknown, method
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(30000),
   });
-  if (response.ok && !path.startsWith('/api/v1/auth/')) window.dispatchEvent(new Event(apiChangeEvent));
+  if (response.ok && !path.startsWith('/api/v1/auth/') && path !== '/api/v1/ayurai/ask') window.dispatchEvent(new Event(apiChangeEvent));
   return checkSession(response, path);
 }

@@ -187,3 +187,7 @@ Clinicians can assign dated activities. Patients can record completion and clini
 The machine booted at 11:04 local time after the previous supervisor run. The on-demand task was idle, its recorded child PIDs were gone, and PostgreSQL was healthy. START_AYURSUTRA restored both listeners. Installed Chrome rendered the landing heading on localhost and the portal on 127.0.0.1. Browser QA uses its own API and preview ports.
 
 Patients can opt in by category, set quiet hours and language, schedule personal wellness messages, postpone or cancel pending reminders, and view their in-app history. Assigned doctors can schedule and revise reminders against plan records, edit patient-facing reminder notes, and set care restrictions. The daily care view shows local-date activities, progress, upcoming therapies and medication reminders. Admin queue health exposes aggregate counts.
+
+## AyurAI patient MVP
+
+Added a bilingual patient chat for prescription history, active courses, medication reminder times, therapy stages, approved instructions, appointments and activities. Answers identify their source records. The optional local classifier can select only existing topics. Migration 20261207000100_prescription_course adds two nullable timestamps and a paired-interval constraint. No historical course dates were inferred. The existing local startup workflow passed at the beginning of this change.

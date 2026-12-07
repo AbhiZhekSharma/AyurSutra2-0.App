@@ -11,6 +11,7 @@ import ProfileEditor from '@/components/ProfileEditor';
 import CatalogManager from '@/components/CatalogManager';
 import TreatmentJourney from '@/components/TreatmentJourney';
 import NotificationInbox from '@/components/NotificationInbox';
+import AyurAi from '@/components/AyurAi';
 import { CareReminders, ReminderHealth } from '@/components/CareReminders';
 const DashboardSummary = lazy(() => import('@/components/DashboardSummary'));
 import AuditPanel from '@/components/AuditPanel';
@@ -155,9 +156,10 @@ export default function Portal() {
             ['portal-appointments', user.role === 'ADMIN' ? ShieldCheck : CalendarDays, user.role === 'ADMIN' ? (hindi ? 'चिकित्सक सत्यापन' : 'Practitioners') : (hindi ? 'अपॉइंटमेंट' : 'Appointments')],
             ['portal-journey', user.role === 'ADMIN' ? Settings2 : Sprout, user.role === 'ADMIN' ? (hindi ? 'क्लिनिक और उपचार' : 'Clinic management') : (hindi ? 'उपचार यात्रा' : 'Treatment journey')],
             ['portal-notices', Bell, hindi ? 'सूचनाएँ' : 'Notifications'],
+            ['portal-ayurai', Sprout, hindi ? 'आयुरएआई' : 'AyurAI'],
             ['portal-workspace', PanelsTopLeft, hindi ? 'सभी उपकरण' : 'All care tools'],
             ['portal-account', UserRound, hindi ? 'खाता' : 'Account'],
-          ] as const).filter(([target]) => !(pendingDoctor && ['portal-appointments', 'portal-journey'].includes(target))).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={activeSection === target ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>)}
+          ] as const).filter(([target]) => (target!=='portal-ayurai'||user.role==='PATIENT') && !(pendingDoctor && ['portal-appointments', 'portal-journey'].includes(target))).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={activeSection === target ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>)}
         </nav>
 
       </aside> : <aside className="auth-story"><a href="/" className="wellness-brand"><span className="wellness-brand-icon"><Leaf aria-hidden="true"/></span><span>AyurSutra<small>{hindi ? 'आयुर्वेद · देखभाल · जुड़ाव' : 'AYURVEDA · CARE · CONNECTION'}</small></span></a><div><p className="eyebrow">{hindi ? 'हर पड़ाव पर आपके साथ' : 'A LITTLE CLOSER TO BALANCE'}</p><h1>{hindi ? 'आपकी देखभाल।\nआपकी गति।' : <>Your care.<br/><em>Your own rhythm.</em></>}</h1><p>{hindi ? 'अपॉइंटमेंट से आगे की देखभाल तक, एक जुड़ी हुई आयुर्वेदिक यात्रा।' : 'From your first appointment to ongoing care. A more connected Ayurveda journey begins here.'}</p></div><p className="auth-story-foot"><ShieldCheck aria-hidden="true"/>{hindi ? 'सुरक्षित सत्र · खाते के अनुसार पहुँच' : 'Secure sessions · Account-based access'}</p></aside>}
@@ -171,8 +173,9 @@ export default function Portal() {
             <div className="dashboard-heading"><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
 
             <WorkspaceWelcome role={user.role} pending={pendingDoctor} displayName={user.role === 'PATIENT' && profileWelcome?.id === user.id ? profileWelcome.name : undefined} onNavigate={showSection}/>
+            {user.role==='PATIENT' && <AyurAi key={user.id} navigate={showSection}/>}
             <div id="portal-overview" tabIndex={-1}><Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>} ><DashboardSummary key={user.id}/></Suspense></div>
-            <div id="portal-notices" tabIndex={-1}><NotificationInbox key={user.id}/>{user.role === 'PATIENT' && <CareReminders key={'care-'+user.id}/>}{user.role==='ADMIN' && <ReminderHealth/>}</div>
+            <div id="portal-notices" tabIndex={-1}><NotificationInbox key={user.id}/>{user.role === 'PATIENT' && <div id="portal-care-reminders" tabIndex={-1}><CareReminders key={'care-'+user.id}/></div>}{user.role==='ADMIN' && <ReminderHealth/>}</div>
             <div id="portal-workspace" tabIndex={-1} className="space-y-5">
             {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div id="portal-invitations" tabIndex={-1} className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div id="portal-audit" tabIndex={-1} className="workspace-section"><AuditPanel/></div></> : (
               <>

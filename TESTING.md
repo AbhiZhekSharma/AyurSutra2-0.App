@@ -195,3 +195,6 @@ The expanded PostgreSQL suite passed 26/26 with all three phase fields, ownershi
 
 Both TypeScript builds, frontend type checking and ESLint with zero warnings passed. PostgreSQL regression passed 27/27 on ayursutra_test. Coverage includes category opt-in, scope denial, restrictions, saved reminder instructions, spring and autumn DST boundaries, queue deduplication, transaction rollback on transient failure, backoff, and delivery through a newly initialized application. The source credential-pattern scan passed. The browser suite uses isolated synthetic accounts.
 Installed Chrome passed the full portal workflow (1/1). It exercised patient opt-in, a doctor scheduling against the assigned activity and editing the note, patient snooze and cancellation, a Hindi greeting delivered into the inbox, and the admin queue check.
+
+## AyurAI MVP
+The full backend suite passed 29/29. The final scoped run passed both AyurAI checks (27 unrelated tests skipped). Prisma validated the schema; development and test each reported all 17 migrations current. The final frontend type check, build and zero-warning lint passed. Installed Chrome passed the portal workflow, including the patient prescription citation and both confirmation links.
