@@ -4,6 +4,7 @@ import { IncomingMessage } from 'node:http';
 import { AuthModule, AuthService, Database } from '../auth/auth';
 import { classify, education, educationSource, localTopic, topics, type Topic } from './topics';
 import { chatLanguage, followUp, inferConversation, languages, smallTalk, type ChatLanguage } from './conversation';
+import { OpenAiConversation, syntheticPatient } from './openai';
 
 class Question {
   @IsString() @Length(1,600) question!:string;
@@ -13,7 +14,7 @@ class Question {
 type Entry = {source:string; text:string};
 @Controller('ayurai')
 class Assistant {
-  constructor(private readonly auth:AuthService, private readonly db:Database){}
+  constructor(private readonly auth:AuthService, private readonly db:Database, private readonly hostedChat:OpenAiConversation){}
   @Post('ask')
   @HttpCode(200)
   @Header('Cache-Control','private, no-store')
@@ -35,18 +36,30 @@ class Assistant {
       return {message:t('Your clinician can assess that question. You can ask me to show your saved care instructions.','इस प्रश्न के लिए अपने चिकित्सक से सलाह लें। आप अपने सहेजे गए देखभाल निर्देश देख सकते हैं।'),entries:[]};
     };
     if(/diagnos|cure|should I|double.*dose|kya.*(lena|leni|ilaaj)|निदान|इलाज|खुराक बढ़ा/i.test(question))return clinical();
+    const hosted = await this.hostedChat.respond(user, question, language, input.previousTopic);
+    const reply = (message: string) => {
+      const followUps = {
+        concise: '',
+        invite_follow_up: t('What would you like to explore next?', 'आप आगे क्या जानना चाहेंगे?', 'Aap aage kya jaanana chahenge?'),
+        offer_education: t('Would you like to explore Ayurveda basics or product safety?', 'क्या आप आयुर्वेद की मूल बातें या उत्पाद सुरक्षा समझना चाहेंगे?', 'Aap Ayurveda ki buniyadi jaankari ya product safety ke baare mein jaanana chahenge?'),
+        offer_portal_help: t('Would you like help finding an appointment or your care instructions?', 'क्या आपको अपना अपॉइंटमेंट या देखभाल निर्देश खोजने में मदद चाहिए?', 'Kya aapko apna appointment ya care instructions dhoondhne mein madad chahiye?'),
+      };
+      const followUp = hosted.status === 'ready' ? followUps[hosted.reply] : '';
+      return { message: followUp ? message + ' ' + followUp : message, entries: [],
+        hosted: hosted.status === 'ready', unavailable: hosted.status === 'unavailable' };
+    };
     const greeting = smallTalk(question);
     const follow = followUp(question,input.previousTopic);
     const model = direct || greeting || follow ? undefined : await inferConversation(question,language,input.previousTopic);
     if (model?.status === 'ready') language=model.language;
     const intent=greeting??(model?.status==='ready'?model.intent:undefined);
     if(intent==='hello'){
-      const profile=await this.db.patientProfile.findUnique({where:{userId:user.id},select:{displayName:true}});
+      const profile=syntheticPatient(user) ? await this.db.patientProfile.findUnique({where:{userId:user.id},select:{displayName:true}}) : null;
       const name=profile?.displayName ? ', '+profile.displayName : '';
-      return {message:t('Hello'+name+'! How can I help with your care today?','नमस्ते'+name+'! आज मैं आपकी देखभाल में कैसे मदद करूँ?','Namaste'+name+'! Aaj main aapki care mein kaise madad karun?'),entries:[]};
+      return reply(t('Hello'+name+'! How can I help with your care today?','नमस्ते'+name+'! आज मैं आपकी देखभाल में कैसे मदद करूँ?','Namaste'+name+'! Aaj main aapki care mein kaise madad karun?'));
     }
-    if(intent==='how')return {message:t('I’m here and ready to help. What’s on your mind?','मैं आपकी मदद के लिए यहाँ हूँ। आप क्या जानना चाहते हैं?','Main yahan hoon. Aap kya jaanana chahte hain?'),entries:[]};
-    if(intent==='thanks')return {message:t('You’re welcome! Ask me anytime about your saved care.','आपका स्वागत है! अपनी दर्ज देखभाल के बारे में कभी भी पूछें।','Koi baat nahi! Apni saved care ke baare mein kabhi bhi poochhein.'),entries:[]};
+    if(intent==='how')return reply(t('I’m here and ready to help. What’s on your mind?','मैं आपकी मदद के लिए यहाँ हूँ। आप क्या जानना चाहते हैं?','Main yahan hoon. Aap kya jaanana chahte hain?'));
+    if(intent==='thanks')return reply(t('You’re welcome! Ask me anytime about your saved care.','आपका स्वागत है! अपनी दर्ज देखभाल के बारे में कभी भी पूछें।','Koi baat nahi! Apni saved care ke baare mein kabhi bhi poochhein.'));
     if(intent==='clinical')return clinical();
     const routed=topics.find(topic=>topic===intent);
     const inferred=direct||follow||routed?undefined:await localTopic(question,process.env.AYURAI_OLLAMA_MODEL);
@@ -54,7 +67,7 @@ class Assistant {
     const topic=direct??follow??routed??inferred??fallback;
     const unavailable=model?.status==='unavailable'||(!direct&&!follow&&!inferred&&!!process.env.AYURAI_OLLAMA_MODEL);
     if(!topic)return {message:t('I’m not sure what you mean. Try asking about appointments, prescriptions or your care plan.','मैं प्रश्न समझ नहीं पाया। अपॉइंटमेंट, पर्चे या देखभाल योजना के बारे में पूछें।','Mujhe sawaal samajh nahi aaya. Appointments, prescriptions ya apne care plan ke baare mein poochhein.'),entries:[],unavailable,recordOnly:model?.status==='disabled'};
-    if(topic==='overview'||topic==='safety')return {message:education[topic][language==='hi'?'hi':'en'],reference:educationSource,entries:[],topic};
+    if(topic==='overview'||topic==='safety')return {...reply(education[topic][language]),reference:educationSource,topic};
     const patientId=user.id;
     const now=new Date();
     const appointment={patientId,status:{in:['CONFIRMED','COMPLETED'] as ('CONFIRMED'|'COMPLETED')[]}};
@@ -117,5 +130,5 @@ class Assistant {
     return {message:entries.length?heading:heading+' — '+t('No matching saved records.','कोई संबंधित रिकॉर्ड नहीं मिला।','Koi matching record nahi mila.'),entries,unavailable,topic};
   }
 }
-@Module({imports:[AuthModule],controllers:[Assistant]})
+@Module({imports:[AuthModule],controllers:[Assistant],providers:[OpenAiConversation]})
 export class AyurAiModule {}

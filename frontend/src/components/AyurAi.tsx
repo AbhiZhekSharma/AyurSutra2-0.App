@@ -8,6 +8,7 @@ type Answer = {
   entries: { source: string; text: string }[];
   action?: 'portal-notices' | 'portal-appointments';
   reference?: string;
+  hosted?: boolean;
   unavailable?: boolean;
   recordOnly?: boolean;
   topic?: string;
@@ -127,6 +128,7 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
               <span className="ayurai-speaker">AyurAI</span>
               <p>{assistant.message}</p>
               {assistant.unavailable && <small>{t('The conversational model is unavailable.', 'संवाद मॉडल अभी उपलब्ध नहीं है।')}</small>}
+              {assistant.hosted && <small>{t('Hosted demo reply', 'होस्टेड डेमो उत्तर')}</small>}
               {assistant.recordOnly && <small>{t('Saved-record mode is active.', 'दर्ज रिकॉर्ड मोड सक्रिय है।')}</small>}
               {assistant.entries.length > 0 && <ul className="ayurai-sources">{assistant.entries.map((item, itemIndex) => <li key={itemIndex}>
                 <p>{item.text}</p><small>{t('Source', 'स्रोत')} · {item.source}</small>

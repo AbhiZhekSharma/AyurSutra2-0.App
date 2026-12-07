@@ -9,6 +9,79 @@ const { suggestSlots } = require('../dist/scheduling/slots');
 const { CareWorker, quietUntil } = require('../dist/notifications/care-worker');
 const { localTopic } = require('../dist/ayurai/topics');
 const { inferConversation } = require('../dist/ayurai/conversation');
+const { OpenAiConversation } = require('../dist/ayurai/openai');
+
+test('AyurAI hosted OpenAI gate admits synthetic public turns and blocks patient data', async ({ mock }) => {
+  const patient = await fixture('hosted-synthetic', 'PATIENT');
+  const unrelated = await fixture('hosted-not-enrolled', 'PATIENT');
+  const admin = await fixture('hosted-admin', 'ADMIN');
+  const doctor = await fixture('hosted-clinician', 'DOCTOR', true);
+  const path = '/ayurai/ask';
+  await database.patientProfile.create({data:{userId:patient.id,displayName:'Synthetic Private Name',timeZone:'UTC'}});
+  const visit = await database.appointment.create({data:{patientId:patient.id,doctorId:doctor.id,status:'CONFIRMED',...interval(2410,2440)}});
+  const plan = await database.treatmentPlan.create({data:{appointmentId:visit.id,title:'Synthetic private plan'}});
+  const prescription = await database.prescription.create({data:{planId:plan.id,medication:'Synthetic Private Prescription',dose:'Test dose',instructions:'Test only'}});
+  const config = { NODE_ENV: 'test', AYURAI_LIVE_ENABLED: 'true', AYURAI_SYNTHETIC_PATIENT_IDS: patient.id, OPENAI_API_KEY: 'fixture-only', AYURAI_MODEL: 'gpt-5.4-mini' };
+  const service = app.get(OpenAiConversation);
+  const respond = service.respond.bind(service);
+  const sent = [];
+  mock.method(service, 'respond', (actor, question, language, previous) => respond(actor, question, language, previous, config, async (url, options) => {
+    assert.equal(url, 'https://api.openai.com/v1/responses');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.Authorization, 'Bearer fixture-only');
+    assert.ok(options.signal instanceof AbortSignal);
+    const payload = JSON.parse(options.body);
+    assert.equal(payload.store, false);
+    assert.equal(payload.model, 'gpt-5.4-mini');
+    assert.equal(payload.max_output_tokens, 96);
+    for (const secret of [patient.id, patient.user.email, 'Synthetic Private Name', 'SensitiveHistory', prescription.id, prescription.medication, 'fixture-only']) {
+      assert.ok(!options.body.includes(secret), 'private field reached the provider payload');
+    }
+    sent.push(JSON.parse(payload.input));
+    return Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:'{"reply":"invite_follow_up"}'}]}],usage:{input_tokens:170,output_tokens:8}});
+  }));
+  const ask = (question, cookie = patient.cookie, previousTopic) => request(path, 200, {cookie, body:{question,language:'en',previousTopic}});
+  await request(path,401,{body:{question:'Hi',language:'en'}});
+  await request(path,403,{cookie:admin.cookie,body:{question:'Hi',language:'en'}});
+  await request(path,400,{cookie:unrelated.cookie,body:{question:'Hi',language:'en',patientId:patient.id}});
+  assert.equal((await ask('Hi',unrelated.cookie)).data.hosted,false);
+  assert.equal((await ask('Hi. My diagnosis is SensitiveHistory')).data.hosted,undefined);
+  assert.equal((await ask('Herbal safety for SensitiveHistory')).data.hosted,false);
+  const records = (await ask('Show my prescriptions')).data;
+  assert.ok(records.entries.some(entry => entry.source.includes(prescription.id)));
+  assert.deepEqual((await ask('Show prescriptions for ' + patient.id,unrelated.cookie)).data.entries,[]);
+  assert.equal((await ask('Hi',patient.cookie,'prescriptions')).data.hosted,true);
+  const hindi = (await ask('नमस्ते')).data;
+  assert.match(hindi.message,/नमस्ते, Synthetic Private Name/);
+  assert.match(hindi.message,/आप आगे क्या जानना चाहेंगे/);
+  assert.match((await ask('Aap kaise hain?')).data.message,/Aap aage kya jaanana chahenge/);
+  const follow = (await ask('Aur batao',patient.cookie,'overview')).data;
+  assert.match(follow.message,/Ayurveda Bharat ki/);
+  assert.match(follow.reference,/nccih.nih.gov/);
+  assert.equal(follow.hosted,true);
+  assert.deepEqual(sent,[
+    {intent:'hello',language:'en'}, {intent:'hello',language:'hi'},
+    {intent:'how',language:'hinglish'}, {intent:'overview',language:'hinglish',previous:'overview'},
+  ]);
+});
+
+test('AyurAI hosted adapter handles credentials, timeout, malformed output and local caps', async () => {
+  const spec = {id:'fake-patient',email:'synthetic@example.test'};
+  const config = {NODE_ENV:'test',AYURAI_LIVE_ENABLED:'true',AYURAI_SYNTHETIC_PATIENT_IDS:spec.id,OPENAI_API_KEY:'fixture-only'};
+  const provider = new OpenAiConversation();
+  const ask = (send, overrides = {}, patient = spec) => provider.respond(patient,'Namaste','hinglish',undefined,{...config,...overrides},send);
+  const neverSend = () => assert.fail('Provider should not be called');
+  assert.equal((await ask(neverSend,{AYURAI_LIVE_ENABLED:'false'})).status,'skipped');
+  assert.equal((await ask(neverSend,{NODE_ENV:'production'})).status,'skipped');
+  assert.equal((await ask(neverSend,{}, {...spec,email:'real@example.net'})).status,'skipped');
+  assert.equal((await ask(neverSend,{OPENAI_API_KEY:''})).status,'unavailable');
+  assert.equal((await ask(neverSend,{AYURAI_MODEL:'unsupported-model'})).status,'unavailable');
+  assert.equal((await ask(async()=>new Response('unauthorized',{status:401}))).status,'unavailable');
+  assert.equal((await ask(async()=>{throw new DOMException('request timeout','TimeoutError');})).status,'unavailable');
+  assert.equal((await ask(async()=>Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:'{"reply":"concise","medicalAdvice":"invalid"}'}]}]}))).status,'unavailable');
+  assert.equal((await ask(async()=>new Response(null,{status:429}))).status,'unavailable');
+  assert.equal((await ask(neverSend)).status,'unavailable');
+});
 
 test('AyurAI Ollama adapter routes bounded multilingual follow-ups and rejects untrusted replies', async () => {
   const config = { AYURAI_CONVERSATION_PROVIDER: 'ollama', AYURAI_CONVERSATION_MODEL: 'qwen2.5:7b' };

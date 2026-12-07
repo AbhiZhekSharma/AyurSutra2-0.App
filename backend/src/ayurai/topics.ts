@@ -5,10 +5,12 @@ export const education = {
   overview: {
     en: 'Ayurveda is a traditional Indian system of care that includes diet, movement, lifestyle and medicinal preparations. Evidence varies by practice and condition.',
     hi: 'आयुर्वेद भारत की एक पारंपरिक चिकित्सा पद्धति है जिसमें आहार, गतिविधि, जीवनशैली और औषधियाँ शामिल हैं। प्रमाण अभ्यास और स्वास्थ्य स्थिति के अनुसार अलग होते हैं।',
+    hinglish: 'Ayurveda Bharat ki ek paramparik care system hai. Ismein aahar, physical activity, lifestyle aur aushadhiyaan shamil hain. Evidence har practice aur health condition ke liye alag hai.',
   },
   safety: {
     en: 'Some Ayurvedic preparations contain metals that can be harmful. Discuss the exact product with your clinician before using it alongside prescribed medicines.',
     hi: 'कुछ आयुर्वेदिक औषधियों में हानिकारक धातुएँ हो सकती हैं। निर्धारित दवाओं के साथ किसी उत्पाद का उपयोग करने से पहले अपने चिकित्सक से उस उत्पाद पर चर्चा करें।',
+    hinglish: 'Kuch Ayurvedic preparations mein harmful metals ho sakte hain. Prescribed medicines ke saath koi product lene se pehle uska naam apne clinician ko batayein.',
   },
 };
 export const educationSource = 'https://www.nccih.nih.gov/health/ayurvedic-medicine-in-depth';
