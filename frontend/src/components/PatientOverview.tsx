@@ -1,23 +1,37 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { CalendarDays, ClipboardList, FileText, Sprout } from 'lucide-react';
+import { ArrowRight, CalendarDays, Check, ClipboardList, FileText, Leaf, Sprout, type LucideIcon } from 'lucide-react';
 import { apiChangeEvent, apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/language';
 
-type Appointment = { startsAt: string; status: string; counterpartName: string | null };
-type DailyCare = { todayActivities: { id: string; title: string; completedAt: string | null; skippedAt: string | null }[] };
-type Progress = { milestoneCount: number; completedMilestones: number };
+type Appointment = { id: string; startsAt: string; status: string; counterpartName: string | null };
+type DailyCare = {
+  todayActivities: { id: string; title: string; completedAt: string | null; skippedAt: string | null }[];
+  therapies: { therapyName: string; reservation: { startsAt: string } }[];
+};
+type Progress = { milestoneCount: number; completedMilestones: number; upcomingSessions: number };
+type HomeData = { appointments: Appointment[]; care: DailyCare; progress: Progress };
 
-async function load<T>(path: `/api/v1/${string}`): Promise<T> {
+async function load<T>(path: Parameters<typeof apiFetch>[0]): Promise<T> {
   const response = await apiFetch(path);
   if (!response.ok) throw new Error();
   return response.json();
 }
 
+function HomeCard({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
+  return <section className="patient-card">
+    <h4><span className="patient-card-icon"><Icon aria-hidden="true" size={19}/></span>{title}</h4>
+    <div className="patient-card-content">{children}</div>
+  </section>;
+}
+
+function HomeLink({ target, children }: { target: string; children: ReactNode }) {
+  return <a className="patient-action patient-home-link" href={'#' + target}>{children}<ArrowRight size={16} aria-hidden="true"/></a>;
+}
+
 export default function PatientOverview({ name }: { name?: string }) {
   const language = useLanguage();
-  const hi = language === 'hi';
-  const t = (english: string, hindi: string) => hi ? hindi : english;
-  const [data, setData] = useState<{ appointments: Appointment[]; care: DailyCare; progress: Progress }>();
+  const t = (english: string, hindi: string) => language === 'hi' ? hindi : english;
+  const [data, setData] = useState<HomeData>();
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -37,38 +51,77 @@ export default function PatientOverview({ name }: { name?: string }) {
     return () => { current = false; };
   }, [revision]);
 
-  const next = data?.appointments
+  const upcoming = data?.appointments
     .filter(visit => ['CONFIRMED', 'REQUESTED'].includes(visit.status) && Date.parse(visit.startsAt) > Date.now())
-    .sort((first, second) => Date.parse(first.startsAt) - Date.parse(second.startsAt))[0];
-  const activities = data?.care.todayActivities;
+    .sort((first, second) => Date.parse(first.startsAt) - Date.parse(second.startsAt)) ?? [];
+  const appointment = upcoming[0];
+  const activities = data?.care.todayActivities ?? [];
+  const pending = activities.find(activity => !activity.completedAt && !activity.skippedAt);
+  const therapy = data?.care.therapies[0];
   const progress = data?.progress;
-  const loading = t('Loading…', 'लोड हो रहा है…');
-  const cards: {title: string; icon: typeof CalendarDays; target: string; link: string; content?: ReactNode}[] = [
-    { title: t('Next appointment', 'अगला अपॉइंटमेंट'), icon: CalendarDays, target: 'portal-appointments', link: t('Manage appointments', 'अपॉइंटमेंट प्रबंधित करें'), content: next ?
-      <><strong>{next.counterpartName ?? t('Consultation', 'परामर्श')}</strong><time dateTime={next.startsAt}>{new Date(next.startsAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</time><p>{next.status === 'CONFIRMED' ? t('Confirmed', 'पुष्ट') : t('Awaiting confirmation', 'पुष्टि बाकी है')}</p></> :
-      data && t('No upcoming appointments.', 'कोई आगामी अपॉइंटमेंट नहीं है।') },
-    { title: t('Today’s care', 'आज की देखभाल'), icon: ClipboardList, target: 'portal-daily', link: t('View care activities', 'देखभाल गतिविधियाँ देखें'), content: activities?.length ?
-      <><p>{activities.filter(activity => activity.completedAt).length} / {activities.length} {t('completed', 'पूरी हुईं')}</p><ul>{activities.slice(0, 3).map(activity => <li key={activity.id}>{activity.title}</li>)}</ul></> :
-      data && t('No activities assigned for today.', 'आज कोई गतिविधि निर्धारित नहीं है।') },
-    { title: t('Panchakarma progress', 'पंचकर्म की प्रगति'), icon: Sprout, target: 'portal-journey', link: t('View treatment journey', 'उपचार यात्रा देखें'), content: progress?.milestoneCount ?
-      <><p>{progress.completedMilestones} / {progress.milestoneCount} {t('milestones completed', 'पड़ाव पूरे हुए')}</p><progress aria-label={t('Milestones completed', 'पूरे हुए पड़ाव')} max={progress.milestoneCount} value={progress.completedMilestones}/></> :
-      data && t('No milestones recorded yet.', 'अभी कोई पड़ाव दर्ज नहीं है।') },
-    { title: t('Medical records', 'चिकित्सा रिकॉर्ड'), icon: FileText, target: 'portal-records', link: t('Open medical records', 'चिकित्सा रिकॉर्ड खोलें'), content: t('Prescriptions and notes shared by your doctor.', 'चिकित्सक के साझा किए गए पर्चे और नोट।') },
-  ];
-  const ordered = [cards[1], cards[0], cards[2], cards[3]];
+  const formatVisit = (value: string) => new Date(value).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
+  const stateMessage = error ? t('Currently unavailable.', 'अभी उपलब्ध नहीं है।') : t('Loading…', 'लोड हो रहा है…');
+
+  let step = { title: t('Book a consultation', 'परामर्श बुक करें'), description: t('Choose a practitioner and an available time.', 'चिकित्सक और उपलब्ध समय चुनें।'), target: 'portal-appointments', link: t('Find a visit', 'परामर्श खोजें') };
+  if (appointment) {
+    step = { title: t('Review your upcoming visit', 'अपना आगामी परामर्श देखें'), description: formatVisit(appointment.startsAt), target: 'portal-appointments', link: t('View appointment', 'अपॉइंटमेंट देखें') };
+  }
+  if (pending) {
+    step = { title: pending.title, description: t('Assigned for today by your care team.', 'आपकी देखभाल टीम ने इसे आज के लिए निर्धारित किया है।'), target: 'portal-daily', link: t('View daily care', 'दैनिक देखभाल देखें') };
+  }
+  if (therapy) {
+    step = { title: therapy.therapyName, description: formatVisit(therapy.reservation.startsAt), target: 'portal-journey', link: t('View therapy schedule', 'चिकित्सा कार्यक्रम देखें') };
+  }
+  if (name === '') {
+    step = { title: t('Complete your profile', 'अपनी प्रोफ़ाइल पूरी करें'), description: t('Add your name and time zone for your care dashboard.', 'देखभाल डैशबोर्ड के लिए अपना नाम और समय क्षेत्र जोड़ें।'), target: 'portal-profile', link: t('Open profile', 'प्रोफ़ाइल खोलें') };
+  }
 
   return <div className="patient-overview">
     <header className="patient-welcome">
-      <div><h3>{name ? t(`Welcome, ${name}`, `स्वागत है, ${name}`) : t('Welcome to your care dashboard', 'आपकी देखभाल डैशबोर्ड में स्वागत है')}</h3>
-        <p>{t('See what’s next in your care.', 'अपनी देखभाल के अगले कदम देखें।')}</p></div>
+      <h3>{name ? t('Namaste, ' + name, 'नमस्ते, ' + name) : t('Namaste', 'नमस्ते')}</h3>
+      <p>{t('Here’s what’s ahead in your care.', 'आपकी देखभाल में आगे क्या है, यहाँ देखें।')}</p>
     </header>
-    {error && <p role="alert">{t('Could not refresh your care summary.', 'देखभाल का सारांश लोड नहीं हुआ।')} <button className="patient-action" onClick={() => setRevision(value => value + 1)}>{t('Retry', 'फिर प्रयास करें')}</button></p>}
+    {error && <div role="alert" className="patient-home-error">{t('Could not refresh your care summary.', 'देखभाल का सारांश लोड नहीं हुआ।')} <button className="patient-action" onClick={() => setRevision(value => value + 1)}>{t('Retry', 'फिर प्रयास करें')}</button></div>}
     <div className="patient-card-grid">
-      {ordered.map(({ title, icon: Icon, target, link, content }) => <section key={target} className="patient-card">
-        <h4><Icon aria-hidden="true" size={20}/>{title}</h4>
-        <div className="patient-card-content">{content ?? (error ? t('Currently unavailable.', 'अभी उपलब्ध नहीं है।') : loading)}</div>
-        <a className="patient-action" href={`#${target}`}>{link}</a>
-      </section>)}
+      <section className="patient-next-step">
+        <Leaf className="patient-next-leaf" size={144} strokeWidth={0.8} aria-hidden="true"/>
+        <h4>{t('Your Next Step', 'आपका अगला कदम')}</h4>
+        {data || name === '' ? <><p className="patient-next-title">{step.title}</p><p>{step.description}</p>
+          <HomeLink target={step.target}>{step.link}</HomeLink></> : <p>{stateMessage}</p>}
+      </section>
+      <div className="patient-home-care">
+        <HomeCard title={t('Today’s Care', 'आज की देखभाल')} icon={ClipboardList}>
+          {activities.length ? <ul className="patient-care-list">{activities.slice(0, 4).map(activity => <li key={activity.id}>
+            <span>{activity.title}</span><span className="patient-status">{activity.completedAt ? <><Check size={15} aria-hidden="true"/>{t('Done', 'पूर्ण')}</> : activity.skippedAt ? t('Skipped', 'छोड़ा गया') : t('To do', 'बाकी')}</span>
+          </li>)}</ul> : <p>{data ? t('No activities assigned for today.', 'आज कोई गतिविधि निर्धारित नहीं है।') : stateMessage}</p>}
+          <HomeLink target="portal-daily">{t('View care activities', 'देखभाल गतिविधियाँ देखें')}</HomeLink>
+        </HomeCard>
+      </div>
+      <div className="patient-home-visits">
+        <HomeCard title={t('Upcoming appointments', 'आगामी अपॉइंटमेंट')} icon={CalendarDays}>
+          {upcoming.length ? <ul className="patient-care-list">{upcoming.slice(0, 2).map(visit => <li key={visit.id}>
+            <div><strong>{visit.counterpartName ?? t('Consultation', 'परामर्श')}</strong><time dateTime={visit.startsAt}>{formatVisit(visit.startsAt)}</time></div>
+            <span className="patient-status">{visit.status === 'CONFIRMED' ? t('Confirmed', 'पुष्ट') : t('Requested', 'अनुरोधित')}</span>
+          </li>)}</ul> : <p>{data ? t('No upcoming appointments.', 'कोई आगामी अपॉइंटमेंट नहीं है।') : stateMessage}</p>}
+          <HomeLink target="portal-appointments">{data && !appointment ? t('Book a visit', 'परामर्श बुक करें') : t('Manage appointments', 'अपॉइंटमेंट प्रबंधित करें')}</HomeLink>
+        </HomeCard>
+      </div>
+      <div className="patient-home-progress">
+        <HomeCard title={t('Panchakarma journey', 'पंचकर्म यात्रा')} icon={Sprout}>
+          {progress?.milestoneCount ? <>
+            <p>{progress.completedMilestones} / {progress.milestoneCount} {t('milestones completed', 'पड़ाव पूरे हुए')}</p>
+            <progress aria-label={t('Milestones completed', 'पूरे हुए पड़ाव')} max={progress.milestoneCount} value={progress.completedMilestones}/>
+          </> : <p>{data ? t('No milestones recorded yet.', 'अभी कोई पड़ाव दर्ज नहीं है।') : stateMessage}</p>}
+          {!!progress?.upcomingSessions && <p>{t('Upcoming therapy sessions', 'आगामी चिकित्सा सत्र')} · {progress.upcomingSessions}</p>}
+          <HomeLink target="portal-journey">{t('View treatment journey', 'उपचार यात्रा देखें')}</HomeLink>
+        </HomeCard>
+      </div>
+      <div className="patient-home-records">
+        <HomeCard title={t('Medical records', 'चिकित्सा रिकॉर्ड')} icon={FileText}>
+          <p>{t('Prescriptions and notes shared by your doctor.', 'चिकित्सक के साझा किए गए पर्चे और नोट।')}</p>
+          <HomeLink target="portal-records">{t('Open medical records', 'चिकित्सा रिकॉर्ड खोलें')}</HomeLink>
+        </HomeCard>
+      </div>
     </div>
   </div>;
 }

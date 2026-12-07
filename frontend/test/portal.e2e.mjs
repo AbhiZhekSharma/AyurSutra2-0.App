@@ -62,10 +62,10 @@ async function action(page, button, path, status = 201) {
   return status === 204 ? undefined : result.json();
 }
 
-async function login(page, email, role) {
+async function login(page, email, role, signInPassword = password) {
   await page.goto(`${origin}/portal`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password').fill(signInPassword);
   await action(page, page.getByRole('button', { name: 'Sign in', exact: true }), '/auth/login', 200);
   await page.getByRole('heading', { name: `${role} portal`, exact: true }).waitFor();
 }
@@ -126,6 +126,16 @@ try {
   const resetPassword = randomUUID();
   await checkReset(browser, origin, mailboxUser, password, resetPassword);
   await checkVerification(browser, origin, mailboxUser, resetPassword);
+  const incomplete = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  try {
+    await login(incomplete, mailboxUser.email, 'Patient', resetPassword);
+    await incomplete.getByText('Complete your profile', { exact: true }).waitFor();
+    if (process.env.PATIENT_UX_CAPTURE) await screenshot(incomplete, 'patient-stitch-incomplete-390');
+    await incomplete.getByRole('link', { name: 'Open profile', exact: true }).click();
+    await incomplete.locator('#portal-profile details[open] input[name="displayName"]').waitFor();
+  } finally {
+    await incomplete.context().close();
+  }
   const adminRecord = await makeUser('ADMIN');
   const doctorRecord = await makeUser('DOCTOR');
   const patientEmail = `browser-registration-${runId}@example.test`;
@@ -188,7 +198,15 @@ try {
   assert.equal(enrolled.role, 'PATIENT');
   assert.equal(enrolled.patientProfile.displayName, 'Synthetic browser patient');
   await login(patient, patientEmail, 'Patient');
-  await patient.getByRole('heading', { name: 'Welcome, Synthetic browser patient' }).waitFor();
+  await patient.getByRole('heading', { name: 'Namaste, Synthetic browser patient' }).waitFor();
+  await patient.getByText('No upcoming appointments.', { exact: true }).waitFor();
+  await patient.getByText('Book a consultation', { exact: true }).waitFor();
+  if (process.env.PATIENT_UX_CAPTURE) {
+    const viewport = patient.viewportSize();
+    await patient.setViewportSize({ width: 390, height: 900 });
+    await screenshot(patient, 'patient-stitch-new-390');
+    await patient.setViewportSize(viewport);
+  }
   const patientNav = patient.getByRole('navigation', { name: 'Portal navigation' });
   const openPatientView = async (id) => {
     await patient.evaluate(section => { location.hash = section; }, id);
@@ -314,7 +332,9 @@ try {
   if (process.env.PATIENT_UX_CAPTURE) {
     const viewport = patient.viewportSize();
     await patientNav.getByRole('link', {name:'Home',exact:true}).click();
-    await patient.getByRole('heading',{name:'Next appointment'}).waitFor();
+    await patient.getByRole('heading',{name:'Upcoming appointments'}).waitFor();
+    await patient.locator('.patient-next-step').getByText(therapy.name,{exact:true}).waitFor();
+    await patient.getByRole('progressbar',{name:'Milestones completed'}).waitFor();
     for (const width of [1440, 768, 390]) {
       await patient.setViewportSize({ width, height: 900 });
       await patient.screenshot({ path: `${screenshots}patient-${process.env.PATIENT_UX_CAPTURE}-${width}.png`, animations: 'disabled' });
@@ -323,9 +343,19 @@ try {
       const targets = await patientNav.getByRole('link').evaluateAll(links => links.map(link=>[link.offsetWidth,link.offsetHeight]));
       assert.equal(targets.length,4);
       assert.ok(targets.every(([w,h])=>w>=44&&h>=44));
-      const widths = await patient.locator('.patient-card').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().width));
-      assert.equal(widths.length,4);
-      assert.ok(widths.every(cardWidth=>Math.abs(cardWidth-widths[0])<1));
+      const layout = await patient.locator('.patient-card, .patient-next-step').evaluateAll(cards=>cards.map(card=>{
+        const { x,y,width } = card.getBoundingClientRect();
+        return {x,y,width};
+      }));
+      assert.equal(layout.length,5);
+      if (width === 390) assert.ok(layout.every(card=>card.x===layout[0].x && card.width===layout[0].width));
+      else {
+        assert.equal(layout[0].y,layout[2].y);
+        assert.equal(layout[1].y,layout[3].y);
+        assert.equal(layout[0].x,layout[1].x);
+        assert.equal(layout[2].x,layout[3].x);
+      }
+      await checkAccessibility(patient, 'Stitch Patient Home ' + width);
     }
     await patient.setViewportSize(viewport);
   }
@@ -408,7 +438,7 @@ try {
   await action(patient, patient.getByRole('button', { name: 'Sign out', exact: true }), '/auth/logout', 204);
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
   await login(patient, patientEmail, 'Patient');
-  await patient.getByRole('heading', { name: 'Welcome, Synthetic browser patient' }).waitFor();
+  await patient.getByRole('heading', { name: 'Namaste, Synthetic browser patient' }).waitFor();
   await db.session.updateMany({ where: { user: { email: patientEmail } }, data: { expiresAt: new Date(0) } });
   await patient.reload();
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();

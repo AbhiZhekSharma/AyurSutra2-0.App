@@ -65,7 +65,7 @@ export default function Portal() {
     if (!destination) return;
     setActiveSection(target);
     const focus = () => {
-      const detail = user?.role !== 'PATIENT' || ['portal-notices', 'portal-care-reminders'].includes(target)
+      const detail = user?.role !== 'PATIENT' || ['portal-notices', 'portal-care-reminders', 'portal-profile'].includes(target)
         ? destination.querySelector('details') : null;
       if (detail) detail.open = true;
       destination.focus({ preventScroll: true });
@@ -201,7 +201,7 @@ export default function Portal() {
         </header>
         {loading ? <LoadingPanel label={hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}/> : user ? (
           <>
-            <div className="dashboard-heading"><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
+            <div className={patient && patientView === 'portal-overview' ? 'sr-only' : 'dashboard-heading'}><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
 
             {!patient && <WorkspaceWelcome role={user.role} pending={pendingDoctor} onNavigate={showSection}/>}
             {patient && <><button className="patient-chat-launch" aria-label={hindi ? 'आयुरएआई खोलें' : 'Open AyurAI'} aria-haspopup="dialog" onClick={() => setChatOpen(true)}><MessageCircle aria-hidden="true" size={22}/><span>AyurAI</span></button>
