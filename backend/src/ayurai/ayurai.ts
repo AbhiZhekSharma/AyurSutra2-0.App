@@ -1,12 +1,14 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Header, HttpCode, Module, Post, Req } from '@nestjs/common';
-import { IsIn, IsString, Length } from 'class-validator';
+import { IsIn, IsOptional, IsString, Length } from 'class-validator';
 import { IncomingMessage } from 'node:http';
 import { AuthModule, AuthService, Database } from '../auth/auth';
-import { classify, education, educationSource, Language, localTopic } from './topics';
+import { classify, education, educationSource, localTopic, topics, type Topic } from './topics';
+import { chatLanguage, followUp, inferConversation, languages, smallTalk, type ChatLanguage } from './conversation';
 
 class Question {
   @IsString() @Length(1,600) question!:string;
-  @IsIn(['hi','en']) language!:Language;
+  @IsIn(languages) language!:ChatLanguage;
+  @IsOptional() @IsIn(topics) previousTopic?:Topic;
 }
 type Entry = {source:string; text:string};
 @Controller('ayurai')
@@ -20,29 +22,46 @@ class Assistant {
     if(user.role!=='PATIENT')throw new ForbiddenException();
     const question=input.question.trim();
     if(!question)throw new BadRequestException();
-    const hi=input.language==='hi';
-    const t=(en:string,hindi:string)=>hi?hindi:en;
-    if(/(book\b|cancel|reschedule|create|change|set\b|add\b|postpone|बदल|बनाना|बनाओ|बनाएँ|बुक|रद्द|लगाओ)/i.test(question) && /reminder|appointment|अनुस्मारक|अपॉइंटमेंट/i.test(question)){
-      const action=/reminder|अनुस्मारक/i.test(question)?'portal-notices':'portal-appointments';
+    let language=chatLanguage(question,input.language);
+    const t=(en:string,hindi:string,hinglish=en)=>language==='hi'?hindi:language==='hinglish'?hinglish:en;
+    const direct=classify(question);
+    const context=direct??input.previousTopic;
+    if(/(book\b|cancel|reschedule|create|change|set\b|add\b|postpone|badal|बदल|बनाना|बनाओ|बनाएँ|बुक|रद्द|लगाओ)/i.test(question) &&
+        (context==='schedules'||context==='appointments'||/reminder|appointment|अनुस्मारक|अपॉइंटमेंट/i.test(question))){
+      const action=context==='schedules'||/reminder|अनुस्मारक/i.test(question)?'portal-notices':'portal-appointments';
       return {action,message:t('Review the details in your portal and submit the form to confirm a change.','बदलाव की पुष्टि के लिए पोर्टल में विवरण जाँचें और फ़ॉर्म जमा करें।'),entries:[]};
     }
-    if(/diagnos|cure|should I|double.*dose|निदान|इलाज|खुराक बढ़ा/i.test(question)){
+    const clinical = () => {
       return {message:t('Your clinician can assess that question. You can ask me to show your saved care instructions.','इस प्रश्न के लिए अपने चिकित्सक से सलाह लें। आप अपने सहेजे गए देखभाल निर्देश देख सकते हैं।'),entries:[]};
+    };
+    if(/diagnos|cure|should I|double.*dose|kya.*(lena|leni|ilaaj)|निदान|इलाज|खुराक बढ़ा/i.test(question))return clinical();
+    const greeting = smallTalk(question);
+    const follow = followUp(question,input.previousTopic);
+    const model = direct || greeting || follow ? undefined : await inferConversation(question,language,input.previousTopic);
+    if (model?.status === 'ready') language=model.language;
+    const intent=greeting??(model?.status==='ready'?model.intent:undefined);
+    if(intent==='hello'){
+      const profile=await this.db.patientProfile.findUnique({where:{userId:user.id},select:{displayName:true}});
+      const name=profile?.displayName ? ', '+profile.displayName : '';
+      return {message:t('Hello'+name+'! How can I help with your care today?','नमस्ते'+name+'! आज मैं आपकी देखभाल में कैसे मदद करूँ?','Namaste'+name+'! Aaj main aapki care mein kaise madad karun?'),entries:[]};
     }
-    const direct=classify(question);
-    const inferred=direct?undefined:await localTopic(question,process.env.AYURAI_OLLAMA_MODEL);
+    if(intent==='how')return {message:t('I’m here and ready to help. What’s on your mind?','मैं आपकी मदद के लिए यहाँ हूँ। आप क्या जानना चाहते हैं?','Main yahan hoon. Aap kya jaanana chahte hain?'),entries:[]};
+    if(intent==='thanks')return {message:t('You’re welcome! Ask me anytime about your saved care.','आपका स्वागत है! अपनी दर्ज देखभाल के बारे में कभी भी पूछें।','Koi baat nahi! Apni saved care ke baare mein kabhi bhi poochhein.'),entries:[]};
+    if(intent==='clinical')return clinical();
+    const routed=topics.find(topic=>topic===intent);
+    const inferred=direct||follow||routed?undefined:await localTopic(question,process.env.AYURAI_OLLAMA_MODEL);
     const fallback=/tablets|pills|गोली/i.test(question)?'prescriptions':/calendar|bookings|बैठक/i.test(question)?'appointments':/exercise|breathing|व्यायाम|योग/i.test(question)?'activities':undefined;
-    const topic=direct??inferred??fallback;
-    const unavailable=!direct&&!inferred&&!!process.env.AYURAI_OLLAMA_MODEL;
-    if(!topic)return {message:t('Choose a saved-record topic below, or ask about Ayurveda.','नीचे रिकॉर्ड का विषय चुनें या आयुर्वेद के बारे में पूछें।'),entries:[],unavailable};
-    if(topic==='overview'||topic==='safety')return {message:education[topic][input.language],reference:educationSource,entries:[]};
+    const topic=direct??follow??routed??inferred??fallback;
+    const unavailable=model?.status==='unavailable'||(!direct&&!follow&&!inferred&&!!process.env.AYURAI_OLLAMA_MODEL);
+    if(!topic)return {message:t('I’m not sure what you mean. Try asking about appointments, prescriptions or your care plan.','मैं प्रश्न समझ नहीं पाया। अपॉइंटमेंट, पर्चे या देखभाल योजना के बारे में पूछें।','Mujhe sawaal samajh nahi aaya. Appointments, prescriptions ya apne care plan ke baare mein poochhein.'),entries:[],unavailable,recordOnly:model?.status==='disabled'};
+    if(topic==='overview'||topic==='safety')return {message:education[topic][language==='hi'?'hi':'en'],reference:educationSource,entries:[],topic};
     const patientId=user.id;
     const now=new Date();
     const appointment={patientId,status:{in:['CONFIRMED','COMPLETED'] as ('CONFIRMED'|'COMPLETED')[]}};
     const plan={appointment};
     const entries:Entry[]=[];
     const add=(source:string,id:string,text:string)=>entries.push({source:source+' · '+id,text});
-    const time=(date:Date)=>date.toLocaleString(hi?'hi-IN':'en-GB',{timeZone:'UTC',timeZoneName:'short'});
+    const time=(date:Date)=>date.toLocaleString(language==='hi'?'hi-IN':'en-GB',{timeZone:'UTC',timeZoneName:'short'});
     let heading='';
     await this.db.$transaction(async tx=>{
       const planIds=new Set<string>();
@@ -65,7 +84,7 @@ class Assistant {
           break;
         }
         case 'appointments': {
-          heading=t('Upcoming visits','आगामी मुलाकातें');
+          heading=t('Upcoming visits','आगामी मुलाकातें','Aapki agli appointments');
           const rows=await tx.appointment.findMany({where:{patientId,status:{in:['REQUESTED','CONFIRMED']},startsAt:{gte:now}},orderBy:{startsAt:'asc'},take:10,select:{id:true,status:true,startsAt:true,doctor:{select:{doctorProfile:{select:{displayName:true}}}}}});
           for(const r of rows)add(t('Appointment','अपॉइंटमेंट'),r.id,[time(r.startsAt),r.doctor.doctorProfile?.displayName,r.status==='CONFIRMED'?t('Confirmed','पुष्ट'):t('Requested','अनुरोधित')].filter(Boolean).join(' · '));
           break;
@@ -95,7 +114,7 @@ class Assistant {
       }
       if(planIds.size)await tx.auditLog.createMany({data:[...planIds].map(subjectId=>({action:'TREATMENT_PLAN_ACCESSED',actorId:patientId,subjectId}))});
     });
-    return {message:entries.length?heading:heading+' — '+t('No matching saved records.','कोई संबंधित रिकॉर्ड नहीं मिला।'),entries,unavailable};
+    return {message:entries.length?heading:heading+' — '+t('No matching saved records.','कोई संबंधित रिकॉर्ड नहीं मिला।','Koi matching record nahi mila.'),entries,unavailable,topic};
   }
 }
 @Module({imports:[AuthModule],controllers:[Assistant]})

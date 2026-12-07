@@ -76,8 +76,13 @@ async function screenshot(page, name) {
 
 async function checkAccessibility(page, role) {
   await page.evaluate(async () => {
-    const transitions = document.getAnimations().filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime));
-    await Promise.allSettled(transitions.map(animation => animation.finished));
+    const dialog = document.querySelector('dialog[open]');
+    const animations = dialog ? dialog.getAnimations({ subtree: true }) : document.getAnimations();
+    const transitions = animations.filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.race([
+      Promise.allSettled(transitions.map(animation => animation.finished)),
+      new Promise(resolve => setTimeout(resolve, 400)),
+    ]);
   });
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
   const violations = await page.evaluate(async () => {
@@ -372,8 +377,39 @@ try {
   await chat.getByRole('log').getByText(/Synthetic test item/).waitFor();
   await chat.getByRole('log').getByText(/Source · Prescription/).waitFor();
   assert.ok(await chat.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  const mobileChat = await chat.boundingBox();
+  assert.equal(mobileChat.width,390);
+  assert.equal(mobileChat.height,844);
   await checkAccessibility(patient, 'Patient AyurAI');
   if(process.env.PATIENT_UX_CAPTURE) await patient.screenshot({path:`${screenshots}patient-chat-390.png`,animations:'disabled'});
+  await patient.setViewportSize({width:1440,height:900});
+  const desktopChat = await chat.boundingBox();
+  assert.equal(desktopChat.x + desktopChat.width,1440);
+  assert.ok(desktopChat.width < 600);
+  if(process.env.PATIENT_UX_CAPTURE) await patient.screenshot({path:`${screenshots}patient-chat-1440.png`,animations:'disabled'});
+  const composer = chat.getByLabel('Your question');
+  await composer.fill('Up');
+  await composer.press('Shift+Enter');
+  assert.equal(await composer.inputValue(),'Up\n');
+  let releaseReply;
+  const replyGate = new Promise(resolve=>{releaseReply=resolve;});
+  await patient.route('**/api/v1/ayurai/ask',async route=>{
+    await replyGate;
+    await route.fulfill({status:200,contentType:'application/json',body:'invalid JSON'});
+  },{times:1});
+  await composer.fill('Namaste');
+  await composer.press('Enter');
+  try { await chat.getByRole('status').filter({hasText:'AyurAI is replying…'}).waitFor(); }
+  finally { releaseReply(); }
+  await chat.getByRole('alert').getByRole('button',{name:'Retry'}).click();
+  await chat.getByText(/Synthetic browser patient! How can I help/).waitFor();
+  assert.equal(await chat.getByText('Namaste',{exact:true}).count(),1);
+  await composer.fill('Upcoming appointments');
+  await composer.press('Enter');
+  await chat.getByText('Upcoming visits',{exact:true}).waitFor();
+  await composer.fill('Kab hai?');
+  await composer.press('Enter');
+  await chat.getByText('Aapki agli appointments',{exact:true}).waitFor();
   await chat.getByLabel('Your question').fill('Change appointment');
   await chat.getByRole('button',{name:'Ask AyurAI'}).click();
   await chat.getByRole('link',{name:'Review and confirm in the portal'}).click();

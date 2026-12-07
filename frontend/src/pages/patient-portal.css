@@ -124,25 +124,47 @@
 }
 .role-patient .patient-chat {
   position: fixed;
-  inset: auto 16px 20px auto;
+  inset: 0 0 0 auto;
   margin: 0;
-  width: min(470px, calc(100% - 32px));
-  max-height: min(720px, calc(100dvh - 48px));
-  padding: 16px;
-  border: 1px solid #cbdacf;
-  border-radius: var(--patient-radius);
-  background: var(--patient-surface);
+  width: min(490px, 100%);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid #cbdacf;
+  background: var(--patient-ivory);
   color: var(--patient-text);
   box-shadow: 0 12px 50px #15372d35;
 }
-.role-patient .patient-chat[open] { display: flex; flex-direction: column; gap: 12px; }
+.role-patient .patient-chat[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .role-patient .patient-chat::backdrop { background: #15372d25; }
-.role-patient .patient-chat-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 19px; font-weight: 650; }
-.role-patient .patient-chat-header button { display: grid; place-content: center; min-width: 44px; }
-.role-patient .patient-chat-body { min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
-.role-patient .patient-chat-body > p { margin-bottom: 12px; }
+.role-patient .patient-chat-header { display: flex; align-items: center; gap: 12px; padding: max(12px, env(safe-area-inset-top)) 16px 12px; background: var(--patient-forest); color: white; }
+.role-patient .patient-chat-header h3 { font-size: 17px; font-weight: 650; }
+.role-patient .patient-chat-header p { font-size: 13px; color: #e3ece6; }
+.role-patient .patient-chat-header button { display: grid; place-content: center; min-width: 44px; margin-inline-start: auto; }
+.role-patient .ayurai-avatar { display: grid; place-content: center; width: 42px; height: 42px; flex: none; border-radius: 50%; background: #e3ece6; color: var(--patient-forest); }
+.role-patient .patient-chat-body { min-height: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 16px; }
+.role-patient .ayurai-conversation,
+.role-patient .ayurai-turn { display: grid; gap: 12px; margin-top: 12px; }
+.role-patient .ayurai-bubble { justify-self: start; width: fit-content; max-width: 93%; padding: 10px 13px; border-radius: 4px 16px 16px; background: var(--patient-surface); border: 1px solid var(--patient-line); font-size: 15px; }
+.role-patient .ayurai-bubble p { white-space: pre-wrap; }
+.role-patient .ayurai-outgoing { justify-self: end; background: #d8e8df; border-color: #c9d6ce; border-radius: 16px 4px 16px 16px; }
+.role-patient .ayurai-bubble time { display: block; margin-top: 5px; color: #475951; text-align: end; font-size: 12px; }
+.role-patient .ayurai-speaker { display: block; font-size: 12px; font-weight: 700; color: var(--patient-forest); }
+.role-patient .ayurai-sources li { border-inline-start: 2px solid #c9d6ce; padding-inline-start: 8px; margin-block: 8px; }
+.role-patient .ayurai-bubble a { display: flex; align-items: center; min-height: 44px; text-decoration: underline; }
+.role-patient .ayurai-typing span { margin-inline-end: 8px; letter-spacing: 2px; }
+.role-patient .ayurai-prompts > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.role-patient .ayurai-prompts button { padding: 4px 10px; border: 1px solid #c9d6ce; border-radius: 999px; background: var(--patient-surface); font-size: 13px; }
+.role-patient .ayurai-footer { padding: 10px 14px max(10px, env(safe-area-inset-bottom)); background: var(--patient-surface); border-top: 1px solid var(--patient-line); }
+.role-patient .patient-chat-form { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: end; }
 .role-patient .patient-chat textarea { font-size: 16px; }
-.role-patient .patient-chat-form > button { background: #15372d; color: white; border-radius: 8px; }
+.role-patient .patient-chat-form textarea { width: 100%; resize: none; padding: 9px 12px; border: 1px solid #c9d6ce; border-radius: 12px; }
+.role-patient .patient-chat-form > button { display: grid; place-content: center; background: var(--patient-forest); color: white; border-radius: 50%; }
+.role-patient .ayurai-clear { font-size: 13px; text-decoration: underline; }
+.role-patient .patient-chat :focus-visible { outline: 2px solid #39775a; outline-offset: 2px; }
+.role-patient .patient-chat-header :focus-visible { outline-color: white; }
 @media (max-width: 900px) {
   .premium-portal.wellness-authenticated.role-patient { padding: 0 16px calc(138px + env(safe-area-inset-bottom)); }
   .role-patient .portal-sidebar { inset: auto 8px max(8px, env(safe-area-inset-bottom)); width: auto; padding: 6px; border-radius: 14px; background: var(--patient-surface); border-color: var(--patient-line); }
@@ -151,13 +173,9 @@
   .role-patient .portal-menu a { min-width: 44px; min-height: 50px; flex-direction: column; justify-content: center; padding: 5px 1px; gap: 4px; font-size: 12px; text-align: center; color: var(--patient-forest); }
   .role-patient .portal-menu a:focus-visible { outline-color: var(--patient-forest); }
   .role-patient .patient-chat-launch { bottom: calc(82px + env(safe-area-inset-bottom)); }
-  .role-patient .patient-chat {
-    --chat-bottom: max(calc(76px + env(safe-area-inset-bottom)), var(--chat-keyboard-inset, 0px));
-    inset: auto 8px var(--chat-bottom) 8px;
-    width: auto;
-    max-width: none;
-    max-height: min(calc(var(--chat-viewport-height, 100dvh) - 16px), calc(100dvh - var(--chat-bottom) - 12px));
-  }
+}
+@media (max-width: 640px) {
+  .role-patient .patient-chat { inset: auto 0 var(--chat-keyboard-inset, 0px) 0; width: 100%; height: var(--chat-viewport-height, 100dvh); border: 0; }
 }
 @media (max-width: 560px) {
   .role-patient .patient-card-grid {

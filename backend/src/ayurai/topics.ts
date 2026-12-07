@@ -1,5 +1,5 @@
 export type Language = 'en' | 'hi';
-const topics = ['prescriptions','schedules','stages','instructions','appointments','activities','overview','safety'] as const;
+export const topics = ['prescriptions','schedules','stages','instructions','appointments','activities','overview','safety'] as const;
 export type Topic = typeof topics[number];
 export const education = {
   overview: {
@@ -16,8 +16,8 @@ export function classify(question:string): Topic | undefined {
   const rules: [Topic, RegExp][] = [
     ['safety', /herbal safety|supplement|heavy metal|जड़ी|सुरक्षा/i],
     ['schedules', /reminder|medication schedule|medicine time|when.*(take|medicine|medication)|दवा.*(समय|कब)|अनुस्मारक/i],
-    ['prescriptions', /prescri|medicine|medication|dose|दवा|पर्च/i],
-    ['appointments', /appointment|consultation|visit|अपॉइंटमेंट|मुलाकात|परामर्श/i],
+    ['prescriptions', /prescri|medicine|medication|dose|dawai|dava|दवा|पर्च/i],
+    ['appointments', /appointment|consultation|visit|mulakat|अपॉइंटमेंट|अपॉइंटमेन्ट|मुलाकात|परामर्श/i],
     ['activities', /activit|routine|tasks|गतिविधि|कार्य|दिनचर्या/i],
     ['instructions', /instruction|restriction|preparation|recovery|निर्देश|तैयारी|पाबंदी/i],
     ['stages', /phase|stage|milestone|panchakarma|चरण|पंचकर्म/i],

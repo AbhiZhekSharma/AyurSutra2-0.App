@@ -8,6 +8,24 @@ const { loadConfig } = require('../dist/config');
 const { suggestSlots } = require('../dist/scheduling/slots');
 const { CareWorker, quietUntil } = require('../dist/notifications/care-worker');
 const { localTopic } = require('../dist/ayurai/topics');
+const { inferConversation } = require('../dist/ayurai/conversation');
+
+test('AyurAI Ollama adapter routes bounded multilingual follow-ups and rejects untrusted replies', async () => {
+  const config = { AYURAI_CONVERSATION_PROVIDER: 'ollama', AYURAI_CONVERSATION_MODEL: 'qwen2.5:7b' };
+  const infer = send => inferConversation('Aur uske baad?', 'hinglish', 'appointments', config, send);
+  assert.deepEqual(await infer(async (url, options) => {
+    assert.equal(url, 'http://127.0.0.1:11434/api/chat');
+    assert.equal(options.redirect, 'error');
+    const input = JSON.parse(options.body);
+    assert.equal(input.model, 'qwen2.5:7b');
+    assert.deepEqual(JSON.parse(input.messages[1].content), {question:'Aur uske baad?', language:'hinglish', previous:'appointments'});
+    assert.equal(input.format.additionalProperties,false);
+    return Response.json({message:{content:'{"intent":"appointments","language":"hinglish"}'}});
+  }), {status:'ready',intent:'appointments',language:'hinglish'});
+  assert.deepEqual(await infer(async()=>{throw new Error('offline');}), {status:'unavailable'});
+  assert.deepEqual(await infer(async()=>Response.json({message:{content:'{"intent":"appointments","language":"en","patientId":"other"}'}})), {status:'unavailable'});
+  assert.deepEqual(await inferConversation('Hello','en',undefined,{},()=>assert.fail('disabled provider was called')), {status:'disabled'});
+});
 
 test('local intent recognition only sends public vocabulary and rejects unavailable or unexpected outputs', async () => {
   const question='private synthetic phrase calendar';
@@ -31,12 +49,17 @@ test('AyurAI answers from patient-owned records and keeps actions read-only',asy
   const doctor=await fixture('assistant-doctor','DOCTOR',true);
   const admin=await fixture('assistant-admin','ADMIN');
   const path='/ayurai/ask';
-  const ask=async(question,language='en',cookie=patient.cookie)=>(await request(path,200,{cookie,body:{question,language}})).data;
+  const ask=async(question,language='en',cookie=patient.cookie,previousTopic)=>(await request(path,200,{cookie,body:{question,language,previousTopic}})).data;
   const body={question:'My active prescriptions',language:'en'};
   await request(path,401,{body});
   for(const actor of [doctor,admin])await request(path,403,{cookie:actor.cookie,body});
   await request(path,400,{cookie:outsider.cookie,body:{...body,patientId:patient.id}});
   assert.deepEqual((await ask(body.question)).entries,[]);
+  await database.patientProfile.upsert({where:{userId:patient.id},create:{userId:patient.id,displayName:'Synthetic Chat Name',timeZone:'UTC'},update:{displayName:'Synthetic Chat Name'}});
+  for(const greeting of ['Hi','Hello','Namaste']) assert.match((await ask(greeting)).message,/Synthetic Chat Name/);
+  assert.match((await ask('नमस्ते')).message,/नमस्ते.*Synthetic Chat Name/);
+  assert.match((await ask('Aap kaise hain?')).message,/Main yahan hoon/);
+  assert.doesNotMatch((await ask('Hi','en',outsider.cookie)).message,/Synthetic Chat Name/);
   const appointment=await database.appointment.create({data:{patientId:patient.id,doctorId:doctor.id,status:'CONFIRMED',...interval(2410,2440)}});
   const plan=await database.treatmentPlan.create({data:{appointmentId:appointment.id,title:'Synthetic plan',preparationInstructions:'Synthetic preparation'}});
   await database.treatmentMilestone.create({data:{planId:plan.id,phase:'PURVAKARMA',title:'Synthetic milestone'}});
@@ -57,9 +80,15 @@ test('AyurAI answers from patient-owned records and keeps actions read-only',asy
   assert.match((await ask('My treatment stages')).entries[0].text,/Synthetic milestone/);
   assert.match((await ask('My care instructions')).entries[0].text,/Synthetic preparation/);
   assert.ok((await ask('Upcoming appointments')).entries[0].source.includes(appointment.id));
+  const followUp=await ask('Kab hai?','en',patient.cookie,'appointments');
+  assert.match(followUp.message,/Aapki agli appointments/);
+  assert.ok(followUp.entries[0].source.includes(appointment.id));
+  assert.deepEqual((await ask('When is it?','en',outsider.cookie,'appointments')).entries,[]);
   const when=new Date(Date.now()+3600000);
   const reminder=await database.notification.create({data:{userId:patient.id,kind:'MEDICATION_REMINDER',availableAt:when,prescriptionId:rx.id}});
   assert.ok((await ask('Medication schedule')).entries[0].source.includes(reminder.id));
+  assert.ok((await ask('When?','en',patient.cookie,'prescriptions')).entries[0].source.includes(reminder.id));
+  assert.equal((await ask('Cancel it','en',patient.cookie,'appointments')).action,'portal-appointments');
   assert.equal((await ask('Cancel appointment')).action,'portal-appointments');
   assert.equal((await database.appointment.findUniqueOrThrow({where:{id:appointment.id}})).status,'CONFIRMED');
   assert.equal((await ask('Change reminder')).action,'portal-notices');

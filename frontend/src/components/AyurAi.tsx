@@ -1,38 +1,55 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { Send, Sparkles, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/language';
 
-type Answer = {message:string;entries:{source:string;text:string}[];action?:'portal-notices'|'portal-appointments';reference?:string;unavailable?:boolean};
-type Turn = {question:string;answer:Answer};
+type Answer = {
+  message: string;
+  entries: { source: string; text: string }[];
+  action?: 'portal-notices' | 'portal-appointments';
+  reference?: string;
+  unavailable?: boolean;
+  recordOnly?: boolean;
+  topic?: string;
+};
+type Message = { text: string; sentAt: string };
+type Turn = { patient: Message; assistant: Answer; answeredAt: string };
 const prompts = [
-  ['My active prescriptions','मेरे सक्रिय पर्चे'],['My medication schedule','मेरी दवा का समय'],
-  ['My treatment stages','मेरे उपचार चरण'],['My care instructions','मेरे देखभाल निर्देश'],
-  ['Upcoming appointments','आगामी अपॉइंटमेंट'],['My daily activities','मेरी दैनिक गतिविधियाँ'],
-  ['What is Ayurveda?','आयुर्वेद क्या है?'],['Herbal safety','जड़ी-बूटी सुरक्षा'],
+  ['My active prescriptions', 'मेरे सक्रिय पर्चे'], ['My medication schedule', 'मेरी दवा का समय'],
+  ['My treatment stages', 'मेरे उपचार चरण'], ['My care instructions', 'मेरे देखभाल निर्देश'],
+  ['Upcoming appointments', 'आगामी अपॉइंटमेंट'], ['My daily activities', 'मेरी दैनिक गतिविधियाँ'],
+  ['What is Ayurveda?', 'आयुर्वेद क्या है?'], ['Herbal safety', 'जड़ी-बूटी सुरक्षा'],
 ];
-export default function AyurAi({open,onClose,navigate}:{open:boolean;onClose:()=>void;navigate:(section:string)=>void}) {
-  const hi=useLanguage()==='hi';
-  const t=(en:string,hindi:string)=>hi?hindi:en;
-  const [turns,setTurns]=useState<Turn[]>([]);
-  const [question,setQuestion]=useState('');
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState(false);
+
+export default function AyurAi({ open, onClose, navigate }: { open: boolean; onClose: () => void; navigate: (section: string) => void }) {
+  const language = useLanguage();
+  const t = (en: string, hi: string) => language === 'hi' ? hi : en;
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [draft, setDraft] = useState('');
+  const [outgoing, setOutgoing] = useState<Message>();
+  const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');
   const panel = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const requestRunning = useRef(false);
+
   useEffect(() => {
     const dialog = panel.current;
     if (open && dialog && !dialog.open) dialog.showModal();
     if (!open && dialog?.open) dialog.close();
   }, [open]);
-  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [turns]);
+
+  useEffect(() => {
+    if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [turns, state, open]);
+
   useEffect(() => {
     const viewport = window.visualViewport;
     const dialog = panel.current;
     if (!open || !viewport || !dialog) return;
     const fit = () => {
-      dialog.style.setProperty('--chat-viewport-height', `${viewport.height}px`);
-      dialog.style.setProperty('--chat-keyboard-inset', `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+      dialog.style.setProperty('--chat-viewport-height', viewport.height + 'px');
+      dialog.style.setProperty('--chat-keyboard-inset', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
     };
     fit();
     viewport.addEventListener('resize', fit);
@@ -42,38 +59,101 @@ export default function AyurAi({open,onClose,navigate}:{open:boolean;onClose:()=
       viewport.removeEventListener('scroll', fit);
     };
   }, [open]);
-  async function ask(value:string){
-    const prompt=value.trim();
-    if(!prompt||busy)return;
-    setBusy(true); setError(false);
-    try{
-      const response=await apiFetch('/api/v1/ayurai/ask',{question:prompt,language:hi?'hi':'en'});
-      if(!response.ok)throw Error();
-      const answer:Answer=await response.json();
-      setTurns(previous=>[...previous.slice(-7),{question:prompt,answer}]);
-      setQuestion('');
-    }catch{setError(true);setQuestion(prompt);}finally{setBusy(false);}
+
+  async function send(message: Message) {
+    if (requestRunning.current) return;
+    requestRunning.current = true;
+    setOutgoing(message);
+    setState('sending');
+    const previousTopic = [...turns].reverse().find(turn => turn.assistant.topic)?.assistant.topic;
+    try {
+      const response = await apiFetch('/api/v1/ayurai/ask', { question: message.text, language, previousTopic });
+      if (!response.ok) throw new Error();
+      const assistant: Answer = await response.json();
+      setTurns(history => [...history.slice(-49), { patient: message, assistant, answeredAt: new Date().toISOString() }]);
+      setOutgoing(undefined);
+      setState('idle');
+    } catch {
+      setState('failed');
+    } finally {
+      requestRunning.current = false;
+    }
   }
-  function submit(event:FormEvent){event.preventDefault();void ask(question);}
+
+  function ask(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || requestRunning.current) return;
+    setDraft('');
+    void send({ text: trimmed, sentAt: new Date().toISOString() });
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    ask(draft);
+  }
+
+  function timestamp(value: string) {
+    return <time dateTime={value}>{new Date(value).toLocaleTimeString(language, { hour: 'numeric', minute: '2-digit' })}</time>;
+  }
+
+  function patientMessage(message: Message) {
+    return <div className="ayurai-bubble ayurai-outgoing">
+      <span className="sr-only">{t('You', 'आप')}</span>
+      <p>{message.text}</p>{timestamp(message.sentAt)}
+    </div>;
+  }
+
+  const sending = state === 'sending';
+
   return <dialog ref={panel} id="portal-ayurai" aria-labelledby="ayurai-heading" onClose={onClose} className="patient-chat">
-    <div className="patient-chat-header"><h3 id="ayurai-heading">{t('AyurAI care assistant','आयुरएआई देखभाल सहायक')}</h3><button autoFocus type="button" onClick={onClose} aria-label={t('Close AyurAI','आयुरएआई बंद करें')}><X aria-hidden="true" size={20}/></button></div>
+    <header className="patient-chat-header">
+      <span className="ayurai-avatar"><Sparkles size={20} aria-hidden="true"/></span>
+      <div><h3 id="ayurai-heading">{t('AyurAI care assistant', 'आयुरएआई देखभाल सहायक')}</h3><p>{t('Your care companion', 'आपका देखभाल साथी')}</p></div>
+      <button autoFocus type="button" onClick={onClose} aria-label={t('Close AyurAI', 'आयुरएआई बंद करें')}><X aria-hidden="true" size={20}/></button>
+    </header>
     <div className="patient-chat-body" ref={log}>
-      <p>{t('Ask about your saved care plan or explore Ayurveda.','अपनी दर्ज देखभाल योजना के बारे में पूछें या आयुर्वेद को समझें।')}</p>
-      <div className="flex flex-wrap gap-2">{prompts.map(([en,hindi])=><button className="min-h-11 rounded border px-3" key={en} disabled={busy} onClick={()=>void ask(t(en,hindi))}>{t(en,hindi)}</button>)}</div>
-      <div role="log" aria-label={t('Conversation','बातचीत')} aria-live="polite" aria-relevant="additions" className="space-y-3">
-        {turns.map(({question:asked,answer},i)=><article key={i+'-'+asked} className="my-3 break-words rounded border p-3">
-          <h3 className="font-semibold">{asked}</h3><p>{answer.message}</p>
-          {answer.unavailable && <p>{t('Using the saved-record assistant.','दर्ज रिकॉर्ड वाला सहायक उपयोग में है।')}</p>}
-          <ul>{answer.entries.map((item,index)=><li className="my-2" key={index}><p className="whitespace-pre-wrap">{item.text}</p><small>{t('Source','स्रोत')} · {item.source}</small></li>)}</ul>
-          {answer.reference && <a href={answer.reference} target="_blank" rel="noreferrer">NCCIH · {t('Ayurvedic Medicine: In Depth','आयुर्वेद पर शैक्षिक जानकारी')}</a>}
-          {answer.action && <a href={answer.action==='portal-notices'?'#portal-care-reminders':'#portal-appointments'} onClick={()=>navigate(answer.action==='portal-notices'?'portal-care-reminders':'portal-appointments')}>{t('Review and confirm in the portal','पोर्टल में जाँचें और पुष्टि करें')}</a>}
-        </article>)}
+      <div className="ayurai-bubble"><strong>{t('Namaste. How can I help?', 'नमस्ते। मैं आपकी कैसे मदद करूँ?')}</strong>
+        <p>{t('Ask about appointments, prescriptions, or your care plan.', 'अपॉइंटमेंट, पर्चे या अपनी देखभाल योजना के बारे में पूछें।')}</p></div>
+      <details className="ayurai-prompts" open={turns.length === 0 && !outgoing}>
+        <summary>{t('Suggested questions', 'सुझाए गए प्रश्न')}</summary>
+        <div>{prompts.map(([en, hi]) => <button type="button" key={en} disabled={sending} onClick={() => { ask(t(en, hi)); composer.current?.focus(); }}>{t(en, hi)}</button>)}</div>
+      </details>
+      <div role="log" aria-label={t('Conversation', 'बातचीत')} aria-live="polite" aria-relevant="additions text" className="ayurai-conversation">
+        {turns.map(({ patient, assistant, answeredAt }, index) => {
+          const destination = assistant.action === 'portal-notices' ? 'portal-care-reminders' : 'portal-appointments';
+          return <div className="ayurai-turn" key={patient.sentAt + index}>
+            {patientMessage(patient)}
+            <div className="ayurai-bubble">
+              <span className="ayurai-speaker">AyurAI</span>
+              <p>{assistant.message}</p>
+              {assistant.unavailable && <small>{t('The conversational model is unavailable.', 'संवाद मॉडल अभी उपलब्ध नहीं है।')}</small>}
+              {assistant.recordOnly && <small>{t('Saved-record mode is active.', 'दर्ज रिकॉर्ड मोड सक्रिय है।')}</small>}
+              {assistant.entries.length > 0 && <ul className="ayurai-sources">{assistant.entries.map((item, itemIndex) => <li key={itemIndex}>
+                <p>{item.text}</p><small>{t('Source', 'स्रोत')} · {item.source}</small>
+              </li>)}</ul>}
+              {assistant.reference && <a href={assistant.reference} target="_blank" rel="noreferrer">{t('Read the NCCIH source', 'NCCIH स्रोत पढ़ें')}</a>}
+              {assistant.action && <a href={'#' + destination} onClick={() => navigate(destination)}>{t('Review and confirm in the portal', 'पोर्टल में जाँचें और पुष्टि करें')}</a>}
+              {timestamp(answeredAt)}
+            </div>
+          </div>;
+        })}
+        {outgoing && patientMessage(outgoing)}
+        {sending && <div className="ayurai-bubble ayurai-typing" role="status"><span aria-hidden="true">•••</span>{t('AyurAI is replying…', 'आयुरएआई जवाब दे रहा है…')}</div>}
+        {state === 'failed' && outgoing && <div className="ayurai-bubble" role="alert">{t('The reply could not be loaded.', 'उत्तर लोड नहीं हुआ।')} <button type="button" onClick={() => void send(outgoing)}>{t('Retry', 'फिर प्रयास करें')}</button></div>}
       </div>
     </div>
-      <form onSubmit={submit} className="patient-chat-form grid gap-2"><label>{t('Your question','आपका प्रश्न')}<textarea rows={2} className="block w-full rounded border p-2" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={600} required disabled={busy}/></label>
-        <button className="min-h-11" disabled={busy||!question.trim()}>{t('Ask AyurAI','आयुरएआई से पूछें')}</button></form>
-      {busy && <p role="status">{t('Looking up your answer…','उत्तर खोज रहे हैं…')}</p>}
-      {error && <p role="alert">{t('Unable to retrieve the answer.','उत्तर प्राप्त नहीं हुआ।')} <button onClick={()=>void ask(question)}>{t('Retry','फिर प्रयास करें')}</button></p>}
-      {turns.length>0 && <button disabled={busy} onClick={()=>setTurns([])}>{t('Clear conversation','बातचीत साफ़ करें')}</button>}
+    <footer className="ayurai-footer">
+      <form onSubmit={submit} className="patient-chat-form">
+        <label className="sr-only" htmlFor="ayurai-composer">{t('Your question', 'आपका प्रश्न')}</label>
+        <textarea ref={composer} id="ayurai-composer" rows={2} value={draft} placeholder={t('Message AyurAI…', 'आयुरएआई को संदेश लिखें…')} onChange={event => setDraft(event.target.value)} maxLength={600}
+          onKeyDown={event => {
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            ask(draft);
+          }}/>
+        <button type="submit" disabled={sending || !draft.trim()} aria-label={t('Ask AyurAI', 'आयुरएआई से पूछें')}><Send size={19} aria-hidden="true"/></button>
+      </form>
+      {turns.length > 0 && <button type="button" className="ayurai-clear" disabled={sending} onClick={() => { setTurns([]); setOutgoing(undefined); setDraft(''); setState('idle'); composer.current?.focus(); }}>{t('Clear conversation', 'बातचीत साफ़ करें')}</button>}
+    </footer>
   </dialog>;
 }
