@@ -98,7 +98,7 @@ class Assistant {
         }
         case 'appointments': {
           heading=t('Upcoming visits','आगामी मुलाकातें','Aapki agli appointments');
-          const rows=await tx.appointment.findMany({where:{patientId,status:{in:['REQUESTED','CONFIRMED']},startsAt:{gte:now}},orderBy:{startsAt:'asc'},take:10,select:{id:true,status:true,startsAt:true,doctor:{select:{doctorProfile:{select:{displayName:true}}}}}});
+          const rows=await tx.appointment.findMany({where:{patientId,therapySession:null,status:{in:['REQUESTED','CONFIRMED']},startsAt:{gte:now}},orderBy:{startsAt:'asc'},take:10,select:{id:true,status:true,startsAt:true,doctor:{select:{doctorProfile:{select:{displayName:true}}}}}});
           for(const r of rows)add(t('Appointment','अपॉइंटमेंट'),r.id,[time(r.startsAt),r.doctor.doctorProfile?.displayName,r.status==='CONFIRMED'?t('Confirmed','पुष्ट'):t('Requested','अनुरोधित')].filter(Boolean).join(' · '));
           break;
         }

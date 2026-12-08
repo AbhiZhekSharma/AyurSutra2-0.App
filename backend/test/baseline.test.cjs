@@ -180,6 +180,9 @@ test('AyurAI answers from patient-owned records and keeps actions read-only',asy
   assert.doesNotMatch((await ask('Hi','en',outsider.cookie)).message,/Synthetic Chat Name/);
   const appointment=await database.appointment.create({data:{patientId:patient.id,doctorId:doctor.id,status:'CONFIRMED',...interval(2410,2440)}});
   const plan=await database.treatmentPlan.create({data:{appointmentId:appointment.id,title:'Synthetic plan',preparationInstructions:'Synthetic preparation'}});
+  const therapyType=await database.therapyType.create({data:{name:`Synthetic assistant therapy ${plan.id}`,phase:'PURVAKARMA',durationMinutes:30}});
+  const reservation=await database.appointment.create({data:{patientId:patient.id,doctorId:doctor.id,status:'CONFIRMED',...interval(2440,2470)}});
+  await database.therapySession.create({data:{planId:plan.id,reservationId:reservation.id,therapyTypeId:therapyType.id,phase:therapyType.phase,therapyName:therapyType.name}});
   await database.treatmentMilestone.create({data:{planId:plan.id,phase:'PURVAKARMA',title:'Synthetic milestone'}});
   await database.dailyActivity.create({data:{planId:plan.id,title:'Synthetic daily activity',localDate:new Date()}});
   const rxBody={medication:'Synthetic item',dose:'Synthetic dose',instructions:'Synthetic instructions'};
@@ -197,7 +200,8 @@ test('AyurAI answers from patient-owned records and keeps actions read-only',asy
   assert.match((await ask('Daily activities')).entries[0].text,/Synthetic daily activity/);
   assert.match((await ask('My treatment stages')).entries[0].text,/Synthetic milestone/);
   assert.match((await ask('My care instructions')).entries[0].text,/Synthetic preparation/);
-  assert.ok((await ask('Upcoming appointments')).entries[0].source.includes(appointment.id));
+  const upcoming=await ask('Upcoming appointments');
+  assert.deepEqual(upcoming.entries.map(entry=>entry.source),[`Appointment · ${appointment.id}`]);
   const followUp=await ask('Kab hai?','en',patient.cookie,'appointments');
   assert.match(followUp.message,/Aapki agli appointments/);
   assert.ok(followUp.entries[0].source.includes(appointment.id));

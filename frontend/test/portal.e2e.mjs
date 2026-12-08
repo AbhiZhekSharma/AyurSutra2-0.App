@@ -99,6 +99,152 @@ function interval(hour, minute = 0) {
   return date.toISOString();
 }
 
+async function verifyPatientAcceptance(page, scenario, displayName, visit) {
+  const originalViewport = page.viewportSize();
+  const navigation = page.getByRole('navigation', { name: 'Portal navigation' });
+  const home = page.locator('#portal-overview');
+  const sosTrigger = page.getByRole('button', { name: 'SOS · Emergency help' });
+  const launcher = page.getByRole('button', { name: 'Open AyurAI' });
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const assertWidth = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), scenario + ' ' + width + ' overflow');
+    assert.deepEqual(await navigation.getByRole('link').allTextContents(), ['Home', 'My Care', 'Records', 'Profile']);
+    for (const [name, target] of [['My Care', 'portal-journey'], ['Records', 'portal-records'], ['Profile', 'portal-account'], ['Home', 'portal-overview']]) {
+      const link = navigation.getByRole('link', { name, exact: true });
+      await link.press('Enter');
+      assert.equal(new URL(page.url()).hash, '#' + target, `${scenario} ${width}px ${name} keyboard navigation`);
+      await link.and(navigation.locator('[aria-current="location"]')).waitFor();
+      await assertWidth();
+    }
+    const greeting = await home.locator('.patient-greeting h3').innerText();
+    assert.match(greeting, /^Good (morning|afternoon|evening|night), /);
+    assert.ok(greeting.endsWith(displayName + '!'));
+    await home.locator('.patient-local-clock[data-timezone]').waitFor();
+    if (visit) {
+      await home.locator(`time[datetime="${visit.startsAt.toISOString()}"]`).waitFor();
+      await home.getByText('Synthetic daily activity',{exact:true}).waitFor();
+      await home.getByRole('progressbar',{name:'Milestones completed'}).waitFor();
+    } else {
+      await home.getByText('No upcoming appointments.',{exact:true}).waitFor();
+      await home.getByText('No activities assigned for today.',{exact:true}).waitFor();
+      await home.getByText('No milestones recorded yet.',{exact:true}).waitFor();
+    }
+    await home.getByRole('button',{name:'Good',pressed:true,exact:true}).waitFor();
+    await home.getByText('230 mL',{exact:true}).waitFor();
+    const navBounds = await navigation.boundingBox();
+    const assistantBounds = await launcher.boundingBox();
+    const headerBounds = await sosTrigger.boundingBox();
+    assert.ok(headerBounds.y + headerBounds.height < assistantBounds.y);
+    if (width < 900) assert.ok(navBounds.y > 800 && assistantBounds.y + assistantBounds.height <= navBounds.y);
+    else assert.ok(navBounds.x < 260 && navBounds.y < 300);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    if (visit && width === 390) {
+      const statusBounds = await home.locator('.patient-home-visits .patient-status').boundingBox();
+      const overlapsLauncher = statusBounds.x < assistantBounds.x + assistantBounds.width &&
+        statusBounds.x + statusBounds.width > assistantBounds.x &&
+        statusBounds.y < assistantBounds.y + assistantBounds.height &&
+        statusBounds.y + statusBounds.height > assistantBounds.y;
+      assert.equal(overlapsLauncher, false, 'AyurAI must not cover the appointment status');
+    }
+    await page.screenshot({ path: `${screenshots}acceptance-${scenario}-${width}.png` });
+    await sosTrigger.click();
+    const sos = page.getByRole('dialog',{name:'Emergency help'});
+    assert.equal(await sos.getByRole('link',{name:'Call 112 in India'}).getAttribute('href'),'tel:112');
+    await sos.getByText(/AyurSutra does not dispatch alerts/).waitFor();
+    await page.keyboard.press('Escape');
+    await sosTrigger.and(page.locator(':focus')).waitFor();
+    await launcher.click();
+    const chat = page.getByRole('dialog', { name: 'AyurAI care assistant' });
+    await chat.getByRole('button', { name: 'Close AyurAI' }).waitFor();
+    const question = chat.getByLabel('Your question');
+    await question.fill('Upcoming appointments');
+    await question.press('Enter');
+    const log = chat.getByRole('log');
+    if (visit) {
+      await log.getByText(`Source · Appointment · ${visit.id}`, { exact: true }).waitFor();
+      assert.equal(await log.getByText(/Source · Appointment/).count(), 1);
+    } else {
+      await log.getByText(/No matching saved records/).waitFor();
+    }
+    await assertWidth();
+    await chat.getByRole('button', { name: 'Clear conversation' }).click();
+    await page.keyboard.press('Escape');
+    await launcher.and(page.locator(':focus')).waitFor();
+  }
+  await page.setViewportSize(originalViewport);
+}
+
+async function runPatientAcceptance(browser, db) {
+  const passwordHash = await hashPassword(password);
+  const makeUser = (role, fixture) => db.user.create({
+    data: { email: `ux03-${fixture}-${runId}@example.test`, role, passwordHash },
+  });
+  const doctor = await makeUser('DOCTOR', 'doctor');
+  const activePatient = await makeUser('PATIENT', 'active');
+  await db.doctorProfile.create({ data: { userId: doctor.id, displayName: 'Synthetic Acceptance Doctor' } });
+  const localDate = new Date(new Date().toISOString().slice(0, 10));
+  const startsAt = new Date(localDate.getTime() + 36 * 60 * 60 * 1000);
+  const book = (minutes) => db.appointment.create({
+    data: {
+      patientId: activePatient.id, doctorId: doctor.id, status: 'CONFIRMED',
+      startsAt: new Date(startsAt.getTime() + minutes * 60000),
+      endsAt: new Date(startsAt.getTime() + (minutes + 30) * 60000),
+    },
+  });
+  const visit = await book(0);
+  const plan = await db.treatmentPlan.create({
+    data: {
+      appointmentId: visit.id, title: 'Synthetic Panchakarma plan',
+      activities: { create: { title: 'Synthetic daily activity', localDate } },
+      milestones: { create: [
+        { phase: 'PURVAKARMA', title: 'Synthetic preparation', completedAt: new Date() },
+        { phase: 'PRADHANAKARMA', title: 'Synthetic treatment' },
+      ] },
+    },
+  });
+  const therapyType = await db.therapyType.create({
+    data: { name: `Synthetic acceptance therapy ${runId.slice(0, 8)}`, phase: 'PRADHANAKARMA', durationMinutes: 30 },
+  });
+  const reservation = await book(60);
+  await db.therapySession.create({
+    data: { planId: plan.id, reservationId: reservation.id, therapyTypeId: therapyType.id, phase: therapyType.phase, therapyName: therapyType.name },
+  });
+  for (const scenario of ['new', 'active']) {
+    const patient = scenario === 'active' ? activePatient : await makeUser('PATIENT', scenario);
+    const displayName = scenario === 'active' ? 'Synthetic Acceptance Active' : 'Synthetic Acceptance New';
+    const page = await browser.newPage({ locale: 'en-US', timezoneId: 'UTC' });
+    page.setDefaultTimeout(25000);
+    observe(page, 'Patient acceptance ' + scenario);
+    try {
+      await login(page, patient.email, 'Patient');
+      await page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: 'Profile', exact: true }).click();
+      const profileDetails = page.locator('#portal-profile details').filter({ has: page.locator('input[name="displayName"]') });
+      if (await profileDetails.getAttribute('open') === null) await profileDetails.locator('summary').click();
+      const profile = profileDetails.locator('form');
+      await profile.locator('input[name="displayName"]').fill(displayName);
+      await profile.locator('input[name="timeZone"]').fill('UTC');
+      const save = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/profiles/patient'));
+      await profile.getByRole('button', { name: 'Save profile', exact: true }).click();
+      assert.equal((await save).status(), 200);
+      await profile.getByText('Profile saved.', { exact: true }).waitFor();
+      await page.reload();
+      await profile.locator('input[name="displayName"]').waitFor({ state: 'attached' });
+      assert.equal(await profile.locator('input[name="displayName"]').inputValue(), displayName);
+      await page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: 'Home', exact: true }).click();
+      const daily = page.getByRole('region', { name: 'Daily wellness' });
+      await daily.getByRole('button', { name: 'Good', exact: true }).click();
+      await daily.getByText('Check-in saved.', { exact: true }).waitFor();
+      await daily.getByLabel('Water consumed (mL)').fill('230');
+      await daily.getByRole('button', { name: 'Log water' }).click();
+      await daily.getByText('Water entry saved.', { exact: true }).waitFor();
+      await page.reload();
+      await verifyPatientAcceptance(page, scenario, displayName, scenario === 'active' ? visit : undefined);
+    } finally {
+      await page.context().close();
+    }
+  }
+}
+
 try {
   app = await createApp();
   await app.listen(0, '127.0.0.1');
@@ -114,6 +260,24 @@ try {
   ].find(existsSync);
   assert.ok(executablePath, 'Install Playwright Chromium or set E2E_BROWSER_PATH to Chrome or Edge');
   browser = await chromium.launch({ executablePath, timeout: 30000 });
+  if (process.env.PATIENT_UX_CAPTURE === 'ux03-acceptance') {
+    await runPatientAcceptance(browser, db);
+  } else {
+    await runPortalRegression(db);
+  }
+  assert.deepEqual(issues.filter(({ kind }) => kind !== 'console-warning'), []);
+  console.log(basename(executablePath) + ' portal workflow passed. Screenshots and sanitized browser diagnostics:', screenshots);
+} finally {
+  await writeFile(`${screenshots}diagnostics.json`, JSON.stringify(issues, null, 2));
+  await browser?.close();
+  if (web) await new Promise((resolve) => {
+    web.httpServer.close(resolve);
+    web.httpServer.closeAllConnections();
+  });
+  await app?.close();
+}
+
+async function runPortalRegression(db) {
   const pages = {};
   for (const role of ['Patient', 'Doctor', 'Admin', 'Mobile']) {
     const context = await browser.newContext({
@@ -612,14 +776,4 @@ try {
   await mobile.getByRole('heading', { name: 'पृष्ठ नहीं मिला' }).waitFor();
   await mobile.getByRole('link', { name: 'मुख्य पृष्ठ पर लौटें' }).click();
   await mobile.getByRole('heading', { name: 'पंचकर्म अपॉइंटमेंट' }).waitFor();
-  assert.deepEqual(issues.filter(({ kind }) => kind !== 'console-warning'), []);
-  console.log(basename(executablePath) + ' portal workflow passed. Screenshots and sanitized browser diagnostics:', screenshots);
-} finally {
-  await writeFile(`${screenshots}diagnostics.json`, JSON.stringify(issues, null, 2));
-  await browser?.close();
-  if (web) await new Promise((resolve) => {
-    web.httpServer.close(resolve);
-    web.httpServer.closeAllConnections();
-  });
-  await app?.close();
 }

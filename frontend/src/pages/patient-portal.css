@@ -239,6 +239,10 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "next" "care" "visits" "progress" "records";
   }
+  .role-patient .patient-home-visits .patient-care-list li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .role-patient :is(.patient-card, .patient-chat-launch, .patient-sos-trigger, .portal-menu a) { transition: none; animation: none; }
