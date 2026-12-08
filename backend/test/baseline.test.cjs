@@ -340,6 +340,34 @@ test('therapy scheduling shares booking constraints, respects plan order and res
   await request(`/appointments/${appointment.id}/status`, 201, { cookie: patient.cookie, body: { status: 'CANCELLED' } });
 });
 
+test('doctor can list a new treatment plan after a delayed PostgreSQL read and access is audited', async () => {
+  const doctor = await fixture('delayed-care-doctor', 'DOCTOR', true);
+  const patient = await fixture('delayed-care-patient', 'PATIENT');
+  const outsider = await fixture('delayed-care-outsider', 'DOCTOR', true);
+  const appointment = await database.appointment.create({ data: {
+    doctorId: doctor.id, patientId: patient.id, status: 'CONFIRMED', ...interval(2480, 2510),
+  } });
+  const { data: plan } = await request('/care', 201, {
+    cookie: doctor.cookie, body: { appointmentId: appointment.id, title: 'Synthetic delayed care plan' },
+  });
+  let lockAcquired;
+  const locked = new Promise(resolve => { lockAcquired = resolve; });
+  const holdLock = database.$transaction(async tx => {
+    await tx.$executeRaw`LOCK TABLE "TreatmentPlan" IN ACCESS EXCLUSIVE MODE`;
+    lockAcquired();
+    await tx.$executeRaw`SELECT pg_sleep(7)`;
+  }, { timeout: 15000 });
+  await Promise.race([locked, holdLock]);
+  const [, { data: plans }] = await Promise.all([
+    holdLock, request('/care', 200, { cookie: doctor.cookie }),
+  ]);
+  assert.deepEqual(plans.map(({ id }) => id), [plan.id]);
+  assert.equal(await database.auditLog.count({
+    where: { actorId: doctor.id, subjectId: plan.id, action: 'TREATMENT_PLAN_ACCESSED' },
+  }), 1);
+  assert.deepEqual((await request('/care', 200, { cookie: outsider.cookie })).data, []);
+});
+
 test('assigned care participants can share milestones, reports and clinical records while admins and other users are denied', async () => {
   const doctor = await fixture('journey-doctor', 'DOCTOR', true);
   const patient = await fixture('journey-patient', 'PATIENT');

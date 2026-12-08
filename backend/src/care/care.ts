@@ -143,25 +143,25 @@ class CareController {
   @Header('Cache-Control', 'no-store')
   async plans(@Req() request: IncomingMessage) {
     const actor = await this.participant(request);
-    return this.db.$transaction(async (tx) => {
-      const plans = await tx.treatmentPlan.findMany({
-        where: { appointment: actor.where },
-        include: {
-          activities: { orderBy: [{ localDate: 'asc' }, { id: 'asc' }] },
-          milestones: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 200 },
-          symptoms: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
-          observations: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
-          prescriptions: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
-          appointment: { select: { status: true, patient: {select:{carePreferences:{select:{zone:true}}}} } },
-          sessions: { orderBy: { reservation: { startsAt: 'asc' } }, take: 200, include: { reservation: { select: reservationFields } } },
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
-      });
-      if (plans.length) await tx.auditLog.createMany({
-        data: plans.map(({ id }) => ({ action: 'TREATMENT_PLAN_ACCESSED', actorId: actor.id, subjectId: id })),
-      });
-      return plans;
+    // A slow read must not consume an interactive transaction's deadline.
+    const plans = await this.db.treatmentPlan.findMany({
+      where: { appointment: actor.where },
+      include: {
+        activities: { orderBy: [{ localDate: 'asc' }, { id: 'asc' }] },
+        milestones: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 200 },
+        symptoms: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
+        observations: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
+        prescriptions: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
+        appointment: { select: { status: true, patient: {select:{carePreferences:{select:{zone:true}}}} } },
+        sessions: { orderBy: { reservation: { startsAt: 'asc' } }, take: 200, include: { reservation: { select: reservationFields } } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
     });
+    // Record access before disclosing clinical data.
+    if (plans.length) await this.db.auditLog.createMany({
+      data: plans.map(({ id }) => ({ action: 'TREATMENT_PLAN_ACCESSED', actorId: actor.id, subjectId: id })),
+    });
+    return plans;
   }
 
   @Post()
