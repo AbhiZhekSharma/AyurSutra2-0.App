@@ -19,7 +19,7 @@ const DashboardSummary = lazy(() => import('@/components/DashboardSummary'));
 import AuditPanel from '@/components/AuditPanel';
 import LanguageSwitch from '@/components/LanguageSwitch';
 import { setLanguage, useLanguage, type Language } from '@/lib/language';
-import { SosBar } from '@/components/medical/SosBar';
+import PatientEmergency from '@/components/medical/PatientEmergency';
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, Eye, EyeOff, LockKeyhole, Settings2, FileText, MessageCircle } from 'lucide-react';
 type User = {id: string; email: string; role: 'PATIENT' | 'DOCTOR' | 'ADMIN'; verifiedAt: string | null; emailVerifiedAt: string | null; uiLanguage?: Language | null};
@@ -207,7 +207,7 @@ export default function Portal() {
             ['portal-journey', Sprout, hindi ? 'मेरी देखभाल' : 'My Care'],
             ['portal-records', FileText, hindi ? 'रिकॉर्ड' : 'Records'],
             ['portal-account', UserRound, hindi ? 'प्रोफ़ाइल' : 'Profile'],
-          ] as const).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={(target === 'portal-journey' ? ['portal-journey','portal-daily','portal-appointments'].includes(activeSection) : activeSection === target) ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>) : ([
+          ] as const).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={(target === 'portal-journey' ? activeSection !== 'portal-records' && ['portal-journey','portal-appointments'].includes(patientView) : activeSection === target || (target === 'portal-account' && patientView === target)) ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>) : ([
             ['portal-overview', LayoutDashboard, hindi ? 'सारांश' : 'Overview'],
             ['portal-appointments', user.role === 'ADMIN' ? ShieldCheck : CalendarDays, user.role === 'ADMIN' ? (hindi ? 'चिकित्सक सत्यापन' : 'Practitioners') : (hindi ? 'अपॉइंटमेंट' : 'Appointments')],
             ['portal-journey', user.role === 'ADMIN' ? Settings2 : Sprout, user.role === 'ADMIN' ? (hindi ? 'क्लिनिक और उपचार' : 'Clinic management') : (hindi ? 'उपचार यात्रा' : 'Treatment journey')],
@@ -223,7 +223,10 @@ export default function Portal() {
         <header className="wellness-brandbar">
           {patient ? <a href="/" className="patient-brand"><Leaf aria-hidden="true" size={18}/>AyurSutra</a> : user ? <span className="workspace-breadcrumb">{hindi ? 'मेरा कार्यस्थल' : 'My workspace'}<span>/</span>{hindi ? { PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role] : portalName[user.role]}</span> : <a href="/" className="auth-mobile-brand wellness-brand"><Leaf aria-hidden="true"/>AyurSutra</a>}
           {!patient && (user || mode !== 'register') && <LanguageSwitch/>}
-          {patient && <a className="patient-action" href="#portal-notices" aria-label={hindi ? 'सूचनाएँ' : 'Notifications'}><Bell aria-hidden="true" size={19}/></a>}
+          {patient && <div className="patient-header-actions">
+            <PatientEmergency key={user.id}/>
+            <a className="patient-notification-link" href="#portal-notices" aria-label={hindi ? 'सूचनाएँ' : 'Notifications'}><Bell aria-hidden="true" size={20}/></a>
+          </div>}
         </header>
         {loading ? <LoadingPanel label={hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}/> : user ? (
           <>
@@ -275,7 +278,6 @@ export default function Portal() {
                 setUser(current => current?.id === user.id ? { ...current, emailVerifiedAt: new Date().toISOString() } : current);
               }}/>}
             </div></div>
-            {patient && <SosBar/>}
           </>
         ) : mode === 'register' ? (
           <PatientSignup onCancel={() => changeMode('login')} onSubmit={async signup => {

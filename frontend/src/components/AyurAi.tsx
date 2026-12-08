@@ -109,7 +109,7 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
   return <dialog ref={panel} id="portal-ayurai" aria-labelledby="ayurai-heading" onClose={onClose} className="patient-chat">
     <header className="patient-chat-header">
       <span className="ayurai-avatar"><Sparkles size={20} aria-hidden="true"/></span>
-      <div><h3 id="ayurai-heading">{t('AyurAI care assistant', 'आयुरएआई देखभाल सहायक')}</h3><p>{t('Your care companion', 'आपका देखभाल साथी')}</p></div>
+      <div><h3 id="ayurai-heading">{t('AyurAI care assistant', 'आयुरएआई देखभाल सहायक')}</h3><p>{t('Appointments, records and care', 'अपॉइंटमेंट, रिकॉर्ड और देखभाल')}</p></div>
       <button autoFocus type="button" onClick={onClose} aria-label={t('Close AyurAI', 'आयुरएआई बंद करें')}><X aria-hidden="true" size={20}/></button>
     </header>
     <div className="patient-chat-body" ref={log}>

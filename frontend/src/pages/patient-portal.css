@@ -19,6 +19,13 @@
 .role-patient [hidden] { display: none !important; }
 .role-patient .wellness-dashboard { max-width: 1120px; }
 .premium-portal.wellness-authenticated.role-patient { background: var(--patient-ivory); }
+.role-patient .portal-sidebar { background: var(--patient-surface); border-color: var(--patient-line); }
+.role-patient .portal-sidebar .wellness-brand, .role-patient .portal-sidebar .wellness-brand small,
+.role-patient .sidebar-caption { color: var(--patient-forest); }
+.role-patient .portal-menu a { color: var(--patient-forest); font-size: 14px; font-weight: 600; }
+.role-patient .portal-menu a[aria-current] { background: #d8e8df; }
+.role-patient .portal-menu a:not([aria-current]):hover { background: #e3ece6; color: var(--patient-forest); }
+.role-patient .portal-menu a:focus-visible { outline-color: var(--patient-forest); }
 .role-patient .patient-overview { font-family: Inter, "Segoe UI", system-ui, sans-serif; color: var(--patient-text); }
 .role-patient .patient-overview,
 .role-patient .patient-card-grid { display: grid; gap: var(--patient-gap); }
@@ -29,6 +36,7 @@
 }
 .role-patient .patient-next-step { grid-area: next; }
 .role-patient .patient-home-care { grid-area: care; }
+.role-patient .patient-home-care > section { border-inline-start: 4px solid #659078; }
 .role-patient .patient-home-visits { grid-area: visits; }
 .role-patient .patient-home-progress { grid-area: progress; }
 .role-patient .patient-home-records { grid-area: records; }
@@ -75,6 +83,7 @@
   gap: 12px;
   background: var(--patient-surface);
   color: var(--patient-text);
+  box-shadow: 0 2px 6px #1b433209;
 }
 .role-patient .patient-card h4 { display: flex; gap: 10px; align-items: center; font-size: 18px; font-weight: 650; }
 .role-patient .patient-card h4 svg { flex: none; }
@@ -118,6 +127,41 @@
 .premium-portal.role-patient .wellness-brandbar { justify-content: flex-end; gap: 12px; }
 .role-patient .patient-brand { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: auto; min-height: 44px; font: 600 19px Georgia, serif; }
 .role-patient .patient-brand svg { flex-shrink: 0; }
+.role-patient .patient-header-actions, .role-patient .patient-sos-options { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.role-patient .patient-sos-trigger,
+.role-patient .patient-notification-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+}
+.role-patient .patient-sos-trigger { background: #fff3ec; color: #8a2e20; border: 1px solid #ecc8b9; font-size: 13px; font-weight: 750; }
+.role-patient .patient-notification-link { background: #e3ece6; color: var(--patient-forest); }
+.role-patient .patient-sos-dialog {
+  width: min(500px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  border: 1px solid var(--patient-line);
+  border-radius: 20px;
+  background: var(--patient-surface);
+  color: var(--patient-text);
+  box-shadow: 0 16px 60px #1b433240;
+}
+.role-patient .patient-sos-dialog::backdrop { background: #16342766; }
+.role-patient .patient-sos-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: #fff3ec; color: #7d251a; }
+.role-patient .patient-sos-dialog h2,
+.role-patient .patient-sos-dialog h3 { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.role-patient .patient-sos-dialog header button { display: grid; place-content: center; min-width: 44px; }
+.role-patient .patient-sos-content, .role-patient .patient-sos-location { display: grid; gap: 12px; padding: 16px; }
+.role-patient .patient-sos-content { font-size: 15px; line-height: 1.55; }
+.role-patient .patient-sos-location { border: 1px solid var(--patient-line); border-radius: 12px; }
+.role-patient .patient-sos-location button { justify-self: start; }
+.role-patient .patient-sos-call { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 12px; background: #a03224; color: white; font-weight: 700; }
+.role-patient .patient-sos-dialog :focus-visible, .role-patient .patient-header-actions :focus-visible { outline: 2px solid var(--patient-forest); outline-offset: 2px; }
 .role-patient .patient-chat-launch {
   position: fixed;
   right: 20px;
@@ -160,6 +204,7 @@
 .role-patient .ayurai-conversation,
 .role-patient .ayurai-turn { display: grid; gap: 12px; margin-top: 12px; }
 .role-patient .ayurai-bubble { justify-self: start; width: fit-content; max-width: 93%; padding: 10px 13px; border-radius: 4px 16px 16px; background: var(--patient-surface); border: 1px solid var(--patient-line); font-size: 15px; }
+.role-patient .ayurai-bubble { box-shadow: 0 2px 6px #1b433209; }
 .role-patient .ayurai-bubble p { white-space: pre-wrap; }
 .role-patient .ayurai-outgoing { justify-self: end; background: #d8e8df; border-color: #c9d6ce; border-radius: 16px 4px 16px 16px; }
 .role-patient .ayurai-bubble time { display: block; margin-top: 5px; color: #475951; text-align: end; font-size: 12px; }
@@ -194,4 +239,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "next" "care" "visits" "progress" "records";
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .role-patient :is(.patient-card, .patient-chat-launch, .patient-sos-trigger, .portal-menu a) { transition: none; animation: none; }
 }

@@ -162,8 +162,32 @@ try {
     await incomplete.getByRole('heading',{name:'रोगी पोर्टल'}).waitFor();
     await incomplete.getByRole('heading',{name:'दैनिक कुशलक्षेम'}).waitFor();
     assert.equal(await incomplete.locator('html').getAttribute('lang'),'hi');
-    await incomplete.getByText('आपातकालीन सहायता',{exact:true}).click();
-    await incomplete.getByText(/अपनी स्थानीय आपातकालीन सेवा/).waitFor();
+    const sosTrigger = incomplete.getByRole('button',{name:'SOS · आपातकालीन सहायता',exact:true});
+    await sosTrigger.click();
+    const sos = incomplete.getByRole('dialog',{name:'आपातकालीन सहायता'});
+    await sos.getByText(/अपनी स्थानीय आपातकालीन सेवा/).waitFor();
+    assert.equal(await sos.getByRole('link',{name:'भारत में 112 पर कॉल करें'}).getAttribute('href'),'tel:112');
+    await sos.getByText(/आयुर्सूत्र अलर्ट नहीं भेजता/).waitFor();
+    await checkAccessibility(incomplete, 'Patient SOS');
+    if (process.env.PATIENT_UX_CAPTURE) await screenshot(incomplete,'patient-sos-390');
+    const askLocation = sos.getByRole('button',{name:'मेरा स्थान दिखाएँ'});
+    await askLocation.click();
+    await sos.getByRole('button',{name:'रद्द करें',exact:true}).click();
+    assert.equal(await sos.getByRole('status').count(),0);
+    await incompleteContext.grantPermissions(['geolocation']);
+    await incompleteContext.setGeolocation({latitude:0,longitude:0,accuracy:20});
+    await askLocation.click();
+    await sos.getByRole('button',{name:'स्थान खोजने की पुष्टि करें'}).click();
+    await sos.getByText('0.00000, 0.00000',{exact:true}).waitFor();
+    await incomplete.keyboard.press('Escape');
+    await sosTrigger.and(incomplete.locator(':focus')).waitFor();
+    await incompleteContext.setGeolocation(null);
+    await sosTrigger.click();
+    await askLocation.click();
+    await sos.getByRole('button',{name:'स्थान खोजने की पुष्टि करें'}).click();
+    await sos.getByRole('alert').waitFor({timeout:12000});
+    await sos.getByRole('link',{name:'भारत में 112 पर कॉल करें'}).waitFor();
+    await incomplete.keyboard.press('Escape');
     const clockPage = await incomplete.context().newPage();
     await clockPage.clock.install({ time: new Date() });
     await clockPage.goto(origin + '/portal');
@@ -410,6 +434,13 @@ try {
       const targets = await patientNav.getByRole('link').evaluateAll(links => links.map(link=>[link.offsetWidth,link.offsetHeight]));
       assert.equal(targets.length,4);
       assert.ok(targets.every(([w,h])=>w>=44&&h>=44));
+      const sosBounds = await patient.getByRole('button',{name:'SOS · Emergency help'}).boundingBox();
+      const ayuraiBounds = await patient.getByRole('button',{name:'Open AyurAI'}).boundingBox();
+      assert.ok(sosBounds.width>=44 && sosBounds.height>=44 && sosBounds.y+sosBounds.height < ayuraiBounds.y);
+      if (width <= 900) {
+        const navigationBounds = await patientNav.boundingBox();
+        assert.ok(ayuraiBounds.y + ayuraiBounds.height <= navigationBounds.y);
+      }
       const layout = await patient.locator('.patient-card-grid .patient-card, .patient-next-step').evaluateAll(cards=>cards.map(card=>{
         const { x,y,width } = card.getBoundingClientRect();
         return {x,y,width};
