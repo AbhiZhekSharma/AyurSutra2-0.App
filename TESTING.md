@@ -198,3 +198,8 @@ Installed Chrome passed the full portal workflow (1/1). It exercised patient opt
 
 ## AyurAI MVP
 The full backend suite passed 29/29. The final scoped run passed both AyurAI checks (27 unrelated tests skipped). Prisma validated the schema; development and test each reported all 17 migrations current. The final frontend type check, build and zero-warning lint passed. Installed Chrome passed the portal workflow, including the patient prescription citation and both confirmation links.
+## AyurGyan-01
+
+Applied the forward-only library migration to the dedicated `ayursutra_test` database. Both targeted PostgreSQL tests passed. They cover reviewer authorization, stale draft revisions, published and withdrawn visibility, search and filtering, input validation, audit events, patient-owned bookmarks and monotonic reading progress, plus the earlier care read regression.
+
+From `frontend`, run `$env:PATIENT_UX_CAPTURE = 'ayurgyan'; npm.cmd run test:e2e` against built frontend and backend artifacts. Installed Chrome passed with synthetic admin, reviewer and patient accounts, a bilingual synthetic article, and 390, 768 and 1440 CSS pixel viewports. The run verified selected-topic contrast on hover, no horizontal overflow, mobile tab count, desktop keyboard navigation, clinical review status, reference links, bookmarks and progress after reload, and the saved Hindi preference. Browser diagnostics were empty. Screenshots are under `frontend/test-results/20a7de18-ba1a-4d0a-a9b1-93a935f10e28`.

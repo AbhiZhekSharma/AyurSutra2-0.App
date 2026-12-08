@@ -13,6 +13,9 @@ import TreatmentJourney from '@/components/TreatmentJourney';
 import NotificationInbox from '@/components/NotificationInbox';
 import AyurAi from '@/components/AyurAi';
 import PatientOverview from '@/components/PatientOverview';
+import LearningLibrary from '@/components/LearningLibrary';
+import LearningEditorial from '@/components/LearningEditorial';
+import { useLearningReviewer } from '@/lib/learning';
 import './patient-portal.css';
 import { CareReminders, ReminderHealth } from '@/components/CareReminders';
 const DashboardSummary = lazy(() => import('@/components/DashboardSummary'));
@@ -21,7 +24,7 @@ import LanguageSwitch from '@/components/LanguageSwitch';
 import { setLanguage, useLanguage, type Language } from '@/lib/language';
 import PatientEmergency from '@/components/medical/PatientEmergency';
 import { useWorkflowCopy } from '@/lib/workflow-copy';
-import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, Eye, EyeOff, LockKeyhole, Settings2, FileText, MessageCircle } from 'lucide-react';
+import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, Eye, EyeOff, LockKeyhole, Settings2, FileText, MessageCircle, BookOpen } from 'lucide-react';
 type User = {id: string; email: string; role: 'PATIENT' | 'DOCTOR' | 'ADMIN'; verifiedAt: string | null; emailVerifiedAt: string | null; uiLanguage?: Language | null};
 const portalName = { PATIENT: 'Patient', DOCTOR: 'Doctor', ADMIN: 'Admin' };
 const formTitle = { login: 'Sign in', register: 'Create patient account', invite: 'Accept invitation' };
@@ -45,6 +48,7 @@ export default function Portal() {
   const [languageResult, setLanguageResult] = useState<'saved' | 'failed'>();
   const copy = useWorkflowCopy();
   const [user, setUser] = useState<User | null>(null);
+  const learningReviewer = useLearningReviewer(user);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<FormMode>('login');
   const [email, setEmail] = useState('');
@@ -216,6 +220,8 @@ export default function Portal() {
             ['portal-workspace', PanelsTopLeft, hindi ? 'सभी उपकरण' : 'All care tools'],
             ['portal-account', UserRound, hindi ? 'खाता' : 'Account'],
           ] as const).filter(([target]) => (patient ? !['portal-workspace','portal-ayurai'].includes(target) : target !== 'portal-ayurai') && !(pendingDoctor && ['portal-appointments', 'portal-journey'].includes(target))).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={(patient ? patientView : activeSection) === target ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{patient && target === 'portal-journey' ? (hindi ? 'देखभाल' : 'Care') : label}</span></a>)}
+          {patient && <a className="learning-desktop-link" href="#portal-learning" aria-current={patientView === 'portal-learning' ? 'location' : undefined} onClick={() => showSection('portal-learning')}><BookOpen aria-hidden="true"/><span>AyurGyan</span></a>}
+          {(user.role === 'ADMIN' || learningReviewer) && <a href="#portal-learning-editor" aria-current={activeSection === 'portal-learning-editor' ? 'location' : undefined} onClick={() => showSection('portal-learning-editor')}><BookOpen aria-hidden="true"/><span>{hindi ? 'AyurGyan संपादन' : 'AyurGyan editorial'}</span></a>}
         </nav>
 
       </aside> : <aside className="auth-story"><a href="/" className="wellness-brand"><span className="wellness-brand-icon"><Leaf aria-hidden="true"/></span><span>AyurSutra<small>{hindi ? 'आयुर्वेद · देखभाल · जुड़ाव' : 'AYURVEDA · CARE · CONNECTION'}</small></span></a><div><p className="eyebrow">{hindi ? 'हर पड़ाव पर आपके साथ' : 'A LITTLE CLOSER TO BALANCE'}</p><h1>{hindi ? 'आपकी देखभाल।\nआपकी गति।' : <>Your care.<br/><em>Your own rhythm.</em></>}</h1><p>{hindi ? 'अपॉइंटमेंट से आगे की देखभाल तक, एक जुड़ी हुई आयुर्वेदिक यात्रा।' : 'From your first appointment to ongoing care. A more connected Ayurveda journey begins here.'}</p></div><p className="auth-story-foot"><ShieldCheck aria-hidden="true"/>{hindi ? 'सुरक्षित सत्र · खाते के अनुसार पहुँच' : 'Secure sessions · Account-based access'}</p></aside>}
@@ -230,7 +236,7 @@ export default function Portal() {
         </header>
         {loading ? <LoadingPanel label={hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}/> : user ? (
           <>
-            <div className={patient && patientView === 'portal-overview' ? 'sr-only' : 'dashboard-heading'}><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
+            <div className={patient && ['portal-overview', 'portal-learning'].includes(patientView) ? 'sr-only' : 'dashboard-heading'}><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
 
             {!patient && <WorkspaceWelcome role={user.role} pending={pendingDoctor} onNavigate={showSection}/>}
             {patient && <><button className="patient-chat-launch" aria-label={hindi ? 'आयुरएआई खोलें' : 'Open AyurAI'} aria-haspopup="dialog" onClick={() => setChatOpen(true)}><MessageCircle aria-hidden="true" size={22}/><span>AyurAI</span></button>
@@ -239,6 +245,12 @@ export default function Portal() {
               {patient ? <PatientOverview key={user.id} name={profileWelcome?.id === user.id ? profileWelcome.name : undefined} timeZone={profileWelcome?.id === user.id ? profileWelcome.timeZone : undefined}/> :
                 <Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>}> <DashboardSummary key={user.id}/></Suspense>}
             </div>
+            {patient && <section id="portal-learning" tabIndex={-1} hidden={hide('portal-learning')} aria-label={hindi ? 'AyurGyan पुस्तकालय' : 'AyurGyan library'}>
+              {patientView === 'portal-learning' && <LearningLibrary key={user.id} patientId={user.id}/>}
+            </section>}
+            {(user.role === 'ADMIN' || learningReviewer) && <section id="portal-learning-editor" tabIndex={-1} className="workspace-section" aria-label={hindi ? 'AyurGyan संपादन' : 'AyurGyan editorial'}>
+              <LearningEditorial key={user.id} userId={user.id} reviewer={learningReviewer}/>
+            </section>}
             <div id="portal-notices" tabIndex={-1} hidden={hide('portal-notices')}><NotificationInbox key={user.id}/>{patient && <div id="portal-care-reminders" tabIndex={-1}><CareReminders key={'care-'+user.id}/></div>}{user.role==='ADMIN' && <ReminderHealth/>}</div>
             <div id="portal-workspace" tabIndex={-1} className="space-y-5">
             {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div id="portal-invitations" tabIndex={-1} className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div id="portal-audit" tabIndex={-1} className="workspace-section"><AuditPanel/></div></> : (

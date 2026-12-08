@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ArrowRight, CalendarDays, Check, ClipboardList, FileText, Leaf, Sprout, type LucideIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, Check, ClipboardList, FileText, Leaf, Sprout, type LucideIcon } from 'lucide-react';
 import { apiChangeEvent, apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/language';
 import PatientClock from './PatientClock';
@@ -142,6 +142,11 @@ export default function PatientOverview({ name, timeZone }: { name?: string; tim
         </HomeCard>
       </div>
     </div>
+    <section className="patient-card learning-home-card">
+      <span className="patient-card-icon"><BookOpen aria-hidden="true" size={19}/></span>
+      <div><h4>AyurGyan</h4><p>{t('Browse the Ayurveda learning library.', 'आयुर्वेद के लेख पढ़ें।')}</p></div>
+      <HomeLink target="portal-learning">{t('Explore AyurGyan', 'AyurGyan देखें')}</HomeLink>
+    </section>
     <PatientWellness dayKey={now.toLocaleDateString('en-CA', { timeZone: timeZone ?? 'UTC' })}/>
   </div>;
 }

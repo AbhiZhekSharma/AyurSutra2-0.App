@@ -133,3 +133,8 @@ Patient-facing clinical notes are available inside the authenticated portal. Ext
 ## AyurAI authorization and data flow
 
 The patient-only question endpoint enforces session and existing Origin/CSRF protections. Every clinical query scopes the record to the authenticated patient. Model output is restricted to predefined topic identifiers and cannot select another patient, provide clinical prose, run queries or perform mutations. Clinical record reads are rendered as text. The API does not persist chat messages. Access to retrieved treatment plans uses the existing audit event without storing the question or clinical text. Optional Ollama requests use a fixed loopback address, bounded concurrency and a short timeout. Reminder and appointment changes remain in the existing authenticated confirmation workflows.
+## AyurGyan editorial boundary
+
+The patient API authenticates every request, returns only approved articles and derives bookmark and reading-state ownership from the session. The responses use private, no-store caching. Article text is rendered as plain text. References must be HTTPS and are never fetched by the API.
+
+Admins save drafts. Clinical publication and withdrawal require an active, verified doctor explicitly listed in the backend environment. Publication checks the exact draft version and is committed with an append-only audit event. A reviewer must validate the underlying references, English and Hindi claims, evidence limitations and patient safety before approval. The library contains no seeded medical articles.

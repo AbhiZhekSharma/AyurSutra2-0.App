@@ -191,3 +191,6 @@ Patients can opt in by category, set quiet hours and language, schedule personal
 ## AyurAI patient MVP
 
 Added a bilingual patient chat for prescription history, active courses, medication reminder times, therapy stages, approved instructions, appointments and activities. Answers identify their source records. The optional local classifier can select only existing topics. Migration 20261207000100_prescription_course adds two nullable timestamps and a paired-interval constraint. No historical course dates were inferred. The existing local startup workflow passed at the beginning of this change.
+## AyurGyan-01
+
+Completed the patient learning library and the separate draft and clinical review workflow on `feature/ayurgyan`. The first reviewed content depends on an authorized clinician and real cited sources. See `CODEX_CHECKPOINT.md` for verification and `DEVELOPER_HANDBOOK.md` for reviewer configuration. Quizzes, audio and AI integration are subsequent milestones.

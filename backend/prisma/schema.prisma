@@ -38,6 +38,9 @@ enum AuditAction {
   DOCTOR_CLINIC_CHANGED
   TREATMENT_PLAN_ACCESSED
   TREATMENT_PLAN_CHANGED
+  LEARNING_DRAFT_SAVED
+  LEARNING_ARTICLE_APPROVED
+  LEARNING_ARTICLE_WITHDRAWN
 }
 enum PanchakarmaPhase {
   PURVAKARMA
@@ -74,6 +77,45 @@ model User {
   careReminders CareReminder[]
   moodCheckIns MoodCheckIn[]
   hydrationEntries HydrationEntry[]
+  learningStates LearningState[]
+}
+enum LearningCategory {
+  FUNDAMENTALS
+  DOSHAS
+  PANCHAKARMA
+  HERBS
+  DAILY_ROUTINE
+  SEASONS
+  YOGA
+  MYTHS
+}
+model LearningArticle {
+  id String @id @default(uuid()) @db.Uuid
+  category LearningCategory
+  titleEn String
+  titleHi String
+  summaryEn String
+  summaryHi String
+  traditionEn String
+  traditionHi String
+  evidenceEn String
+  evidenceHi String
+  sources String[]
+  version Int @default(1)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  approvedAt DateTime? @db.Timestamptz(3)
+  states LearningState[]
+  @@index([approvedAt, category])
+}
+model LearningState {
+  patientId String
+  articleId String @db.Uuid
+  patient User @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  article LearningArticle @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  bookmarked Boolean @default(false)
+  progress Int @default(0)
+  @@id([patientId, articleId])
+  @@index([articleId])
 }
 model MoodCheckIn {
   patientId String
