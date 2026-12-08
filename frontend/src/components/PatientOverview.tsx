@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, Check, ClipboardList, FileText, Leaf, Sprout,
 import { apiChangeEvent, apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/language';
 import PatientClock from './PatientClock';
+import PatientWellness from './PatientWellness';
 
 type Appointment = { id: string; startsAt: string; status: string; counterpartName: string | null };
 type DailyCare = {
@@ -141,5 +142,6 @@ export default function PatientOverview({ name, timeZone }: { name?: string; tim
         </HomeCard>
       </div>
     </div>
+    <PatientWellness dayKey={now.toLocaleDateString('en-CA', { timeZone: timeZone ?? 'UTC' })}/>
   </div>;
 }

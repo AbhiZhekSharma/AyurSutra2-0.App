@@ -11,3 +11,5 @@ GRANT SELECT, INSERT ON "DailyActivity" TO ayursutra_api;
 GRANT UPDATE ("completedAt") ON "DailyActivity" TO ayursutra_api;
 GRANT UPDATE ("skippedAt") ON "DailyActivity" TO ayursutra_api;
 GRANT SELECT, INSERT, UPDATE ON "CareReminder", "CarePreferences" TO ayursutra_api;
+GRANT SELECT, INSERT ON "MoodCheckIn", "HydrationEntry" TO ayursutra_api;
+GRANT UPDATE ("mood") ON "MoodCheckIn" TO ayursutra_api;

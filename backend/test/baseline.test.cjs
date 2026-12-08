@@ -11,6 +11,51 @@ const { localTopic } = require('../dist/ayurai/topics');
 const { inferConversation } = require('../dist/ayurai/conversation');
 const { OpenAiConversation } = require('../dist/ayurai/openai');
 
+test('patient wellness logs are scoped, validated and safe to retry', async () => {
+  const patient = await fixture('wellness-patient', 'PATIENT');
+  const other = await fixture('wellness-other', 'PATIENT');
+  const doctor = await fixture('wellness-clinician', 'DOCTOR', true);
+  const base = '/wellness';
+  const mood = (status, body) => request(base + '/mood', status, { cookie: patient.cookie, body, method: 'PUT' });
+  const hydration = (status, body, cookie = patient.cookie) => request(base + '/hydration', status, { cookie, body });
+  await request(base, 401);
+  await request(base, 403, { cookie: doctor.cookie });
+  const empty = await request(base, 200, { cookie: patient.cookie });
+  assert.match(empty.headers.get('cache-control'), /no-store/);
+  assert.deepEqual(empty.data.moods, []);
+  assert.deepEqual(empty.data.hydration, []);
+  await mood(400, { mood: 'DISALLOWED' });
+  await mood(400, { mood: 'GOOD', patientId: other.id });
+  await mood(200, { mood: 'GOOD' });
+  await mood(200, { mood: 'GOOD' });
+  await mood(200, { mood: 'OKAY' });
+  const requestId = randomUUID();
+  await hydration(400, { requestId, amountMl: 0 });
+  await hydration(400, { requestId, amountMl: 12.5 });
+  await hydration(400, { requestId, amountMl: 5001 });
+  await hydration(400, { requestId, amountMl: 230, patientId: other.id });
+  await hydration(400, { requestId: 'bad', amountMl: 230 });
+  await Promise.all([
+    hydration(201, { requestId, amountMl: 230 }),
+    hydration(201, { requestId, amountMl: 230 }),
+  ]);
+  await hydration(409, { requestId, amountMl: 240 });
+  assert.deepEqual((await request(base, 200, { cookie: other.cookie })).data.hydration, []);
+  assert.deepEqual((await request(base, 200, { cookie: other.cookie })).data.moods, []);
+  await hydration(201, { requestId, amountMl: 110 }, other.cookie);
+  const joined = await login(patient.user.email);
+  const saved = (await request(base, 200, { cookie: joined.cookie })).data;
+  assert.deepEqual(saved.moods, [{ day: saved.today, mood: 'OKAY' }]);
+  assert.deepEqual(saved.hydration, [{ day: saved.today, amountMl: 230 }]);
+  const visit = await database.appointment.create({ data: { doctorId: doctor.id, patientId: patient.id, status: 'CONFIRMED', ...interval(610, 640) } });
+  await database.treatmentPlan.create({ data: { appointmentId: visit.id, title: 'Synthetic plan', restrictions: 'Synthetic fluid restriction' } });
+  await hydration(403, { requestId: randomUUID(), amountMl: 250 });
+  const restricted = (await request(base, 200, { cookie: patient.cookie })).data;
+  assert.equal(restricted.restricted, true);
+  assert.equal(restricted.hydration[0].amountMl, 230);
+  assert.equal((await request(base, 200, { cookie: other.cookie })).data.restricted, false);
+});
+
 test('AyurAI hosted OpenAI gate admits synthetic public turns and blocks patient data', async ({ mock }) => {
   const patient = await fixture('hosted-synthetic', 'PATIENT');
   const unrelated = await fixture('hosted-not-enrolled', 'PATIENT');

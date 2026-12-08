@@ -160,6 +160,7 @@ try {
     await incomplete.getByLabel('Password',{exact:true}).fill(resetPassword);
     await action(incomplete,incomplete.getByRole('button',{name:'Sign in',exact:true}),'/auth/login',200);
     await incomplete.getByRole('heading',{name:'रोगी पोर्टल'}).waitFor();
+    await incomplete.getByRole('heading',{name:'दैनिक कुशलक्षेम'}).waitFor();
     assert.equal(await incomplete.locator('html').getAttribute('lang'),'hi');
     await incomplete.getByText('आपातकालीन सहायता',{exact:true}).click();
     await incomplete.getByText(/अपनी स्थानीय आपातकालीन सेवा/).waitFor();
@@ -246,6 +247,25 @@ try {
   assert.equal(enrolled.patientProfile.displayName, 'Synthetic browser patient');
   await login(patient, patientEmail, 'Patient');
   await patient.getByRole('heading', { name: /Good (morning|afternoon|evening|night), Synthetic browser patient!/ }).waitFor();
+  const wellness = patient.getByRole('region', { name: 'Daily wellness' });
+  await wellness.getByText('No water entries today.',{exact:true}).waitFor();
+  assert.equal(await wellness.getByText(/Saved history/).count(),0);
+  await wellness.getByRole('button',{name:'Skip',exact:true}).click();
+  await wellness.getByRole('button',{name:'Open check-in'}).click();
+  const checkIn = patient.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/wellness/mood'));
+  await wellness.getByRole('button',{name:'Good',exact:true}).click();
+  assert.equal((await checkIn).status(),200);
+  await wellness.getByText('Check-in saved.',{exact:true}).waitFor();
+  await wellness.getByLabel('Water consumed (mL)').fill('230');
+  const waterLog = patient.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/wellness/hydration'));
+  await wellness.getByRole('button',{name:'Log water'}).click();
+  assert.equal((await waterLog).status(),201);
+  await wellness.getByText('Water entry saved.',{exact:true}).waitFor();
+  await patient.reload();
+  await wellness.getByRole('button',{name:'Good',exact:true,pressed:true}).waitFor();
+  await wellness.getByText('230 mL',{exact:true}).waitFor();
+  await wellness.getByText('Saved history · last 7 days',{exact:true}).click();
+  await wellness.getByText('Good · 230 mL',{exact:true}).waitFor();
   await patient.getByText('No upcoming appointments.', { exact: true }).waitFor();
   await patient.getByText('Book a consultation', { exact: true }).waitFor();
   if (process.env.PATIENT_UX_CAPTURE) {
@@ -390,7 +410,7 @@ try {
       const targets = await patientNav.getByRole('link').evaluateAll(links => links.map(link=>[link.offsetWidth,link.offsetHeight]));
       assert.equal(targets.length,4);
       assert.ok(targets.every(([w,h])=>w>=44&&h>=44));
-      const layout = await patient.locator('.patient-card, .patient-next-step').evaluateAll(cards=>cards.map(card=>{
+      const layout = await patient.locator('.patient-card-grid .patient-card, .patient-next-step').evaluateAll(cards=>cards.map(card=>{
         const { x,y,width } = card.getBoundingClientRect();
         return {x,y,width};
       }));
@@ -516,7 +536,14 @@ try {
   await action(patient, patient.getByRole('button', { name: 'Sign out', exact: true }), '/auth/logout', 204);
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
   await login(patient, patientEmail, 'Patient');
+  await wellness.getByRole('button',{name:'Good',exact:true,pressed:true}).waitFor();
+  await wellness.getByText('230 mL',{exact:true}).waitFor();
   await patient.getByRole('heading', { name: /Good (morning|afternoon|evening|night), Synthetic browser patient!/ }).waitFor();
+  await db.treatmentPlan.update({where:{id:plan.id},data:{restrictions:'Synthetic fluid restriction'}});
+  await patient.reload();
+  await wellness.getByText('Hydration logging is paused while your care plan has a restriction.',{exact:true}).waitFor();
+  assert.equal(await wellness.getByRole('button',{name:'Log water'}).count(),0);
+  await wellness.getByText('230 mL',{exact:true}).waitFor();
   await db.session.updateMany({ where: { user: { email: patientEmail } }, data: { expiresAt: new Date(0) } });
   await patient.reload();
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();

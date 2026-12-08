@@ -72,6 +72,26 @@ model User {
   notifications Notification[]
   carePreferences CarePreferences?
   careReminders CareReminder[]
+  moodCheckIns MoodCheckIn[]
+  hydrationEntries HydrationEntry[]
+}
+model MoodCheckIn {
+  patientId String
+  patient User @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  day DateTime @db.Date
+  mood String
+
+  @@id([patientId, day])
+}
+model HydrationEntry {
+  patientId String
+  patient User @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  requestId String @db.Uuid
+  day DateTime @db.Date
+  amountMl Int
+
+  @@id([patientId, requestId])
+  @@index([patientId, day])
 }
 model AccountLink {
   userId String

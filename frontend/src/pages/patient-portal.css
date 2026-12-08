@@ -45,6 +45,14 @@
 .role-patient .patient-greeting { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; }
 .role-patient .patient-local-clock { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: #e3ece6; color: var(--patient-forest); font-weight: 650; font-variant-numeric: tabular-nums; }
 .role-patient .patient-local-clock small { display: block; font-size: 12px; }
+.role-patient .patient-wellness { height: auto; }
+.role-patient .wellness-log-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: var(--patient-gap); }
+.role-patient .wellness-log-grid section { display: grid; align-content: start; justify-items: start; gap: 8px; }
+.role-patient .wellness-log-grid h5 { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.role-patient .wellness-mood-actions, .role-patient .wellness-water-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.role-patient .wellness-mood-actions [aria-pressed="true"] { background: var(--patient-forest); color: white; }
+.role-patient .wellness-water-form input { width: 100%; max-width: 13rem; }
+.role-patient .wellness-history time { font-weight: 650; }
 .role-patient .patient-next-step {
   position: relative;
   isolation: isolate;
