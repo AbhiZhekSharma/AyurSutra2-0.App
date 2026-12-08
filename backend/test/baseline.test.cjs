@@ -581,7 +581,7 @@ test('database health and patient registration, login, session lookup and logout
   await request('/auth/me', 401);
   const email = testEmail('registration');
   await request('/auth/register', 403, { body: { email, password }, requestOrigin: 'http://localhost:8081' });
-  const signup = { email, password, displayName: 'Synthetic signup patient', privacyAcknowledged: true };
+  const signup = { email, password, displayName: 'Synthetic signup patient', privacyAcknowledged: true, uiLanguage: 'hi' };
   const registrations = await Promise.all([
     request('/auth/register', 202, { body: signup }),
     request('/auth/register', 202, { body: { ...signup, email: email.toUpperCase() } }),
@@ -595,6 +595,7 @@ test('database health and patient registration, login, session lookup and logout
   assert.equal(await database.user.count({ where: { email } }), 1);
   const { cookie, user } = await login(email);
   assert.equal(user.role, 'PATIENT');
+  assert.equal(user.uiLanguage, 'hi');
   const { profile } = (await request('/profiles/patient', 200, { cookie })).data;
   assert.equal(profile.displayName, signup.displayName);
   assert.equal(await database.auditLog.count({ where: { action: 'PATIENT_REGISTERED', subjectId: user.id } }), 1);
@@ -949,6 +950,11 @@ test('patients and doctors can save their own profiles without granting access o
   const put = (path, status, cookie, body) => request(path, status, { cookie, body, method: 'PUT' });
   await put('/profiles/patient', 400, patient.cookie, { ...patientBody, userId: otherPatient.id });
   await put('/profiles/patient', 400, patient.cookie, { ...patientBody, timeZone: 'Invalid/TimeZone' });
+  await put('/profiles/patient/language', 403, doctor.cookie, { language: 'hi' });
+  await put('/profiles/patient/language', 400, patient.cookie, { language: 'de' });
+  assert.equal((await put('/profiles/patient/language', 200, patient.cookie, { language: 'hi' })).data.uiLanguage, 'hi');
+  assert.equal((await request('/auth/me', 200, { cookie: patient.cookie })).data.uiLanguage, 'hi');
+  assert.equal((await request('/auth/me', 200, { cookie: otherPatient.cookie })).data.uiLanguage, null);
   const savedPatient = await put('/profiles/patient', 200, patient.cookie, patientBody);
   assert.equal(savedPatient.headers.get('cache-control'), 'no-store');
   assert.equal(savedPatient.data.userId, patient.id);

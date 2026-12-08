@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, CalendarDays, Check, ClipboardList, FileText, Leaf, Sprout, type LucideIcon } from 'lucide-react';
 import { apiChangeEvent, apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/language';
+import PatientClock from './PatientClock';
 
 type Appointment = { id: string; startsAt: string; status: string; counterpartName: string | null };
 type DailyCare = {
@@ -28,12 +29,28 @@ function HomeLink({ target, children }: { target: string; children: ReactNode })
   return <a className="patient-action patient-home-link" href={'#' + target}>{children}<ArrowRight size={16} aria-hidden="true"/></a>;
 }
 
-export default function PatientOverview({ name }: { name?: string }) {
+export default function PatientOverview({ name, timeZone }: { name?: string; timeZone?: string }) {
   const language = useLanguage();
   const t = (english: string, hindi: string) => language === 'hi' ? hindi : english;
   const [data, setData] = useState<HomeData>();
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    function update() {
+      const instant = new Date();
+      setNow(instant);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(update, 60_000 - instant.getTime() % 60_000);
+    }
+    update();
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, []);
   useEffect(() => {
     const refresh = () => setRevision(value => value + 1);
     window.addEventListener(apiChangeEvent, refresh);
@@ -52,14 +69,17 @@ export default function PatientOverview({ name }: { name?: string }) {
   }, [revision]);
 
   const upcoming = data?.appointments
-    .filter(visit => ['CONFIRMED', 'REQUESTED'].includes(visit.status) && Date.parse(visit.startsAt) > Date.now())
+    .filter(visit => ['CONFIRMED', 'REQUESTED'].includes(visit.status) && Date.parse(visit.startsAt) > +now)
     .sort((first, second) => Date.parse(first.startsAt) - Date.parse(second.startsAt)) ?? [];
   const appointment = upcoming[0];
+  const nextConfirmed = upcoming.find(visit => visit.status === 'CONFIRMED');
+  const minutesToVisit = nextConfirmed ? Math.max(1, Math.ceil((Date.parse(nextConfirmed.startsAt) - +now) / 60_000)) : undefined;
+  const durationFormat = new Intl.NumberFormat(language, { style: 'unit', unit: minutesToVisit && minutesToVisit >= 60 ? 'hour' : 'minute', maximumFractionDigits: 0 });
   const activities = data?.care.todayActivities ?? [];
   const pending = activities.find(activity => !activity.completedAt && !activity.skippedAt);
   const therapy = data?.care.therapies[0];
   const progress = data?.progress;
-  const formatVisit = (value: string) => new Date(value).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' });
+  const formatVisit = (value: string) => new Date(value).toLocaleString(language, { timeZone, dateStyle: 'medium', timeStyle: 'short' });
   const stateMessage = error ? t('Currently unavailable.', 'अभी उपलब्ध नहीं है।') : t('Loading…', 'लोड हो रहा है…');
 
   let step = { title: t('Book a consultation', 'परामर्श बुक करें'), description: t('Choose a practitioner and an available time.', 'चिकित्सक और उपलब्ध समय चुनें।'), target: 'portal-appointments', link: t('Find a visit', 'परामर्श खोजें') };
@@ -77,10 +97,7 @@ export default function PatientOverview({ name }: { name?: string }) {
   }
 
   return <div className="patient-overview">
-    <header className="patient-welcome">
-      <h3>{name ? t('Namaste, ' + name, 'नमस्ते, ' + name) : t('Namaste', 'नमस्ते')}</h3>
-      <p>{t('Here’s what’s ahead in your care.', 'आपकी देखभाल में आगे क्या है, यहाँ देखें।')}</p>
-    </header>
+    <PatientClock name={name} timeZone={timeZone} now={now}/>
     {error && <div role="alert" className="patient-home-error">{t('Could not refresh your care summary.', 'देखभाल का सारांश लोड नहीं हुआ।')} <button className="patient-action" onClick={() => setRevision(value => value + 1)}>{t('Retry', 'फिर प्रयास करें')}</button></div>}
     <div className="patient-card-grid">
       <section className="patient-next-step">
@@ -103,6 +120,7 @@ export default function PatientOverview({ name }: { name?: string }) {
             <div><strong>{visit.counterpartName ?? t('Consultation', 'परामर्श')}</strong><time dateTime={visit.startsAt}>{formatVisit(visit.startsAt)}</time></div>
             <span className="patient-status">{visit.status === 'CONFIRMED' ? t('Confirmed', 'पुष्ट') : t('Requested', 'अनुरोधित')}</span>
           </li>)}</ul> : <p>{data ? t('No upcoming appointments.', 'कोई आगामी अपॉइंटमेंट नहीं है।') : stateMessage}</p>}
+          {minutesToVisit !== undefined && minutesToVisit < 1440 && <small>{t('Next confirmed visit in', 'अगला पुष्ट परामर्श')} {durationFormat.format(minutesToVisit < 60 ? minutesToVisit : Math.floor(minutesToVisit / 60))}</small>}
           <HomeLink target="portal-appointments">{data && !appointment ? t('Book a visit', 'परामर्श बुक करें') : t('Manage appointments', 'अपॉइंटमेंट प्रबंधित करें')}</HomeLink>
         </HomeCard>
       </div>

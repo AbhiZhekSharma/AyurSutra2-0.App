@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Put, Req } from '@nestjs/common';
 import { IncomingMessage } from 'node:http';
 import { AuthService, Database } from '../auth/auth';
-import { DoctorProfileDto, PatientProfileDto } from './domain.dto';
+import { DoctorProfileDto, PatientLanguageDto, PatientProfileDto } from './domain.dto';
 
 @Controller('profiles')
 export class ProfilesController {
@@ -26,6 +26,13 @@ export class ProfilesController {
     const userId = await this.requireRole(request, 'PATIENT');
     const values = { displayName: body.displayName, timeZone: body.timeZone, phone: body.phone ?? null };
     return this.db.patientProfile.upsert({ where: { userId }, create: { userId, ...values }, update: values });
+  }
+
+  @Put('patient/language')
+  @Header('Cache-Control', 'no-store')
+  async saveLanguage(@Req() request: IncomingMessage, @Body() body: PatientLanguageDto) {
+    const id = await this.requireRole(request, 'PATIENT');
+    return this.db.user.update({ where: { id }, data: { uiLanguage: body.language }, select: { uiLanguage: true } });
   }
 
   @Get('doctor')

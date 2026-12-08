@@ -1,7 +1,7 @@
 import { PanchakarmaPhase } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayUnique, IsArray, IsEnum, IsInt, IsOptional, IsString, IsTimeZone, Length, Matches, Max, MaxLength, Min,
+  ArrayMaxSize, ArrayUnique, IsArray, IsEnum, IsIn, IsInt, IsOptional, IsString, IsTimeZone, Length, Matches, Max, MaxLength, Min,
 } from 'class-validator';
 import { uuidPattern } from '../request.dto';
 
@@ -31,6 +31,11 @@ export class PatientProfileDto extends DisplayNameDto {
   @Transform(normalizePatientPhone)
   @Matches(/^\+[1-9]\d{6,14}$/)
   phone?: string | null;
+}
+
+export class PatientLanguageDto {
+  @IsIn(['en', 'hi'])
+  language!: 'en' | 'hi';
 }
 
 export class DoctorProfileDto extends DisplayNameDto {

@@ -1,8 +1,9 @@
 import { Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useLanguage } from '@/lib/language';
+import { useLanguage, type Language } from '@/lib/language';
+import LanguageSwitch from './LanguageSwitch';
 
-type Signup = { displayName: string; email: string; password: string; privacyAcknowledged: true; timeZone: string };
+type Signup = { displayName: string; email: string; password: string; privacyAcknowledged: true; timeZone: string; uiLanguage: Language };
 type Field = 'displayName' | 'email' | 'password' | 'confirmation' | 'privacy';
 const fields: Field[] = ['displayName', 'email', 'password', 'confirmation', 'privacy'];
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -64,7 +65,7 @@ export default function PatientSignup({ onSubmit, onCancel }: {
     setInvalidSubmission(false);
     try {
       await onSubmit({ displayName: name.trim(), email: email.trim(), password, privacyAcknowledged: true,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' });
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', uiLanguage: hi ? 'hi' : 'en' });
     } catch {
       setFailed(true);
     } finally {
@@ -75,6 +76,7 @@ export default function PatientSignup({ onSubmit, onCancel }: {
   return <form id="auth-form" className="signup-form" onSubmit={submit} aria-busy={busy} tabIndex={-1} noValidate>
     <span className="auth-lock"><LockKeyhole aria-hidden="true"/></span>
     <h2>{title}</h2>
+    <LanguageSwitch disabled={busy}/>
     <fieldset className="signup-fields" disabled={busy}>
       <div>
         <label htmlFor="signup-displayName">{hi ? 'पूरा नाम' : 'Full name'}</label>

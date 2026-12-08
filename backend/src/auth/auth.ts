@@ -36,7 +36,7 @@ const options = {
   sameSite: 'strict' as const,
   path: '/',
 };
-export const publicUser = { id: true, email: true, role: true, verifiedAt: true, emailVerifiedAt: true } as const;
+export const publicUser = { id: true, email: true, role: true, verifiedAt: true, emailVerifiedAt: true, uiLanguage: true } as const;
 
 export function parseCredentials(body: unknown) {
   if (!body || typeof body !== 'object') throw new BadRequestException('Invalid credentials');
@@ -97,7 +97,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
           if (existing) return;
           const user = await tx.user.create({
             data: {
-              email, passwordHash, role: 'PATIENT',
+              email, passwordHash, role: 'PATIENT', uiLanguage: body.uiLanguage,
               patientProfile: { create: { displayName: body.displayName, timeZone: body.timeZone ?? 'UTC' } },
             },
             select: { id: true },
@@ -138,7 +138,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     });
     return {
       token,
-      user: { id: user.id, email: user.email, role: user.role, verifiedAt: user.verifiedAt, emailVerifiedAt: user.emailVerifiedAt },
+      user: { id: user.id, email: user.email, role: user.role, verifiedAt: user.verifiedAt, emailVerifiedAt: user.emailVerifiedAt, uiLanguage: user.uiLanguage },
     };
   }
 

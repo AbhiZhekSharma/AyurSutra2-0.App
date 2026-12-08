@@ -58,13 +58,17 @@ export class CareRemindersController {
   async overview(@Req() req: IncomingMessage,@Query('planId') planId?:string) {
     const user = await this.auth.current(req);
     if (user.role === 'ADMIN' || (user.role === 'DOCTOR' && !user.verifiedAt)) throw new ForbiddenException();
-    const preferences = user.role === 'PATIENT' ? await this.db.carePreferences.findUnique({where:{userId:user.id}}) ?? defaults : null;
+    const [savedPreferences, profile] = user.role === 'PATIENT' ? await Promise.all([
+      this.db.carePreferences.findUnique({where:{userId:user.id}}),
+      this.db.patientProfile.findUnique({where:{userId:user.id},select:{timeZone:true}}),
+    ]) : [null, null];
+    const preferences = user.role === 'PATIENT' ? savedPreferences ?? { ...defaults, zone: profile?.timeZone ?? defaults.zone } : null;
     const where = user.role === 'PATIENT' ? {userId:user.id} : {planId,plan:{appointment:{doctorId:user.id}}};
     const [upcoming,history] = await Promise.all([
       this.db.careReminder.findMany({where:{...where,status:'PENDING'},orderBy:{dueAt:'asc'},take:100}),
       this.db.careReminder.findMany({where:{...where,status:{not:'PENDING'}},orderBy:{dueAt:'desc'},take:100})
     ]);
-    const zone = preferences?.zone ?? defaults.zone;
+    const zone = profile?.timeZone ?? preferences?.zone ?? defaults.zone;
     const today = new Date(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+'T00:00:00Z');
     const todayActivities = user.role === 'PATIENT' ? await this.db.dailyActivity.findMany({where:{localDate:today,plan:{appointment:{patientId:user.id,status:{in:['CONFIRMED','COMPLETED']}}}},select:{id:true,title:true,category:true,completedAt:true,skippedAt:true},orderBy:{id:'asc'}}) : [];
     const therapies = user.role === 'PATIENT' ? await this.db.therapySession.findMany({where:{reservation:{patientId:user.id,status:'CONFIRMED',endsAt:{gt:new Date()}}},select:{id:true,therapyName:true,reservation:{select:{startsAt:true}}},orderBy:{reservation:{startsAt:'asc'}},take:10}) : [];

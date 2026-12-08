@@ -29,6 +29,10 @@ export class PatientRegistrationDto extends CredentialsDto {
   @IsOptional()
   @IsTimeZone()
   timeZone?: string;
+
+  @IsOptional()
+  @IsIn(['en', 'hi'])
+  uiLanguage?: 'en' | 'hi';
 }
 
 export class IssueInvitationDto extends EmailDto {

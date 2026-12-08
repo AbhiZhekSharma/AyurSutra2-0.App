@@ -131,7 +131,8 @@ try {
   const resetPassword = randomUUID();
   await checkReset(browser, origin, mailboxUser, password, resetPassword);
   await checkVerification(browser, origin, mailboxUser, resetPassword);
-  const incomplete = await browser.newPage({ viewport: { width: 390, height: 900 } });
+  const incompleteContext = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  const incomplete = await incompleteContext.newPage();
   try {
     await login(incomplete, mailboxUser.email, 'Patient', resetPassword);
     await incomplete.getByText('Complete your profile', { exact: true }).waitFor();
@@ -148,6 +149,37 @@ try {
     await incomplete.reload();
     await profileForm.locator('input[name="phone"]').waitFor();
     assert.equal(await profileForm.locator('input[name="phone"]').inputValue(),'+12025550119');
+    const savePreference = incomplete.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/profiles/patient/language'));
+    await incomplete.locator('.patient-preferences select').selectOption('hi');
+    assert.equal((await savePreference).status(),200);
+    await incomplete.getByText('भाषा सहेजी गई।',{exact:true}).waitFor();
+    await incomplete.context().clearCookies();
+    await incomplete.goto(origin + '/portal');
+    await incomplete.locator('.wellness-brandbar select').selectOption('en');
+    await incomplete.getByLabel('Email',{exact:true}).fill(mailboxUser.email);
+    await incomplete.getByLabel('Password',{exact:true}).fill(resetPassword);
+    await action(incomplete,incomplete.getByRole('button',{name:'Sign in',exact:true}),'/auth/login',200);
+    await incomplete.getByRole('heading',{name:'रोगी पोर्टल'}).waitFor();
+    assert.equal(await incomplete.locator('html').getAttribute('lang'),'hi');
+    await incomplete.getByText('आपातकालीन सहायता',{exact:true}).click();
+    await incomplete.getByText(/अपनी स्थानीय आपातकालीन सेवा/).waitFor();
+    const clockPage = await incomplete.context().newPage();
+    await clockPage.clock.install({ time: new Date() });
+    await clockPage.goto(origin + '/portal');
+    await clockPage.locator('.patient-local-clock[data-timezone="Asia/Calcutta"]').waitFor();
+    const updateClock = async (utc, greeting) => {
+      await clockPage.clock.setSystemTime(new Date(utc));
+      await clockPage.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await clockPage.getByRole('heading',{name:greeting + ', Synthetic Profile Save!'}).waitFor();
+    };
+    await updateClock('2030-04-12T06:29:45Z', 'सुप्रभात');
+    await clockPage.clock.fastForward(16_000);
+    await clockPage.getByRole('heading',{name:'शुभ दोपहर, Synthetic Profile Save!'}).waitFor();
+    await updateClock('2030-04-12T11:30:00Z', 'शुभ संध्या');
+    await updateClock('2030-04-12T15:30:00Z', 'शुभ रात्रि');
+    const thought = await clockPage.locator('.patient-welcome p').textContent();
+    await updateClock('2030-04-13T15:30:00Z', 'शुभ रात्रि');
+    assert.notEqual(await clockPage.locator('.patient-welcome p').textContent(), thought);
   } finally {
     await incomplete.context().close();
   }
@@ -213,7 +245,7 @@ try {
   assert.equal(enrolled.role, 'PATIENT');
   assert.equal(enrolled.patientProfile.displayName, 'Synthetic browser patient');
   await login(patient, patientEmail, 'Patient');
-  await patient.getByRole('heading', { name: 'Namaste, Synthetic browser patient' }).waitFor();
+  await patient.getByRole('heading', { name: /Good (morning|afternoon|evening|night), Synthetic browser patient!/ }).waitFor();
   await patient.getByText('No upcoming appointments.', { exact: true }).waitFor();
   await patient.getByText('Book a consultation', { exact: true }).waitFor();
   if (process.env.PATIENT_UX_CAPTURE) {
@@ -484,7 +516,7 @@ try {
   await action(patient, patient.getByRole('button', { name: 'Sign out', exact: true }), '/auth/logout', 204);
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
   await login(patient, patientEmail, 'Patient');
-  await patient.getByRole('heading', { name: 'Namaste, Synthetic browser patient' }).waitFor();
+  await patient.getByRole('heading', { name: /Good (morning|afternoon|evening|night), Synthetic browser patient!/ }).waitFor();
   await db.session.updateMany({ where: { user: { email: patientEmail } }, data: { expiresAt: new Date(0) } });
   await patient.reload();
   await patient.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
@@ -507,6 +539,9 @@ try {
   await screenshot(mobile, 'hindi-mobile-sign-in');
   await mobile.getByRole('button', { name: 'रोगी खाता बनाएँ', exact: true }).click();
   await mobile.getByRole('heading', { name: 'रोगी खाता बनाएँ', exact: true }).waitFor();
+  await mobile.locator('#auth-form select').selectOption('en');
+  await mobile.getByRole('heading',{name:'Create patient account',exact:true}).waitFor();
+  await mobile.locator('#auth-form select').selectOption('hi');
   await mobile.locator('.signup-submit').hover();
   await checkAccessibility(mobile, 'Hindi registration');
   assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

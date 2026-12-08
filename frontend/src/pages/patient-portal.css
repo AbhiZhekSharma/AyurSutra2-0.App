@@ -42,6 +42,9 @@
 }
 .role-patient .patient-welcome h3 { font-size: clamp(27px, 3.3vw, 42px); font-weight: 700; line-height: 1.15; letter-spacing: -.035em; overflow-wrap: anywhere; }
 .role-patient .patient-welcome p { margin-top: 8px; color: #52584f; font-size: 16px; }
+.role-patient .patient-greeting { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.role-patient .patient-local-clock { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: #e3ece6; color: var(--patient-forest); font-weight: 650; font-variant-numeric: tabular-nums; }
+.role-patient .patient-local-clock small { display: block; font-size: 12px; }
 .role-patient .patient-next-step {
   position: relative;
   isolation: isolate;
@@ -95,6 +98,7 @@
 .role-patient .patient-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .role-patient .patient-welcome .patient-action:focus-visible { outline-color: white; }
 .role-patient .patient-care-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: var(--patient-gap); }
+.role-patient .patient-preferences { display: grid; justify-items: start; gap: 12px; border-radius: var(--patient-radius); border: 1px solid var(--patient-line); background: var(--patient-surface); padding: var(--patient-padding); }
 .role-patient .patient-statistics { margin-top: var(--patient-gap); }
 .role-patient .care-workspace[data-patient-section="records"] .care-plan > :not(h3, .plan-records),
 .role-patient .care-workspace[data-patient-section="activities"] .care-plan > :not(h3, .plan-activities) { display: none; }

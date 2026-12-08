@@ -18,10 +18,11 @@ import { CareReminders, ReminderHealth } from '@/components/CareReminders';
 const DashboardSummary = lazy(() => import('@/components/DashboardSummary'));
 import AuditPanel from '@/components/AuditPanel';
 import LanguageSwitch from '@/components/LanguageSwitch';
-import { useLanguage } from '@/lib/language';
+import { setLanguage, useLanguage, type Language } from '@/lib/language';
+import { SosBar } from '@/components/medical/SosBar';
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { Leaf, LayoutDashboard, Bell, PanelsTopLeft, ArrowLeft, UserRound, Stethoscope, ShieldCheck, CalendarDays, Sprout, Eye, EyeOff, LockKeyhole, Settings2, FileText, MessageCircle } from 'lucide-react';
-type User = {id: string; email: string; role: 'PATIENT' | 'DOCTOR' | 'ADMIN'; verifiedAt: string | null; emailVerifiedAt: string | null};
+type User = {id: string; email: string; role: 'PATIENT' | 'DOCTOR' | 'ADMIN'; verifiedAt: string | null; emailVerifiedAt: string | null; uiLanguage?: Language | null};
 const portalName = { PATIENT: 'Patient', DOCTOR: 'Doctor', ADMIN: 'Admin' };
 const formTitle = { login: 'Sign in', register: 'Create patient account', invite: 'Accept invitation' };
 const hindiFormTitle = { login: 'साइन इन करें', register: 'रोगी खाता बनाएँ', invite: 'आमंत्रण स्वीकार करें' };
@@ -38,7 +39,10 @@ async function api(path: string, body?: unknown) {
 }
 
 export default function Portal() {
-  const hindi = useLanguage() === 'hi';
+  const language = useLanguage();
+  const hindi = language === 'hi';
+  const [savingLanguage, setSavingLanguage] = useState(false);
+  const [languageResult, setLanguageResult] = useState<'saved' | 'failed'>();
   const copy = useWorkflowCopy();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -53,12 +57,34 @@ export default function Portal() {
   const [activeSection, setActiveSection] = useState('portal-overview');
   const [chatOpen, setChatOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [profileWelcome, setProfileWelcome] = useState<{ id: string; name: string }>();
-  const updateWelcome = useCallback((name: string) => {
-    if (user) setProfileWelcome({ id: user.id, name });
-  }, [user]);
+  const [profileWelcome, setProfileWelcome] = useState<{ id: string; name: string; timeZone?: string }>();
+  const userId = user?.id;
+  const updateWelcome = useCallback((name: string, timeZone?: string) => {
+    if (userId) setProfileWelcome({ id: userId, name, timeZone });
+  }, [userId]);
   const pendingDoctor = user?.role === 'DOCTOR' && !user.verifiedAt;
 
+  const acceptAccount = useCallback((account: User | null) => {
+    if (account?.role === 'PATIENT' && (account.uiLanguage === 'en' || account.uiLanguage === 'hi')) setLanguage(account.uiLanguage);
+    setUser(account);
+  }, []);
+
+  async function saveLanguage(next: Language) {
+    if (!user || savingLanguage) return;
+    setSavingLanguage(true);
+    setLanguageResult(undefined);
+    setLanguage(next);
+    try {
+      const response = await apiFetch('/api/v1/profiles/patient/language', { language: next }, 'PUT');
+      if (!response.ok) throw new Error();
+      setLanguageResult('saved');
+    } catch {
+      setLanguage(language);
+      setLanguageResult('failed');
+    } finally {
+      setSavingLanguage(false);
+    }
+  }
 
   const showSection = useCallback((target: string) => {
     const destination = document.getElementById(target);
@@ -99,13 +125,13 @@ export default function Portal() {
   }, [user, showSection]);
 
   useEffect(() => {
-    api('me').then(setUser).catch((error: Error) => {
+    api('me').then(acceptAccount).catch((error: Error) => {
       if (error.message !== 'Invalid credentials or expired session') {
         setFailed(true);
         setMessage('Care services are temporarily unavailable. Please retry sign in.');
       }
     }).finally(() => setLoading(false));
-  }, []);
+  }, [acceptAccount]);
 
   useEffect(() => {
     const expired = () => { setUser(null); setPassword(''); setFailed(true); setMessage('Your session expired. Please sign in again.'); };
@@ -134,7 +160,7 @@ export default function Portal() {
         setMode('login');
         setMessage('Invitation accepted. Sign in with your new password.');
       } else {
-        setUser(await api('login', {email, password}));
+        acceptAccount(await api('login', {email, password}));
       }
       setPassword('');
     } catch (error) {
@@ -196,7 +222,7 @@ export default function Portal() {
       <section className={`wellness-shell ${user ? 'wellness-dashboard' : 'wellness-login'}`}>
         <header className="wellness-brandbar">
           {patient ? <a href="/" className="patient-brand"><Leaf aria-hidden="true" size={18}/>AyurSutra</a> : user ? <span className="workspace-breadcrumb">{hindi ? 'मेरा कार्यस्थल' : 'My workspace'}<span>/</span>{hindi ? { PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role] : portalName[user.role]}</span> : <a href="/" className="auth-mobile-brand wellness-brand"><Leaf aria-hidden="true"/>AyurSutra</a>}
-          <LanguageSwitch/>
+          {!patient && (user || mode !== 'register') && <LanguageSwitch/>}
           {patient && <a className="patient-action" href="#portal-notices" aria-label={hindi ? 'सूचनाएँ' : 'Notifications'}><Bell aria-hidden="true" size={19}/></a>}
         </header>
         {loading ? <LoadingPanel label={hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}/> : user ? (
@@ -207,7 +233,7 @@ export default function Portal() {
             {patient && <><button className="patient-chat-launch" aria-label={hindi ? 'आयुरएआई खोलें' : 'Open AyurAI'} aria-haspopup="dialog" onClick={() => setChatOpen(true)}><MessageCircle aria-hidden="true" size={22}/><span>AyurAI</span></button>
               <AyurAi key={user.id} open={chatOpen} onClose={() => setChatOpen(false)} navigate={target => { setChatOpen(false); showSection(target); }}/></>}
             <div id="portal-overview" tabIndex={-1} hidden={hide('portal-overview')}>
-              {patient ? <PatientOverview key={user.id} name={profileWelcome?.id === user.id ? profileWelcome.name : undefined}/> :
+              {patient ? <PatientOverview key={user.id} name={profileWelcome?.id === user.id ? profileWelcome.name : undefined} timeZone={profileWelcome?.id === user.id ? profileWelcome.timeZone : undefined}/> :
                 <Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>}> <DashboardSummary key={user.id}/></Suspense>}
             </div>
             <div id="portal-notices" tabIndex={-1} hidden={hide('portal-notices')}><NotificationInbox key={user.id}/>{patient && <div id="portal-care-reminders" tabIndex={-1}><CareReminders key={'care-'+user.id}/></div>}{user.role==='ADMIN' && <ReminderHealth/>}</div>
@@ -234,6 +260,12 @@ export default function Portal() {
               </>
             )}
             </div>
+            {patient && <section className="workspace-section patient-preferences" hidden={hide('portal-account')} aria-labelledby="patient-preferences-title">
+              <h3 id="patient-preferences-title">{hindi ? 'पसंद' : 'Preferences'}</h3>
+              <LanguageSwitch onChange={saveLanguage} disabled={savingLanguage}/>
+              {languageResult && <p role={languageResult === 'failed' ? 'alert' : 'status'}>{languageResult === 'saved' ? (hindi ? 'भाषा सहेजी गई।' : 'Language saved.') : (hindi ? 'भाषा सहेजी नहीं जा सकी।' : 'Could not save language. Try again.')}</p>}
+              <a className="patient-action" href="#portal-care-reminders">{hindi ? 'अनुस्मारक और शांत समय' : 'Reminders and quiet hours'}</a>
+            </section>}
             <div id="portal-account" tabIndex={-1} className="session-controls" hidden={hide('portal-account')}><div className="account-identity"><span className="account-avatar"><UserRound aria-hidden="true"/></span><div><strong>{hindi ? 'आपका खाता' : 'Your account'}</strong><p>{user.email}</p></div></div><div className="flex flex-wrap gap-4">
               {user.emailVerifiedAt ? <span>{hindi ? 'ईमेल सत्यापित है' : 'Email verified'}</span> :
                 <a href="/account/verify" className="underline">{hindi ? 'ईमेल सत्यापित करें' : 'Verify email'}</a>}
@@ -243,6 +275,7 @@ export default function Portal() {
                 setUser(current => current?.id === user.id ? { ...current, emailVerifiedAt: new Date().toISOString() } : current);
               }}/>}
             </div></div>
+            {patient && <SosBar/>}
           </>
         ) : mode === 'register' ? (
           <PatientSignup onCancel={() => changeMode('login')} onSubmit={async signup => {

@@ -26,7 +26,7 @@ function formList(form: FormData, name: string) {
   return Array.from(new Set(formText(form, name).split(',').map((value) => value.trim()).filter(Boolean)));
 }
 
-export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT' | 'DOCTOR'; onDisplayName: (name: string) => void }) {
+export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT' | 'DOCTOR'; onDisplayName: (name: string, timeZone?: string) => void }) {
   const copy = useWorkflowCopy();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -45,7 +45,7 @@ export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT'
       const data: { profile: Profile | null } = await response.json();
       if (current) {
         setProfile(data.profile);
-        onDisplayName(data.profile?.displayName ?? '');
+        onDisplayName(data.profile?.displayName ?? '', data.profile && 'timeZone' in data.profile ? data.profile.timeZone : undefined);
         setState('ready');
       }
     }).catch(() => { if (current) setState('failed'); });
@@ -80,7 +80,7 @@ export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT'
       if (!response.ok) throw new Error('Unable to save the profile. Try again.');
       const saved: Profile = await response.json();
       setProfile(saved);
-      onDisplayName(saved.displayName);
+      onDisplayName(saved.displayName, 'timeZone' in saved ? saved.timeZone : undefined);
       setMessage('Profile saved.');
     } catch (error) {
       setSaveFailed(true);
