@@ -95,3 +95,9 @@ The targeted PostgreSQL AyurAI regression failed before the query fix and passed
 A controlled PostgreSQL delay reproduced the doctor-side HTTP 500 after creating a synthetic treatment plan. Prisma returned `P2028` from `treatmentPlan.findMany` when the interactive transaction expired. The earlier browser logs recorded only a generic 500. The care list now runs its scoped read directly and waits for the access audit insert before returning records. Clinical write transactions and database schema are unchanged.
 
 The delayed-read regression failed before the fix and passed afterward. It checks the assigned doctor's new plan, the corresponding access audit row and an empty result for an unrelated doctor. The targeted PostgreSQL suite passed four tests covering the delayed read, participant access and clinical workflows, therapy scheduling, and AyurAI record access. The backend TypeScript build passed.
+
+## Vercel frontend lockfile
+
+npm 11.7.0 reproduced the Vercel install error for missing `postcss-selector-parser@6.1.5`. Regenerating the frontend lockfile with that npm version moved the parser used by `postcss-nested` to its nested path at 6.1.5. The package manifest and unrelated dependency entries were unchanged.
+
+On Windows with Node 20.19.5, a clean npm 11.7.0 install, the Vite production build, the frontend TypeScript check and ESLint with zero warnings all passed.
