@@ -101,3 +101,11 @@ The delayed-read regression failed before the fix and passed afterward. It check
 npm 11.7.0 reproduced the Vercel install error for missing `postcss-selector-parser@6.1.5`. Regenerating the frontend lockfile with that npm version moved the parser used by `postcss-nested` to its nested path at 6.1.5. The package manifest and unrelated dependency entries were unchanged.
 
 On Windows with Node 20.19.5, a clean npm 11.7.0 install, the Vite production build, the frontend TypeScript check and ESLint with zero warnings all passed.
+
+## Cloud staging
+
+The existing Vercel domain returned HTTP 200 at the landing page and HTTP 404 on a direct visit to `/portal`. The Render database health URL returned HTTP 502. Render was linked to `main` with auto-deploy on commit. Its recorded build root was `backend/` and its Docker context was `.`, while the Dockerfile copies repository-root `backend/` paths.
+
+Added Vercel rewrites for the existing browser routes and for same-origin requests under `/api/v1`. The API rewrite targets the existing Render service and preserves the browser origin used by session cookies and CSRF checks. The frontend production build passed locally. Confirm Render build settings and the Supabase staging database before pushing, because a push to `main` can trigger Render.
+
+Future identity and platform work belongs in a separate milestone. Design the Supabase Auth, Google login and OTP transition and test account mapping and session revocation. Design private Storage and Realtime access around role isolation and explicit authorization.

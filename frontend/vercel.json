@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/v1/:path*", "destination": "https://ayursutra-backend-yi5c.onrender.com/api/v1/:path*" },
+    { "source": "/portal", "destination": "/index.html" },
+    { "source": "/account/reset", "destination": "/index.html" },
+    { "source": "/account/verify", "destination": "/index.html" }
+  ]
+}
