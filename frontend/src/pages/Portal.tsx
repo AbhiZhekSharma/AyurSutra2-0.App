@@ -14,6 +14,7 @@ import NotificationInbox from '@/components/NotificationInbox';
 import AyurAi from '@/components/AyurAi';
 import PatientOverview from '@/components/PatientOverview';
 import './patient-portal.css';
+import './workspace-design.css';
 import { CareReminders, ReminderHealth } from '@/components/CareReminders';
 const DashboardSummary = lazy(() => import('@/components/DashboardSummary'));
 import AuditPanel from '@/components/AuditPanel';
@@ -46,6 +47,8 @@ export default function Portal() {
   const copy = useWorkflowCopy();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionRetry, setSessionRetry] = useState(0);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [mode, setMode] = useState<FormMode>('login');
   const [email, setEmail] = useState('');
   const [invitationCode, setInvitationCode] = useState('');
@@ -125,13 +128,14 @@ export default function Portal() {
   }, [user, showSection]);
 
   useEffect(() => {
-    api('me').then(acceptAccount).catch((error: Error) => {
-      if (error.message !== 'Invalid credentials or expired session') {
-        setFailed(true);
-        setMessage('Care services are temporarily unavailable. Please retry sign in.');
-      }
-    }).finally(() => setLoading(false));
-  }, [acceptAccount]);
+    let current = true;
+    api('me').then(account => {
+      if (current) acceptAccount(account);
+    }).catch((error: Error) => {
+      if (current && error.message !== 'Invalid credentials or expired session') setSessionUnavailable(true);
+    }).finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [acceptAccount, sessionRetry]);
 
   useEffect(() => {
     const expired = () => { setUser(null); setPassword(''); setFailed(true); setMessage('Your session expired. Please sign in again.'); };
@@ -163,6 +167,7 @@ export default function Portal() {
         acceptAccount(await api('login', {email, password}));
       }
       setPassword('');
+      setSessionUnavailable(false);
     } catch (error) {
       setFailed(true);
       setMessage((error as Error).message);
@@ -223,16 +228,25 @@ export default function Portal() {
         <header className="wellness-brandbar">
           {patient ? <a href="/" className="patient-brand"><Leaf aria-hidden="true" size={18}/>AyurSutra</a> : user ? <span className="workspace-breadcrumb">{hindi ? 'मेरा कार्यस्थल' : 'My workspace'}<span>/</span>{hindi ? { PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role] : portalName[user.role]}</span> : <a href="/" className="auth-mobile-brand wellness-brand"><Leaf aria-hidden="true"/>AyurSutra</a>}
           {!patient && (user || mode !== 'register') && <LanguageSwitch/>}
+          {user && !patient && <a className="workspace-header-link" href="#portal-notices" onClick={() => showSection('portal-notices')} aria-label={hindi ? 'सूचनाएँ' : 'Notifications'}><Bell aria-hidden="true" size={19}/></a>}
           {patient && <div className="patient-header-actions">
             <PatientEmergency key={user.id}/>
             <a className="patient-notification-link" href="#portal-notices" aria-label={hindi ? 'सूचनाएँ' : 'Notifications'}><Bell aria-hidden="true" size={20}/></a>
           </div>}
         </header>
+        {!loading && !user && sessionUnavailable && <div className="session-recovery">
+          <p role="status">{hindi ? 'देखभाल सेवाओं से अभी संपर्क नहीं हो पाया। थोड़ी देर बाद फिर प्रयास करें।' : 'We couldn’t connect to care services. Give it a moment and try again.'}</p>
+          <button type="button" onClick={() => {
+            setSessionUnavailable(false);
+            setLoading(true);
+            setSessionRetry(value => value + 1);
+          }}>{hindi ? 'कनेक्शन फिर जाँचें' : 'Retry connection'}</button>
+        </div>}
         {loading ? <LoadingPanel label={hindi ? 'सत्र जाँचा जा रहा है…' : 'Checking session…'}/> : user ? (
           <>
             <div className={patient && patientView === 'portal-overview' ? 'sr-only' : 'dashboard-heading'}><div><h2>{hindi ? `${{ PATIENT: 'रोगी', DOCTOR: 'चिकित्सक', ADMIN: 'व्यवस्थापक' }[user.role]} पोर्टल` : `${portalName[user.role]} portal`}</h2></div><time dateTime={new Date().toISOString().slice(0,10)}><CalendarDays aria-hidden="true" size={16}/>{new Date().toLocaleDateString(hindi ? 'hi' : 'en', { weekday: 'short', month: 'long', day: 'numeric' })}</time></div>
 
-            {!patient && <WorkspaceWelcome role={user.role} pending={pendingDoctor} onNavigate={showSection}/>}
+            {user.role !== 'PATIENT' && <WorkspaceWelcome role={user.role} pending={pendingDoctor} displayName={profileWelcome?.id === user.id ? profileWelcome.name : undefined} onNavigate={showSection}/>}
             {patient && <><button className="patient-chat-launch" aria-label={hindi ? 'आयुरएआई खोलें' : 'Open AyurAI'} aria-haspopup="dialog" onClick={() => setChatOpen(true)}><MessageCircle aria-hidden="true" size={22}/><span>AyurAI</span></button>
               <AyurAi key={user.id} open={chatOpen} onClose={() => setChatOpen(false)} navigate={target => { setChatOpen(false); showSection(target); }}/></>}
             <div id="portal-overview" tabIndex={-1} hidden={hide('portal-overview')}>
@@ -270,6 +284,7 @@ export default function Portal() {
               <a className="patient-action" href="#portal-care-reminders">{hindi ? 'अनुस्मारक और शांत समय' : 'Reminders and quiet hours'}</a>
             </section>}
             <div id="portal-account" tabIndex={-1} className="session-controls" hidden={hide('portal-account')}><div className="account-identity"><span className="account-avatar"><UserRound aria-hidden="true"/></span><div><strong>{hindi ? 'आपका खाता' : 'Your account'}</strong><p>{user.email}</p></div></div><div className="flex flex-wrap gap-4">
+              {user.role !== 'ADMIN' && <a className="underline" href="#portal-profile" onClick={() => showSection('portal-profile')}>{hindi ? 'प्रोफ़ाइल संपादित करें' : 'Edit profile'}</a>}
               {user.emailVerifiedAt ? <span>{hindi ? 'ईमेल सत्यापित है' : 'Email verified'}</span> :
                 <a href="/account/verify" className="underline">{hindi ? 'ईमेल सत्यापित करें' : 'Verify email'}</a>}
               <button className="underline" disabled={busy} onClick={() => signOut('logout')}>{hindi ? 'साइन आउट करें' : 'Sign out'}</button>

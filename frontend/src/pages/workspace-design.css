@@ -1,0 +1,198 @@
+/* Shared portal design tokens and responsive workspace surfaces. */
+.premium-portal.wellness-authenticated {
+  --workspace-paper: #fbf7e9;
+  --workspace-card: #fffdf6;
+  --workspace-forest: #1b4332;
+  --workspace-sage: #e7efe2;
+  --workspace-line: #d9e0d1;
+  --workspace-shadow: 0 10px 28px #233e2710;
+  --workspace-radius: 20px;
+  --workspace-space: clamp(16px, 2.1vw, 30px);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  background: var(--workspace-paper);
+}
+
+.premium-portal .dashboard-heading h2,
+.premium-portal .workspace-intro h1,
+.role-patient .patient-welcome h3 {
+  font-family: Georgia, "Noto Serif Devanagari", serif;
+  font-weight: 500;
+  letter-spacing: -.025em;
+}
+
+.premium-portal .wellness-dashboard > * + * { margin-top: var(--workspace-space); }
+.premium-portal .workspace-breadcrumb { color: #335448; font-size: 13px; }
+.premium-portal .wellness-dashboard .wellness-brandbar {
+  gap: 10px;
+  border-color: var(--workspace-line);
+}
+
+.premium-portal .wellness-dashboard .wellness-brandbar label { font-size: 13px; }
+.premium-portal .wellness-dashboard .wellness-brandbar select {
+  min-height: 44px;
+  background: var(--workspace-card);
+  color: var(--workspace-forest);
+  font-size: 13px;
+}
+
+.workspace-header-link {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  flex: none;
+  color: var(--workspace-forest);
+  border: 1px solid var(--workspace-line);
+  border-radius: 12px;
+  background: var(--workspace-card);
+}
+.workspace-header-link:hover { background: var(--workspace-sage); }
+
+.premium-portal .workspace-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--workspace-radius);
+  background: #163d30;
+}
+.premium-portal .workspace-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #163d30 22%, #163d30e6 55%, #163d3066),
+    url('/ayursutra-still-life-560.webp') right center / cover no-repeat;
+}
+.premium-portal.role-admin .workspace-intro::before {
+  background-image: linear-gradient(90deg, #273d2e 22%, #273d2eec 55%, #273d2e66),
+    url('/ayursutra-still-life-560.webp');
+}
+.workspace-intro p {
+  max-width: 36ch;
+  margin: 0 0 18px;
+  color: #f5f9ed;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.premium-portal .workspace-intro h1 { margin: 13px 0 8px; line-height: 1.14; overflow-wrap: anywhere; }
+.premium-portal .workspace-primary { color: #173a2d; background: #f6f0d8; }
+.premium-portal .workspace-primary:hover { background: #fff7dc; }
+
+.premium-portal .workspace-quick,
+.premium-portal .dashboard-metrics,
+.premium-portal .session-controls,
+.premium-portal .wellness-dashboard #portal-workspace > *,
+.premium-portal .wellness-dashboard #portal-notices {
+  border-color: var(--workspace-line);
+  border-radius: var(--workspace-radius);
+  background: var(--workspace-card);
+  box-shadow: var(--workspace-shadow);
+}
+.premium-portal .workspace-quick { padding: var(--workspace-space); }
+.premium-portal .workspace-quick h2 { font-size: 14px; }
+.premium-portal .workspace-quick a { font-size: 14px; }
+.premium-portal .workspace-quick a[href="#portal-journey"] { overflow-wrap: anywhere; }
+
+.premium-portal .dashboard-metrics { padding: var(--workspace-space); border: 1px solid var(--workspace-line); }
+.premium-portal .dashboard-metrics .summary-refresh {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 11px;
+  border-radius: 10px;
+  background: var(--workspace-sage);
+  color: var(--workspace-forest);
+  font-size: 13px;
+}
+.premium-portal .wellness-dashboard .dashboard-metrics dl > div.summary-stat {
+  box-shadow: none;
+  background: #f6f8ef;
+  border-color: var(--workspace-line);
+}
+.premium-portal .wellness-dashboard #portal-overview .summary-stat dt {
+  color: #385347;
+  font-size: 13px;
+}
+.premium-portal .wellness-dashboard #portal-overview .summary-stat dd { color: var(--workspace-forest); }
+.premium-portal .summary-chart { border-top: 1px solid var(--workspace-line); }
+
+.role-patient .patient-greeting {
+  position: relative;
+  min-height: clamp(160px, 22vw, 230px);
+  align-content: center;
+  align-items: center;
+  padding: var(--workspace-space);
+  border-radius: var(--workspace-radius);
+  border: 1px solid var(--workspace-line);
+  background: linear-gradient(90deg, #e9efdc 30%, #e9efdcf4 62%, #e9efdc76),
+    url('/ayursutra-still-life-560.webp') right center / cover no-repeat;
+  color: var(--workspace-forest);
+}
+.role-patient .patient-greeting > div { flex: 1 1 18rem; min-width: 0; }
+.role-patient .patient-greeting h3 { color: var(--workspace-forest); }
+.role-patient .patient-greeting p { color: #334737; }
+.role-patient .patient-local-clock { background: #fffdf6; border: 1px solid #cedcc8; }
+.role-patient .patient-card { box-shadow: var(--workspace-shadow); }
+.role-patient .patient-next-step { background: linear-gradient(125deg, #173d31, #27573f); }
+.premium-portal .session-controls { font-size: 14px; }
+.premium-portal .session-controls .account-identity p { overflow-wrap: anywhere; }
+.premium-portal .session-controls a,
+.premium-portal .session-controls button { min-height: 44px; display: inline-flex; align-items: center; }
+
+.session-recovery {
+  display: grid;
+  gap: 10px;
+  padding: 15px;
+  margin-bottom: 16px;
+  border: 1px solid #cddccf;
+  border-radius: 14px;
+  background: #edf4e9;
+  color: #284b3a;
+}
+.session-recovery button {
+  justify-self: start;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  background: #244d3b;
+  color: #fff;
+}
+.premium-portal .workspace-header-link:focus-visible,
+.premium-portal .workspace-quick a:focus-visible,
+.premium-portal .workspace-primary:focus-visible,
+.premium-portal .session-recovery button:focus-visible {
+  outline: 2px solid #347457;
+  outline-offset: 3px;
+}
+
+@media (max-width: 800px) {
+  .premium-portal:not(.role-patient) .portal-menu a {
+    padding-inline: 2px;
+    min-width: 44px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 640px) {
+  .premium-portal .wellness-dashboard .dashboard-metrics .summary-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  .premium-portal .wellness-dashboard #portal-overview .summary-stat {
+    min-width: 0;
+    padding: 12px;
+  }
+  .premium-portal .workspace-intro::before,
+  .premium-portal.role-admin .workspace-intro::before {
+    background-image: linear-gradient(90deg, #163d30f5, #163d30cf), url('/ayursutra-still-life-560.webp');
+  }
+  .role-patient .patient-greeting {
+    min-height: 0;
+    background-image: linear-gradient(90deg, #e9efdcf5 35%, #e9efdcdb), url('/ayursutra-still-life-560.webp');
+  }
+  .role-patient .patient-greeting > div { flex-basis: 100%; }
+  .premium-portal .workspace-breadcrumb { font-size: 12px; }
+}

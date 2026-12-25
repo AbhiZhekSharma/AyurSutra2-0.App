@@ -191,3 +191,8 @@ Patients can opt in by category, set quiet hours and language, schedule personal
 ## AyurAI patient MVP
 
 Added a bilingual patient chat for prescription history, active courses, medication reminder times, therapy stages, approved instructions, appointments and activities. Answers identify their source records. The optional local classifier can select only existing topics. Migration 20261207000100_prescription_course adds two nullable timestamps and a paired-interval constraint. No historical course dates were inferred. The existing local startup workflow passed at the beginning of this change.
+
+
+## Premium portal design
+
+Unified the visual design and simplified access to staff notifications, account and clinic settings. Kept the existing care data, workflows and patient wellness features. Added a bilingual connection retry control. The candidate passed frontend checks and 18 staged Chrome checks with synthetic data at three viewport widths.

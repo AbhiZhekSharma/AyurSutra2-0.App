@@ -198,3 +198,8 @@ Installed Chrome passed the full portal workflow (1/1). It exercised patient opt
 
 ## AyurAI MVP
 The full backend suite passed 29/29. The final scoped run passed both AyurAI checks (27 unrelated tests skipped). Prisma validated the schema; development and test each reported all 17 migrations current. The final frontend type check, build and zero-warning lint passed. Installed Chrome passed the portal workflow, including the patient prescription citation and both confirmation links.
+
+
+## Premium portal acceptance
+
+Frontend type check, ESLint and production build passed. Chrome ran the candidate static bundle with the real staging API. All 18 checks passed, including responsive dashboards, keyboard account navigation, a controlled HTTP 502 session retry, role sign-ins, booking, care, profile and language, and wellness data persistence. Screenshots remain outside Git. Physical mobile devices were outside the run.

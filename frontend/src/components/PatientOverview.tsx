@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, Check, ClipboardList, FileText, Leaf, Sprout,
 import { apiChangeEvent, apiFetch } from '@/lib/api';
 import { useLanguage } from '@/lib/language';
 import PatientClock from './PatientClock';
+import LoadingPanel from './LoadingPanel';
 import PatientWellness from './PatientWellness';
 
 type Appointment = { id: string; startsAt: string; status: string; counterpartName: string | null };
@@ -100,7 +101,8 @@ export default function PatientOverview({ name, timeZone }: { name?: string; tim
   return <div className="patient-overview">
     <PatientClock name={name} timeZone={timeZone} now={now}/>
     {error && <div role="alert" className="patient-home-error">{t('Could not refresh your care summary.', 'देखभाल का सारांश लोड नहीं हुआ।')} <button className="patient-action" onClick={() => setRevision(value => value + 1)}>{t('Retry', 'फिर प्रयास करें')}</button></div>}
-    <div className="patient-card-grid">
+    {!data && !error && <LoadingPanel label={t('Loading your care summary…', 'आपकी देखभाल का सारांश लोड हो रहा है…')}/>}
+    <div className="patient-card-grid" aria-busy={!data && !error}>
       <section className="patient-next-step">
         <Leaf className="patient-next-leaf" size={144} strokeWidth={0.8} aria-hidden="true"/>
         <h4>{t('Your Next Step', 'आपका अगला कदम')}</h4>

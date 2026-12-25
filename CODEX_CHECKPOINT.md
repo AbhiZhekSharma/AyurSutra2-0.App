@@ -135,3 +135,10 @@ Hosted AyurAI and outbound email remained disabled. Leave this deployment on syn
 ### Post-deployment acceptance rerun
 
 Reran the full live Chrome acceptance suite on deployed GitHub revision `6e9555e` with a fresh synthetic patient and doctor and the existing synthetic administrator. The initial attempt received HTTP 502 from session initialization and timed out before sign-in. The public readiness check then returned HTTP 200 and reported the database up. On the subsequent complete browser run, all 17 checks passed with no unexpected browser, network or API errors. The new `staging-final-browser` evidence includes nine screenshots and the diagnostic report. No functional blocker required an application change. Hosted inference stayed disabled.
+
+
+## Premium dashboard design
+
+The patient, doctor and admin dashboards now share ivory surfaces, forest accents, botanical welcome panels and clearer typography. The doctor welcome uses the saved profile name for a verified doctor. Staff notification shortcuts, profile access and clinic settings link to existing workflows. The patient greeting, clock, care, SOS, local AyurAI and wellness components retain their existing data and interactions. Mobile staff metrics use a fully visible two-column grid. A bilingual retry control lets visitors retry restoring their session after the API is temporarily unavailable.
+
+Frontend TypeScript, lint and Vite build passed. Installed Chrome tested the candidate frontend bundle against the staging API with synthetic accounts. All 18 checks passed, including a controlled startup HTTP 502 and successful retry, the three dashboards at 390/768/1440 CSS pixels, keyboard account navigation, booking, doctor confirmation, patient plan visibility, language and profile changes, mood/hydration and persistence after signing out and back in. The 502 test used browser interception and does not establish the cause of the earlier transient staging response. The before/after archive is stored outside Git.
