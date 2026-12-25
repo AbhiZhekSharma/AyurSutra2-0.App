@@ -4,6 +4,7 @@
 !backend/tsconfig.json
 !backend/prisma/**
 !backend/src/**
+!backend/certs/supabase-root-2021.crt
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/index.html
