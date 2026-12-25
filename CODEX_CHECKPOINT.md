@@ -130,3 +130,8 @@ Verified the administrator dashboard, staff invitation, practitioner verificatio
 Checked all three dashboards at 390, 768 and 1440 CSS pixels for horizontal overflow and keyboard navigation to account settings. Captured nine viewport screenshots and a sanitized browser diagnostic report. The final run recorded no unexpected browser JavaScript, console, network or API errors. The evidence is stored locally under the staging-acceptance artifact directory and is not committed. The test uses desktop Chrome viewport emulation. Physical devices, other browsers and complete Hindi translation coverage were outside its scope.
 
 Hosted AyurAI and outbound email remained disabled. Leave this deployment on synthetic staging data.
+
+
+### Post-deployment acceptance rerun
+
+Reran the full live Chrome acceptance suite on deployed GitHub revision `6e9555e` with a fresh synthetic patient and doctor and the existing synthetic administrator. The initial attempt received HTTP 502 from session initialization and timed out before sign-in. The public readiness check then returned HTTP 200 and reported the database up. On the subsequent complete browser run, all 17 checks passed with no unexpected browser, network or API errors. The new `staging-final-browser` evidence includes nine screenshots and the diagnostic report. No functional blocker required an application change. Hosted inference stayed disabled.
