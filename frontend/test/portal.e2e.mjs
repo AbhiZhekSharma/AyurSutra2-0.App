@@ -246,6 +246,108 @@ async function runPatientAcceptance(browser, db) {
   }
 }
 
+async function runEmergencyAcceptance(browser, db) {
+  const patient = await db.user.create({ data: {
+    email: `sos-${runId}@example.test`, role: 'PATIENT', passwordHash: await hashPassword(password),
+  } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 } });
+  try {
+    const page = await context.newPage();
+    observe(page, 'SOS acceptance');
+    await page.addInitScript(() => {
+      window.qaGeoError = 1;
+      window.qaLocationLookups = 0;
+      window.qaShared = 0;
+      window.qaCopied = 0;
+      window.qaShareError = true;
+      Object.defineProperty(navigator, 'geolocation', { value: {
+        getCurrentPosition(success, fail) {
+          window.qaLocationLookups++;
+          if (window.qaGeoError) fail({ code: window.qaGeoError });
+          else success({ coords: { latitude: 0, longitude: 0 } });
+        },
+      } });
+      Object.defineProperty(navigator, 'share', { value: async ({ text }) => {
+        assertSyntheticLocation(text);
+        if (window.qaShareError) throw new DOMException('Unavailable', 'NotAllowedError');
+        window.qaShared++;
+      } });
+      Object.defineProperty(navigator, 'clipboard', { value: {
+        async writeText(text) { assertSyntheticLocation(text); window.qaCopied++; },
+      } });
+      function assertSyntheticLocation(text) {
+        if (!text.includes('0.00000, 0.00000')) throw new Error('Unexpected synthetic coordinates');
+      }
+    });
+    await login(page, patient.email, 'Patient');
+    const nav = page.getByRole('navigation', { name: 'Portal navigation' });
+    const trigger = page.getByRole('button', { name: 'SOS · Emergency help' });
+    const dialog = page.getByRole('dialog', { name: 'Emergency help' });
+    for (const target of ['Home', 'My Care', 'Records', 'Profile', 'Notifications', 'AyurGyan']) {
+      if (target === 'Notifications') await page.getByRole('link', { name: 'Notifications', exact: true }).click();
+      else if (target === 'AyurGyan') {
+        await nav.getByRole('link', { name: 'Home', exact: true }).click();
+        await page.getByRole('link', { name: 'Explore AyurGyan', exact: true }).click();
+      } else await nav.getByRole('link', { name: target, exact: true }).click();
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await dialog.getByRole('link', { name: 'Call 112 in India' }).getAttribute('href'), 'tel:112');
+      await page.keyboard.press('Escape');
+      await trigger.and(page.locator(':focus')).waitFor();
+    }
+    await trigger.click();
+    await dialog.getByRole('button', { name: 'Add emergency contacts' }).click();
+    await dialog.getByLabel('Name', { exact: true }).fill('Synthetic Emergency Contact');
+    await dialog.getByLabel('Phone with country code').fill('+1 (202) 555-0119');
+    await dialog.getByRole('button', { name: 'Save contacts' }).click();
+    const contactLink = dialog.getByRole('link', { name: 'Call Synthetic Emergency Contact' });
+    assert.equal(await contactLink.getAttribute('href'), 'tel:+12025550119');
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await trigger.click();
+    await contactLink.waitFor();
+    const show = dialog.getByRole('button', { name: 'Show my location' });
+    const confirm = dialog.getByRole('button', { name: 'Confirm location lookup' });
+    await show.click();
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    assert.equal(await page.evaluate(() => window.qaLocationLookups), 0);
+    for (const [code, message] of [[1, 'Location permission was denied'], [3, 'Location lookup timed out']]) {
+      await page.evaluate(value => { window.qaGeoError = value; }, code);
+      await show.click();
+      await confirm.click();
+      await dialog.getByRole('alert').filter({ hasText: message }).waitFor();
+    }
+    await page.evaluate(() => { window.qaGeoError = 0; });
+    await show.click();
+    await confirm.click();
+    await dialog.getByText('0.00000, 0.00000', { exact: true }).waitFor();
+    const share = dialog.getByRole('button', { name: 'Share or copy location' });
+    const openShare = dialog.getByRole('button', { name: 'Open device sharing' });
+    await share.click();
+    await dialog.getByRole('button', { name: 'Cancel sharing' }).click();
+    assert.equal(await page.evaluate(() => window.qaShared), 0);
+    await share.click();
+    await openShare.click();
+    await dialog.getByRole('alert').filter({ hasText: 'Your device could not share' }).waitFor();
+    await page.evaluate(() => { window.qaShareError = false; });
+    await share.click();
+    await openShare.click();
+    await dialog.getByText('Check your chosen app to confirm delivery.').waitFor();
+    assert.equal(await page.evaluate(() => window.qaShared), 1);
+    await share.click();
+    await dialog.getByRole('button', { name: 'Copy coordinates' }).click();
+    await dialog.getByText(/Coordinates copied/).waitFor();
+    assert.equal(await page.evaluate(() => window.qaCopied), 1);
+    await checkAccessibility(page, 'Emergency help');
+    await page.screenshot({ path: `${screenshots}sos-390.png` });
+    await page.keyboard.press('Escape');
+    await trigger.click();
+    assert.equal(await dialog.getByText('0.00000, 0.00000', { exact: true }).count(), 0);
+  } finally {
+    await context.close();
+  }
+}
+
 async function runLearningAcceptance(browser, db) {
   const passwordHash = await hashPassword(password);
   const makeUser = (role, id) => db.user.create({
@@ -359,6 +461,8 @@ try {
     await runPatientAcceptance(browser, db);
   } else if (process.env.PATIENT_UX_CAPTURE === 'ayurgyan') {
     await runLearningAcceptance(browser, db);
+  } else if (process.env.PATIENT_UX_CAPTURE === 'sos') {
+    await runEmergencyAcceptance(browser, db);
   } else {
     await runPortalRegression(db);
   }

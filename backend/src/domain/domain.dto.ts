@@ -1,7 +1,7 @@
 import { PanchakarmaPhase } from '@prisma/client';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayUnique, IsArray, IsEnum, IsIn, IsInt, IsOptional, IsString, IsTimeZone, Length, Matches, Max, MaxLength, Min,
+  ArrayMaxSize, ArrayUnique, IsArray, IsEnum, IsIn, IsInt, IsObject, IsOptional, IsString, IsTimeZone, Length, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 import { uuidPattern } from '../request.dto';
 
@@ -36,6 +36,27 @@ export class PatientProfileDto extends DisplayNameDto {
 export class PatientLanguageDto {
   @IsIn(['en', 'hi'])
   language!: 'en' | 'hi';
+}
+
+class EmergencyContactDto {
+  @Transform(trimText)
+  @IsString()
+  @Length(1, 80)
+  name!: string;
+
+  @Transform(normalizePatientPhone)
+  @Matches(/^\+[1-9]\d{6,14}$/)
+  phone!: string;
+}
+
+export class EmergencyContactsDto {
+  @IsArray()
+  @ArrayMaxSize(3)
+  @ArrayUnique((contact: EmergencyContactDto) => contact?.phone)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => EmergencyContactDto)
+  contacts!: EmergencyContactDto[];
 }
 
 export class DoctorProfileDto extends DisplayNameDto {

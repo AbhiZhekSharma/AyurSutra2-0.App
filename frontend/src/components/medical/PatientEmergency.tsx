@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AlertTriangle, LocateFixed, Phone, X } from 'lucide-react';
 import { useLanguage } from '@/lib/language';
+import EmergencyContacts from './EmergencyContacts';
 
 type LocationState = 'idle' | 'confirm' | 'loading' | 'denied' | 'unavailable' | 'timeout';
 
@@ -11,6 +12,10 @@ export default function PatientEmergency() {
   const attempt = useRef(0);
   const [locationState, setLocationState] = useState<LocationState>('idle');
   const [coordinates, setCoordinates] = useState<string>();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [confirmShare, setConfirmShare] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [sharingResult, setSharingResult] = useState<'shared' | 'copied' | 'cancelled' | 'failed'>();
   const heading = t('Emergency help', 'आपातकालीन सहायता');
   const label = {
     denied: t('Location permission was denied. Tell emergency services your address or a nearby landmark.', 'स्थान की अनुमति नहीं मिली। आपातकालीन सेवा को अपना पता या पास का कोई पहचान-स्थल बताएं।'),
@@ -22,6 +27,9 @@ export default function PatientEmergency() {
     attempt.current++;
     setLocationState('idle');
     setCoordinates(undefined);
+    setConfirmShare(false);
+    setSharing(false);
+    setSharingResult(undefined);
   }
 
   function locate() {
@@ -41,12 +49,32 @@ export default function PatientEmergency() {
     } catch { if (active()) setLocationState('unavailable'); }
   }
 
+  async function shareLocation(copyOnly: boolean) {
+    if (!coordinates || sharing) return;
+    const request = attempt.current;
+    setSharing(true);
+    setSharingResult(undefined);
+    try {
+      const text = t('My approximate location: ', 'मेरा अनुमानित स्थान: ') + coordinates;
+      if (copyOnly) await navigator.clipboard.writeText(text);
+      else await navigator.share({ text });
+      if (request === attempt.current) setSharingResult(copyOnly ? 'copied' : 'shared');
+    } catch (error) {
+      if (request === attempt.current) setSharingResult(error instanceof Error && error.name === 'AbortError' ? 'cancelled' : 'failed');
+    } finally {
+      if (request === attempt.current) { setSharing(false); setConfirmShare(false); }
+    }
+  }
+
   const failure = locationState === 'denied' || locationState === 'unavailable' || locationState === 'timeout';
   return <>
-    <button type="button" className="patient-sos-trigger" aria-label={'SOS · ' + heading} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+    <button type="button" className="patient-sos-trigger" aria-label={'SOS · ' + heading} aria-haspopup="dialog" onClick={() => {
+      dialog.current?.showModal();
+      setDialogOpen(true);
+    }}>
       <AlertTriangle size={17} aria-hidden="true"/> <span>SOS</span>
     </button>
-    <dialog ref={dialog} className="patient-sos-dialog" aria-labelledby="patient-sos-heading" onClose={reset}>
+    <dialog ref={dialog} className="patient-sos-dialog" aria-labelledby="patient-sos-heading" onClose={() => { reset(); setDialogOpen(false); }}>
       <header>
         <h2 id="patient-sos-heading"><AlertTriangle size={23} aria-hidden="true"/>{heading}</h2>
         <button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label={t('Close emergency help', 'आपातकालीन सहायता बंद करें')}><X size={22} aria-hidden="true"/></button>
@@ -65,12 +93,27 @@ export default function PatientEmergency() {
             </div>
           </> : locationState === 'loading' ?
             <p role="status">{t('Looking up your location…', 'आपका स्थान खोज रहे हैं…')}</p>
-            : coordinates ? <p role="status">{t('Approximate coordinates', 'अनुमानित निर्देशांक')} · <bdi>{coordinates}</bdi></p>
+            : coordinates ? <>
+              <p role="status">{t('Approximate coordinates', 'अनुमानित निर्देशांक')} · <bdi>{coordinates}</bdi></p>
+              {confirmShare ? <>
+                <p>{t('Your coordinates will leave this dialog only if you open device sharing or copy them. Choose the recipient yourself.', 'निर्देशांक इस संवाद से तभी बाहर जाएँगे जब आप डिवाइस शेयरिंग खोलेंगे या उन्हें कॉपी करेंगे। प्राप्तकर्ता स्वयं चुनें।')}</p>
+                <div className="patient-sos-options">
+                  {typeof navigator.share === 'function' && <button type="button" className="patient-action" disabled={sharing} onClick={() => void shareLocation(false)}>{t('Open device sharing', 'डिवाइस शेयरिंग खोलें')}</button>}
+                  <button type="button" className="patient-action" disabled={sharing} onClick={() => void shareLocation(true)}>{t('Copy coordinates', 'निर्देशांक कॉपी करें')}</button>
+                  <button type="button" className="patient-action" disabled={sharing} onClick={() => setConfirmShare(false)}>{t('Cancel sharing', 'साझा करना रद्द करें')}</button>
+                </div>
+              </> : <button type="button" className="patient-action" onClick={() => { setSharingResult(undefined); setConfirmShare(true); }}>{t('Share or copy location', 'स्थान साझा या कॉपी करें')}</button>}
+              {sharingResult === 'shared' && <p role="status">{t('Check your chosen app to confirm delivery.', 'पहुंचने की पुष्टि के लिए चुना हुआ ऐप देखें।')}</p>}
+              {sharingResult === 'copied' && <p role="status">{t('Coordinates copied. Paste them into a message to someone you trust.', 'निर्देशांक कॉपी किए गए। उन्हें किसी विश्वसनीय व्यक्ति के संदेश में पेस्ट करें।')}</p>}
+              {sharingResult === 'cancelled' && <p role="status">{t('Device sharing was cancelled.', 'डिवाइस शेयरिंग रद्द की गई।')}</p>}
+              {sharingResult === 'failed' && <p role="alert">{t('Your device could not share or copy the coordinates. Read them from this screen or give a nearby landmark.', 'डिवाइस निर्देशांक साझा या कॉपी नहीं कर सका। इन्हें स्क्रीन से पढ़ें या पास का कोई पहचान-स्थल बताएं।')}</p>}
+            </>
             : <>
               {failure && <p role="alert">{label[locationState]}</p>}
               <button type="button" className="patient-action" onClick={() => setLocationState('confirm')}>{t('Show my location', 'मेरा स्थान दिखाएँ')}</button>
             </>}
         </section>
+        {dialogOpen && <EmergencyContacts t={t}/>}
       </div>
     </dialog>
   </>;

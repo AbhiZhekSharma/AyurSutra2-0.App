@@ -1121,6 +1121,31 @@ test('patients and doctors can save their own profiles without granting access o
   assert.ok(listed.data.every((entry) => entry.id !== doctor.id));
 });
 
+test('emergency contacts are private, validated and replaceable without a patient profile', async () => {
+  const patient = await fixture('emergency-patient', 'PATIENT');
+  const other = await fixture('emergency-other', 'PATIENT');
+  const doctor = await fixture('emergency-doctor', 'DOCTOR', true);
+  const path = '/profiles/patient/emergency-contacts';
+  const contact = { name: ' Synthetic contact ', phone: '+1 (202) 555-0119' };
+  const canonical = { name: 'Synthetic contact', phone: '+12025550119' };
+  const save = (status, body, cookie = patient.cookie) => request(path, status, { body, cookie, method: 'PUT' });
+  await request(path, 401);
+  await request(path, 403, { cookie: doctor.cookie });
+  await save(403, { contacts: [] }, doctor.cookie);
+  await save(400, { patientId: other.id, contacts: [contact] });
+  await save(400, { contacts: [null] });
+  await save(400, { contacts: [{ ...contact, phone: '112' }] });
+  await save(400, { contacts: [contact, canonical] });
+  assert.deepEqual((await request(path, 200, { cookie: patient.cookie })).data, { contacts: [] });
+  assert.deepEqual((await save(200, { contacts: [contact] })).data, { contacts: [canonical] });
+  const own = await request(path, 200, { cookie: patient.cookie });
+  assert.equal(own.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(own.data, { contacts: [canonical] });
+  assert.deepEqual((await request(path, 200, { cookie: other.cookie })).data, { contacts: [] });
+  assert.deepEqual((await request('/profiles/patient', 200, { cookie: patient.cookie })).data, { profile: null });
+  assert.deepEqual((await save(200, { contacts: [] })).data, { contacts: [] });
+});
+
 test('clinic and therapy configuration is admin-only and preserves resource and profile boundaries', async () => {
   const admin = await fixture('catalog-admin', 'ADMIN');
   const patient = await fixture('catalog-patient', 'PATIENT');

@@ -138,3 +138,7 @@ The patient-only question endpoint enforces session and existing Origin/CSRF pro
 The patient API authenticates every request, returns only approved articles and derives bookmark and reading-state ownership from the session. The responses use private, no-store caching. Article text is rendered as plain text. References must be HTTPS and are never fetched by the API.
 
 Admins save drafts. Clinical publication and withdrawal require an active, verified doctor explicitly listed in the backend environment. Publication checks the exact draft version and is committed with an append-only audit event. A reviewer must validate the underlying references, English and Hindi claims, evidence limitations and patient safety before approval. The library contains no seeded medical articles.
+
+## SOS contact and location boundaries
+
+Only the authenticated patient can read or write their own named contacts. The separate table holds at most three validated numbers and is outside general profile responses. Staging restricts table access to the existing application runtime role and keeps RLS enabled. The API receives no coordinates. Geolocation is held in memory until the dialog closes, and copying or device sharing requires a separate user confirmation.

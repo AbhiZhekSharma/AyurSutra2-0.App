@@ -78,6 +78,7 @@ model User {
   moodCheckIns MoodCheckIn[]
   hydrationEntries HydrationEntry[]
   learningStates LearningState[]
+  emergencyContacts EmergencyContactList?
 }
 enum LearningCategory {
   FUNDAMENTALS
@@ -217,6 +218,12 @@ model PatientProfile {
   displayName String
   timeZone    String
   phone       String?
+}
+
+model EmergencyContactList {
+  patientId String @id
+  patient   User   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  contacts  Json
 }
 
 model DoctorProfile {

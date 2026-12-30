@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Put, Req } from '@nestjs/common';
 import { IncomingMessage } from 'node:http';
 import { AuthService, Database } from '../auth/auth';
-import { DoctorProfileDto, PatientLanguageDto, PatientProfileDto } from './domain.dto';
+import { DoctorProfileDto, EmergencyContactsDto, PatientLanguageDto, PatientProfileDto } from './domain.dto';
 
 @Controller('profiles')
 export class ProfilesController {
@@ -33,6 +33,24 @@ export class ProfilesController {
   async saveLanguage(@Req() request: IncomingMessage, @Body() body: PatientLanguageDto) {
     const id = await this.requireRole(request, 'PATIENT');
     return this.db.user.update({ where: { id }, data: { uiLanguage: body.language }, select: { uiLanguage: true } });
+  }
+
+  @Get('patient/emergency-contacts')
+  @Header('Cache-Control', 'private, no-store')
+  async emergencyContacts(@Req() request: IncomingMessage) {
+    const patientId = await this.requireRole(request, 'PATIENT');
+    const saved = await this.db.emergencyContactList.findUnique({ where: { patientId }, select: { contacts: true } });
+    return { contacts: saved?.contacts ?? [] };
+  }
+
+  @Put('patient/emergency-contacts')
+  @Header('Cache-Control', 'private, no-store')
+  async saveEmergencyContacts(@Req() request: IncomingMessage, @Body() body: EmergencyContactsDto) {
+    const patientId = await this.requireRole(request, 'PATIENT');
+    const contacts = body.contacts.map(({ name, phone }) => ({ name, phone }));
+    return this.db.emergencyContactList.upsert({
+      where: { patientId }, create: { patientId, contacts }, update: { contacts }, select: { contacts: true },
+    });
   }
 
   @Get('doctor')

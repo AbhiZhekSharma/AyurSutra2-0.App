@@ -160,6 +160,11 @@
 .role-patient .patient-sos-content { font-size: 15px; line-height: 1.55; }
 .role-patient .patient-sos-location { border: 1px solid var(--patient-line); border-radius: 12px; }
 .role-patient .patient-sos-location button { justify-self: start; }
+.role-patient .patient-sos-contact-list { display: flex; flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
+.role-patient .patient-sos-contact-form { display: grid; gap: 10px; min-width: 0; }
+.role-patient .patient-sos-contact-form fieldset fieldset { padding: 8px; border: 1px solid var(--patient-line); border-radius: 8px; }
+.role-patient .patient-sos-contact-form label { display: grid; gap: 3px; }
+.role-patient .patient-sos-contact-form input { width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid #889687; border-radius: 6px; }
 .role-patient .patient-sos-call { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 12px; background: #a03224; color: white; font-weight: 700; }
 .role-patient .patient-sos-dialog :focus-visible, .role-patient .patient-header-actions :focus-visible { outline: 2px solid var(--patient-forest); outline-offset: 2px; }
 .role-patient .patient-chat-launch {

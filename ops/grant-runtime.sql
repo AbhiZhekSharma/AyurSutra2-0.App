@@ -14,3 +14,4 @@ GRANT SELECT, INSERT, UPDATE ON "CareReminder", "CarePreferences" TO ayursutra_a
 GRANT SELECT, INSERT ON "MoodCheckIn", "HydrationEntry" TO ayursutra_api;
 GRANT UPDATE ("mood") ON "MoodCheckIn" TO ayursutra_api;
 GRANT SELECT, INSERT, UPDATE ON "LearningArticle", "LearningState" TO ayursutra_api;
+GRANT SELECT, INSERT, UPDATE ON "EmergencyContactList" TO ayursutra_api;
