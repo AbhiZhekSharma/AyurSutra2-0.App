@@ -17,6 +17,12 @@ export class CredentialsDto extends EmailDto {
   password!: string;
 }
 
+export class RoleSignInDto extends CredentialsDto {
+  @IsOptional()
+  @IsIn(['PATIENT', 'DOCTOR', 'ADMIN'])
+  expectedRole?: 'PATIENT' | 'DOCTOR' | 'ADMIN';
+}
+
 export class PatientRegistrationDto extends CredentialsDto {
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @IsString()
@@ -56,7 +62,11 @@ export class PasswordLinkDto extends LinkTokenDto {
   password!: string;
 }
 
-export class AcceptInvitationDto extends PasswordLinkDto {}
+export class AcceptInvitationDto extends PasswordLinkDto {
+  @IsOptional()
+  @IsIn(['DOCTOR', 'ADMIN'])
+  expectedRole?: 'DOCTOR' | 'ADMIN';
+}
 
 export class TimeIntervalDto {
   @IsISO8601({ strict: true, strictSeparator: true })

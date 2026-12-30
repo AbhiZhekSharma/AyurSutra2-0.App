@@ -20,7 +20,7 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import { randomBytes, createHash } from 'node:crypto';
 import { IncomingMessage } from 'node:http';
 import { dummyPasswordHash, hashPassword, isLegacyPasswordHash, verifyPassword } from './password';
-import { CredentialsDto, PatientRegistrationDto, emailPattern } from '../request.dto';
+import { RoleSignInDto, PatientRegistrationDto, emailPattern } from '../request.dto';
 import { AuthThrottle } from './throttle';
 import { readCookie, sessionCookie } from './cookies';
 import { audit } from '../audit';
@@ -115,11 +115,11 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     throw new ServiceUnavailableException();
   }
 
-  async login(body: unknown) {
+  async login(body: unknown, expectedRole?: RoleSignInDto['expectedRole']) {
     const { email, password } = parseCredentials(body);
     const user = await this.db.user.findUnique({ where: { email } });
     const valid = await verifyPassword(password, user?.passwordHash ?? dummyPasswordHash);
-    if (!user || !user.active || !valid) {
+    if (!user || !user.active || !valid || (expectedRole && user.role !== expectedRole)) {
       await audit(this.db, 'LOGIN_FAILED', undefined, user?.id);
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -197,10 +197,10 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
-  async login(@Req() req: IncomingMessage, @Body() body: CredentialsDto, @Res({ passthrough: true }) res: any) {
+  async login(@Req() req: IncomingMessage, @Body() body: RoleSignInDto, @Res({ passthrough: true }) res: any) {
     const email = body.email.trim().toLowerCase();
     this.throttle.login(req.socket.remoteAddress ?? 'unknown', email);
-    const { token, user } = await this.auth.login(body);
+    const { token, user } = await this.auth.login(body, body.expectedRole);
     this.throttle.loginSucceeded(email);
     res.cookie(sessionCookie, token, { ...options, maxAge: ttl });
     return user;

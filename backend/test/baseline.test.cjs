@@ -684,6 +684,51 @@ test('AyurGyan gates exact revisions and isolates bookmarks and reading progress
   assert.deepEqual(reviewEvents.map(row => row.action).sort(), ['LEARNING_ARTICLE_APPROVED', 'LEARNING_ARTICLE_WITHDRAWN']);
 });
 
+test('role sign-in and invitation selection never grant a different role', async () => {
+  const patient = await fixture('role-choice-patient', 'PATIENT');
+  const admin = await fixture('role-choice-admin', 'ADMIN');
+  await request('/auth/login', 401, {body:{email:patient.user.email,password,expectedRole:'ADMIN'}});
+  const signed = await request('/auth/login', 200, {body:{email:patient.user.email,password,expectedRole:'PATIENT'}});
+  assert.equal(signed.data.role,'PATIENT');
+  const email = testEmail('role-choice-invite');
+  const invite = (await request('/admin/invitations',201,{cookie:admin.cookie,body:{email,role:'ADMIN'}})).data;
+  await request('/auth/invitations/accept',400,{body:{token:invite.token,password,expectedRole:'DOCTOR'}});
+  const accepted=await request('/auth/invitations/accept',201,{body:{token:invite.token,password,expectedRole:'ADMIN'}});
+  assert.equal(accepted.data.role,'ADMIN');
+});
+
+test('admin account controls expose only permitted profiles and issue a private audited reset', async () => {
+  const { takeLink } = require('./read-test-mail.cjs');
+  const admin=await fixture('admin-controls', 'ADMIN');
+  const patient=await fixture('admin-controls-patient', 'PATIENT');
+  const doctor=await fixture('admin-controls-doctor', 'DOCTOR');
+  const path=id=>'/admin/users/'+id;
+  await request('/admin/patients',403,{cookie:doctor.cookie});
+  await request(path(patient.id)+'/display-name',403,{cookie:doctor.cookie,method:'PUT',body:{displayName:'Unpermitted'}});
+  await request(path(admin.id)+'/display-name',404,{cookie:admin.cookie,method:'PUT',body:{displayName:'Not a patient'}});
+  await request(path(patient.id)+'/display-name',400,{cookie:admin.cookie,method:'PUT',body:{displayName:'Synthetic',role:'ADMIN'}});
+  await request(path(patient.id)+'/display-name',200,{cookie:admin.cookie,method:'PUT',body:{displayName:'Synthetic Patient Name'}});
+  await request(path(doctor.id)+'/display-name',200,{cookie:admin.cookie,method:'PUT',body:{displayName:'Synthetic Doctor Name'}});
+  const row=(await request('/admin/patients',200,{cookie:admin.cookie})).data.find(x=>x.id===patient.id);
+  assert.equal(row.patientProfile.displayName,'Synthetic Patient Name');
+  assert.deepEqual(Object.keys(row).sort(),['active','email','id','patientProfile']);
+  await request(path(patient.id)+'/password-reset',403,{cookie:doctor.cookie,body:{}});
+  await request(path(admin.id)+'/password-reset',404,{cookie:admin.cookie,body:{}});
+  await request(path(patient.id)+'/suspend',201,{cookie:admin.cookie,body:{}});
+  await request('/auth/me',401,{cookie:patient.cookie});
+  await request(path(patient.id)+'/reactivate',201,{cookie:admin.cookie,body:{}});
+  const revived=await login(patient.user.email);
+  await request(path(patient.id)+'/password-reset',204,{cookie:admin.cookie,body:{}});
+  const token = new URL(await takeLink(patient.user.email,'reset')).hash.slice(1);
+  const newPassword=randomUUID();
+  await request('/auth/reset/confirm',204,{body:{token,password:newPassword}});
+  await request('/auth/me',401,{cookie:revived.cookie});
+  await request('/auth/login',200,{body:{email:patient.user.email,password:newPassword}});
+  const audit=await database.auditLog.findMany({where:{actorId:admin.id,subjectId:patient.id}});
+  assert.ok(audit.some(row=>row.action==='ADMIN_DISPLAY_NAME_UPDATED'));
+  assert.ok(audit.some(row=>row.action==='ADMIN_PASSWORD_RESET_REQUESTED'));
+});
+
 test('password recovery replaces and expires links and atomically revokes sessions', async () => {
   const { takeLink } = require('./read-test-mail.cjs');
   const user = await fixture('recover', 'PATIENT');

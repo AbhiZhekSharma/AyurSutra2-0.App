@@ -2,7 +2,7 @@ import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { useState, type FormEvent } from 'react';
 import { apiFetch } from '@/lib/api';
 
-type Invitation = { token: string; expiresAt: string };
+type Invitation = { token: string; expiresAt: string; role: FormDataEntryValue | null };
 
 export default function AccountInvitationForm() {
   const copy = useWorkflowCopy();
@@ -19,7 +19,7 @@ export default function AccountInvitationForm() {
     try {
       const response = await apiFetch('/api/v1/admin/invitations', { email: form.get('email'), role: form.get('role') });
       if (!response.ok) throw new Error(response.status === 409 ? 'An invitation cannot be issued for this account.' : 'Unable to issue an invitation. Try again.');
-      setInvitation(await response.json());
+      setInvitation({ ...await response.json(), role: form.get('role') });
     } catch (error) {
       setMessage((error as Error).message);
     } finally {
@@ -49,6 +49,7 @@ export default function AccountInvitationForm() {
             <input className="block w-full rounded border p-2 font-mono" readOnly value={invitation.token} onFocus={event => event.target.select()}/>
           </label>
           <p>{copy('Share this code privately with the recipient.')} {copy('Expires')}: {new Date(invitation.expiresAt).toLocaleString(document.documentElement.lang)}.</p>
+          {invitation.role === 'ADMIN' && <a className="underline" href="/portal?invitation=admin" target="_blank" rel="noopener noreferrer">{copy('Administrator invitation page')}</a>}
           <button type="button" className="underline" onClick={() => setInvitation(null)}>{copy("Hide code")}</button>
         </div>
       )}

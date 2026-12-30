@@ -48,7 +48,7 @@ export class InvitationService {
     const tokenHash = digest(body.token);
     const now = new Date();
     const invitation = await this.db.accountInvitation.findUnique({ where: { tokenHash } });
-    if (!invitation || invitation.acceptedAt || invitation.expiresAt <= now) {
+    if (!invitation || invitation.acceptedAt || invitation.expiresAt <= now || (body.expectedRole && invitation.role !== body.expectedRole)) {
       throw new BadRequestException('Invitation unavailable');
     }
 

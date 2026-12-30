@@ -4,19 +4,33 @@ import {
   Get,
   Header,
   Post,
+  Put,
+  HttpCode,
   Body,
   Req,
   Param,
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { Transform } from 'class-transformer';
+import { IsString, Length } from 'class-validator';
 import { IncomingMessage } from 'node:http';
 import { audit } from '../audit';
 import { AuthModule, AuthService, Database } from '../auth/auth';
 import { IssueInvitationDto, uuidPattern } from '../request.dto';
 import { InvitationController, InvitationService } from './invitations';
+import { AccountLinkIssuer } from '../auth/account-links';
+import { AccountLinksModule } from '../auth/account-links.module';
+
+class AdminDisplayName {
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @IsString()
+  @Length(1, 100)
+  displayName!: string;
+}
 
 @Controller('admin')
 class AdminController {
@@ -24,6 +38,7 @@ class AdminController {
     private readonly auth: AuthService,
     private readonly db: Database,
     private readonly invitations: InvitationService,
+    private readonly links: AccountLinkIssuer,
   ) {}
 
   private async authorize(req: IncomingMessage) {
@@ -33,6 +48,7 @@ class AdminController {
   }
 
   @Get('doctors')
+  @Header('Cache-Control', 'private, no-store')
   async doctors(@Req() req: IncomingMessage) {
     await this.authorize(req);
     return this.db.user.findMany({
@@ -41,6 +57,48 @@ class AdminController {
       take: 200,
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  @Get('patients')
+  @Header('Cache-Control', 'private, no-store')
+  async patients(@Req() req: IncomingMessage) {
+    await this.authorize(req);
+    return this.db.user.findMany({
+      where: { role: 'PATIENT' }, select: { id: true, email: true, active: true, patientProfile: { select: { displayName: true } } },
+      take: 200, orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  @Put('users/:id/display-name')
+  @Header('Cache-Control', 'private, no-store')
+  async displayName(@Req() req: IncomingMessage, @Param('id') id: string, @Body() body: AdminDisplayName) {
+    const admin = await this.authorize(req);
+    if (!uuidPattern.test(id)) throw new BadRequestException('Invalid identifier');
+    const { displayName } = body;
+    await this.db.$transaction(async tx => {
+      const [actor] = await tx.$queryRaw<{id: string}[]>`SELECT id FROM "User" WHERE id = ${admin.id} AND role = 'ADMIN' AND active FOR SHARE`;
+      if (!actor) throw new ForbiddenException();
+      const account = await tx.user.findFirst({ where: { id, role: { in: ['PATIENT', 'DOCTOR'] } }, select: { role: true } });
+      if (!account) throw new NotFoundException();
+      if (account.role === 'PATIENT') {
+        await tx.patientProfile.upsert({ where: { userId: id }, create: { userId: id, displayName, timeZone: 'UTC' }, update: { displayName } });
+      } else {
+        await tx.doctorProfile.upsert({ where: { userId: id }, create: { userId: id, displayName }, update: { displayName } });
+      }
+      await audit(tx, 'ADMIN_DISPLAY_NAME_UPDATED', admin.id, id);
+    });
+    return { displayName };
+  }
+
+  @Post('users/:id/password-reset')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  async resetPassword(@Req() req: IncomingMessage, @Param('id') id: string) {
+    const admin = await this.authorize(req);
+    if (!uuidPattern.test(id)) throw new BadRequestException('Invalid identifier');
+    const user = await this.db.user.findFirst({ where: { id, active: true, role: { in: ['PATIENT','DOCTOR'] } }, select: { email: true } });
+    if (!user) throw new NotFoundException();
+    await this.links.issue('reset', req, user.email, { id: admin.id, targetId: id });
   }
 
   @Get('audit')
@@ -112,5 +170,5 @@ class AdminController {
   }
 }
 
-@Module({ imports: [AuthModule], controllers: [AdminController, InvitationController], providers: [InvitationService] })
+@Module({ imports: [AuthModule, AccountLinksModule], controllers: [AdminController, InvitationController], providers: [InvitationService] })
 export class AdminModule {}

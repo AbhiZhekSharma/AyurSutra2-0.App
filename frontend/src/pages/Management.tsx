@@ -4,7 +4,7 @@ import { apiFetch } from '@/lib/api';
 async function request(path:string,body?:unknown,method:'POST'|'PUT'|'DELETE'='POST'){const response=await apiFetch(`/api/v1/${path}`,body,method);if(response.status===409)throw new Error('This entry changed or has an appointment. Refresh and try again.');if(!response.ok)throw new Error(`Request failed (${response.status})`);return response.status===204?undefined:response.json();}
 type AvailabilityWindow = { id: string; startsAt: string; endsAt: string; timeZone: string; roomId: string | null; resourceId: string | null };
 type Options = { rooms: {id: string; name: string}[]; resources: {id: string; name: string}[] };
-type Doctor={id:string;email:string;active:boolean;verifiedAt:string|null};
+type ManagedAccount={id:string;email:string;active:boolean;verifiedAt?:string|null;doctorProfile?:{displayName:string}|null;patientProfile?:{displayName:string}|null};
 
 function localInput(value?: string) {
   if (!value) return '';
@@ -107,17 +107,28 @@ export function Availability() {
   );
 }
 export function AdminDoctors() {
+  return <AdminAccountDirectory role="doctor"/>;
+}
+
+export function AdminPatients() {
+  return <AdminAccountDirectory role="patient"/>;
+}
+
+function AdminAccountDirectory({role}: {role:'doctor'|'patient'}) {
   const copy = useWorkflowCopy();
-  const [rows, setRows] = useState<Doctor[]>();
+  const [rows, setRows] = useState<ManagedAccount[]>();
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(8);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const doctorDirectory = role === 'doctor';
 
-  const refresh = useCallback(async () => { setRows(await request('admin/doctors')); }, []);
-  useEffect(() => { refresh().catch((error: Error) => setMessage(error.message)); }, [refresh]);
+  const refresh = useCallback(async () => { setRows(await request('admin/' + (role === 'doctor' ? 'doctors' : 'patients'))); }, [role]);
+  useEffect(() => { refresh().catch((error: Error) => { setFailed(true); setMessage(error.message); }); }, [refresh]);
 
-  async function verify(doctor: Doctor) {
+  async function verify(doctor: ManagedAccount) {
     if (!window.confirm(copy('Have you independently verified this doctor’s credentials?'))) return;
     setBusy(true);
     setMessage('');
@@ -125,6 +136,7 @@ export function AdminDoctors() {
       await request(`admin/doctors/${doctor.id}/verify`, {});
       await refresh();
     } catch (error) {
+      setFailed(true);
       setMessage((error as Error).message);
     } finally {
       setBusy(false);
@@ -132,33 +144,70 @@ export function AdminDoctors() {
   }
 
   const matches = rows?.filter((doctor) => doctor.email.toLowerCase().includes(query.trim().toLowerCase()));
-  async function changeAccount(doctor: Doctor) {
-    if (!window.confirm(copy(doctor.active ? 'Suspend this practitioner account and revoke its sessions?' : 'Reactivate this practitioner account?'))) return;
+  async function changeAccount(doctor: ManagedAccount) {
+    if (!window.confirm(copy(doctor.active ? 'Suspend this account and revoke its sessions?' : 'Reactivate this account?'))) return;
     setBusy(true);
     setMessage('');
     try {
       await request(`admin/users/${doctor.id}/${doctor.active ? 'suspend' : 'reactivate'}`, {});
       await refresh();
-    } catch (error) { setMessage((error as Error).message); }
+    } catch (error) { setFailed(true); setMessage((error as Error).message); }
     finally { setBusy(false); }
   }
-  return <section className="space-y-3" aria-labelledby="doctor-verification-heading">
-    <h2 id="doctor-verification-heading" className="font-semibold">{copy('Doctor verification')}</h2>
-    <p className="text-sm">{copy('Verify professional credentials independently before approving.')}</p>
-    <label className="block">{copy('Filter loaded doctors by email')}
+  async function saveName(event: FormEvent<HTMLFormElement>, account: ManagedAccount) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setMessage('');
+    try {
+      await request(`admin/users/${account.id}/display-name`, {displayName: form.get('displayName')}, 'PUT');
+      setEditing(undefined);
+      await refresh();
+      setFailed(false);
+      setMessage('Display name saved.');
+    } catch (error) { setFailed(true); setMessage((error as Error).message); }
+    finally { setBusy(false); }
+  }
+  async function resetPassword(account: ManagedAccount) {
+    if (!window.confirm(copy('Request a password reset for this account by email?'))) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await apiFetch(`/api/v1/admin/users/${account.id}/password-reset`, {});
+      if (result.status === 503) throw new Error('Password reset email is unavailable.');
+      if (!result.ok) throw new Error(`Request failed (${result.status})`);
+      setFailed(false);
+      setMessage('Password reset requested.');
+    } catch (error) { setFailed(true); setMessage((error as Error).message); }
+    finally { setBusy(false); }
+  }
+  return <section className="space-y-3" aria-labelledby={role + '-directory-heading'}>
+    <h2 id={role + '-directory-heading'} className="font-semibold">{copy(doctorDirectory ? 'Doctor verification' : 'Patient accounts')}</h2>
+    {doctorDirectory && <p className="text-sm">{copy('Verify professional credentials independently before approving.')}</p>}
+    <label className="block">{copy(doctorDirectory ? 'Filter loaded doctors by email' : 'Filter loaded patients by email')}
       <input type="search" className="block w-full rounded-lg border p-2" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(8); }}/>
     </label>
-    {!matches && !message && <p role="status">{copy('Loading doctors…')}</p>}
-    {matches?.length === 0 && <p>{copy('No matching doctors.')}</p>}
+    {!matches && !message && <p role="status">{copy(doctorDirectory ? 'Loading doctors…' : 'Loading patients…')}</p>}
+    {matches?.length === 0 && <p>{copy(doctorDirectory ? 'No matching doctors.' : 'No matching patients.')}</p>}
     <div className="grid gap-2 sm:grid-cols-2">
       {matches?.slice(0, limit).map((doctor) => <article key={doctor.id} className="min-w-0 space-y-1 rounded-lg border p-3">
         <p className="break-words text-sm font-medium">{doctor.email}</p>
-        <p className="text-sm">{copy(!doctor.active ? 'Suspended' : doctor.verifiedAt ? 'Verified' : 'Not verified')}</p>
-        {doctor.active && !doctor.verifiedAt && <button type="button" className="rounded border px-2 py-1" disabled={busy} onClick={() => void verify(doctor)}>{copy('Verify doctor')}</button>}
-        <button type="button" className="rounded border px-2 py-1" disabled={busy} onClick={() => void changeAccount(doctor)}>{copy(doctor.active ? 'Suspend account' : 'Reactivate account')}</button>
+        {(doctor.doctorProfile?.displayName || doctor.patientProfile?.displayName) && <p className="break-words">{doctor.doctorProfile?.displayName ?? doctor.patientProfile?.displayName}</p>}
+        <p className="text-sm">{copy(!doctor.active ? 'Suspended' : !doctorDirectory ? 'Active' : doctor.verifiedAt ? 'Verified' : 'Not verified')}</p>
+        <div className="flex flex-wrap gap-2">
+          {doctorDirectory && doctor.active && !doctor.verifiedAt && <button type="button" className="rounded border px-2 py-1" disabled={busy} onClick={() => void verify(doctor)}>{copy('Verify doctor')}</button>}
+          <button type="button" className="rounded border px-2 py-1" disabled={busy} onClick={() => void changeAccount(doctor)}>{copy(doctor.active ? 'Suspend account' : 'Reactivate account')}</button>
+          <button type="button" className="rounded border px-2 py-1" disabled={busy} onClick={() => setEditing(doctor.id)}>{copy('Edit display name')}</button>
+          {doctor.active && <button type="button" className="rounded border px-2 py-1" disabled={busy} onClick={() => void resetPassword(doctor)}>{copy('Request password reset')}</button>}
+        </div>
+        {editing === doctor.id && <form className="space-y-2" onSubmit={event => void saveName(event, doctor)}>
+          <label className="block">{copy('Display name')}<input name="displayName" className="block w-full rounded border p-2" maxLength={100} required defaultValue={doctor.doctorProfile?.displayName ?? doctor.patientProfile?.displayName}/></label>
+          <button disabled={busy} className="rounded border px-2 py-1">{copy('Save display name')}</button>
+          <button type="button" disabled={busy} className="underline" onClick={() => setEditing(undefined)}>{copy('Cancel')}</button>
+        </form>}
       </article>)}
     </div>
-    {matches && matches.length > limit && <button type="button" className="underline" onClick={() => setLimit(limit + 8)}>{copy('Show more doctors')}</button>}
-    {message && <p role="alert">{copy(message)}</p>}
+    {matches && matches.length > limit && <button type="button" className="underline" onClick={() => setLimit(limit + 8)}>{copy(doctorDirectory ? 'Show more doctors' : 'Show more patients')}</button>}
+    {message && <p role={failed ? 'alert' : 'status'}>{copy(message)}</p>}
   </section>;
 }

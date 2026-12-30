@@ -1,4 +1,4 @@
-import { Availability, AdminDoctors } from "./Management";
+import { Availability, AdminDoctors, AdminPatients } from "./Management";
 import Appointments from "./Appointments";
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import { apiFetch, apiSessionEvent, connectionMessage } from '@/lib/api';
@@ -53,13 +53,13 @@ export default function Portal() {
   const [loading, setLoading] = useState(true);
   const [sessionRetry, setSessionRetry] = useState(0);
   const [sessionUnavailable, setSessionUnavailable] = useState(false);
-  const [mode, setMode] = useState<FormMode>('login');
+  const [mode, setMode] = useState<FormMode>(() => new URLSearchParams(window.location.search).get('invitation') === 'admin' ? 'invite' : 'login');
   const [email, setEmail] = useState('');
   const [invitationCode, setInvitationCode] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [roleIntent, setRoleIntent] = useState<User['role']>('PATIENT');
+  const [roleIntent, setRoleIntent] = useState<User['role']>(() => new URLSearchParams(window.location.search).get('invitation') === 'admin' ? 'ADMIN' : 'PATIENT');
   const [visiblePassword, setVisiblePassword] = useState(false);
   const [activeSection, setActiveSection] = useState('portal-overview');
   const [chatOpen, setChatOpen] = useState(false);
@@ -162,13 +162,13 @@ export default function Portal() {
     setFailed(false);
     try {
       if (mode === 'invite') {
-        const account: User = await api('invitations/accept', {token: invitationCode.trim(), password});
+        const account: User = await api('invitations/accept', {token: invitationCode.trim(), password, expectedRole: roleIntent});
         setEmail(account.email);
         setInvitationCode('');
         setMode('login');
         setMessage('Invitation accepted. Sign in with your new password.');
       } else {
-        acceptAccount(await api('login', {email, password}));
+        acceptAccount(await api('login', {email, password, expectedRole: roleIntent}));
       }
       setPassword('');
       setSessionUnavailable(false);
@@ -219,6 +219,7 @@ export default function Portal() {
           ] as const).map(([target, Icon, label]) => <a key={target} href={'#'+target} aria-current={(target === 'portal-journey' ? activeSection !== 'portal-records' && ['portal-journey','portal-appointments'].includes(patientView) : activeSection === target || (target === 'portal-account' && patientView === target)) ? 'location' : undefined} onClick={() => showSection(target)}><Icon aria-hidden="true"/><span>{label}</span></a>) : ([
             ['portal-overview', LayoutDashboard, hindi ? 'सारांश' : 'Overview'],
             ['portal-appointments', user.role === 'ADMIN' ? ShieldCheck : CalendarDays, user.role === 'ADMIN' ? (hindi ? 'चिकित्सक सत्यापन' : 'Practitioners') : (hindi ? 'अपॉइंटमेंट' : 'Appointments')],
+            ...(user.role === 'ADMIN' ? [['portal-patients', UserRound, hindi ? 'रोगी खाते' : 'Patients'] as const] : []),
             ['portal-journey', user.role === 'ADMIN' ? Settings2 : Sprout, user.role === 'ADMIN' ? (hindi ? 'क्लिनिक और उपचार' : 'Clinic management') : (hindi ? 'उपचार यात्रा' : 'Treatment journey')],
             ['portal-notices', Bell, hindi ? 'सूचनाएँ' : 'Notifications'],
             ['portal-ayurai', Sprout, hindi ? 'आयुरएआई' : 'AyurAI'],
@@ -267,7 +268,7 @@ export default function Portal() {
             </section>}
             <div id="portal-notices" tabIndex={-1} hidden={hide('portal-notices')}><NotificationInbox key={user.id}/>{patient && <div id="portal-care-reminders" tabIndex={-1}><CareReminders key={'care-'+user.id}/></div>}{user.role==='ADMIN' && <ReminderHealth/>}</div>
             <div id="portal-workspace" tabIndex={-1} className="space-y-5">
-            {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div id="portal-invitations" tabIndex={-1} className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div id="portal-audit" tabIndex={-1} className="workspace-section"><AuditPanel/></div></> : (
+            {user.role === 'ADMIN' ? <><div id="portal-appointments" tabIndex={-1} className="workspace-section"><AdminDoctors/></div><div id="portal-patients" tabIndex={-1} className="workspace-section"><AdminPatients/></div><div id="portal-invitations" tabIndex={-1} className="workspace-section"><AccountInvitationForm/></div><div id="portal-journey" tabIndex={-1} className="workspace-section"><CatalogManager/></div><div id="portal-audit" tabIndex={-1} className="workspace-section"><AuditPanel/></div></> : (
               <>
                 <div id="portal-profile" tabIndex={-1} className="workspace-section" hidden={hide('portal-account')}><ProfileEditor key={user.id} role={user.role} onDisplayName={updateWelcome}/></div>
                 {user.role === 'DOCTOR' && !user.verifiedAt ? <p>{copy('Appointment and availability tools unlock after an admin verifies your credentials.')}</p> : (
@@ -321,7 +322,7 @@ export default function Portal() {
             <h2 className="text-xl font-semibold">{hindi ? hindiFormTitle[mode] : formTitle[mode]}</h2>
             <p className="wellness-intro">{hindi ? 'अपनी देखभाल और उपचार यात्रा से जुड़ें।' : 'Your appointments, treatment journey, and care team. Together in one place.'}</p>
             <div className="wellness-role-guide" aria-label={hindi ? 'एक साझा सुरक्षित साइन इन' : 'One secure sign-in for every role'}>
-              {([['PATIENT', UserRound, hindi ? 'रोगी' : 'Patient'], ['DOCTOR', Stethoscope, hindi ? 'चिकित्सक' : 'Doctor'], ['ADMIN', ShieldCheck, hindi ? 'व्यवस्थापक' : 'Admin']] as const).map(([role, Icon, label]) => <button key={role} type="button" aria-pressed={roleIntent === role} onClick={() => setRoleIntent(role)}><Icon aria-hidden="true"/>{label}</button>)}
+              {([['PATIENT', UserRound, hindi ? 'रोगी' : 'Patient'], ['DOCTOR', Stethoscope, hindi ? 'चिकित्सक' : 'Doctor'], ['ADMIN', ShieldCheck, hindi ? 'व्यवस्थापक' : 'Admin']] as const).map(([role, Icon, label]) => <button key={role} type="button" disabled={busy} aria-pressed={roleIntent === role} onClick={() => { if (role !== roleIntent) { setRoleIntent(role); changeMode('login'); } }}><Icon aria-hidden="true"/>{label}</button>)}
             </div>
             <p className="auth-role-note">{roleIntent === 'PATIENT' ? (hindi ? 'अपनी अपॉइंटमेंट और उपचार यात्रा से जुड़ें।' : 'Access your appointments and personal care journey.') : roleIntent === 'DOCTOR' ? (hindi ? 'अपने चिकित्सक खाते से साइन इन करें। नए खातों के लिए आमंत्रण आवश्यक है।' : 'Use your practitioner account. New practitioners join by invitation.') : (hindi ? 'अपने अधिकृत व्यवस्थापक खाते से साइन इन करें।' : 'Sign in with your authorized clinic administrator account.')}</p>
             {mode === 'invite' ? (
@@ -339,10 +340,10 @@ export default function Portal() {
             <button disabled={busy} className="bg-emerald-700 text-white rounded p-3 w-full">{busy ? (hindi ? 'कृपया प्रतीक्षा करें…' : 'Please wait…') : hindi ? hindiFormTitle[mode] : formTitle[mode]}</button>
             {mode === 'login' ? (
               <div className="flex flex-wrap gap-4">
-                <a href="/account/verify" className="underline">{hindi ? 'सत्यापन लिंक प्राप्त करें' : 'Get a verification link'}</a>
+                {roleIntent === 'PATIENT' && <a href="/account/verify" className="underline">{hindi ? 'सत्यापन लिंक प्राप्त करें' : 'Get a verification link'}</a>}
                 <a href="/account/reset" className="underline">{hindi ? 'पासवर्ड भूल गए?' : 'Forgot password?'}</a>
-                <button disabled={busy} type="button" className="underline" onClick={() => changeMode('register')}>{hindi ? 'रोगी खाता बनाएँ' : 'Create patient account'}</button>
-                <button disabled={busy} type="button" className="underline" onClick={() => changeMode('invite')}>{hindi ? 'मेरे पास आमंत्रण है' : 'I have an invitation'}</button>
+                {roleIntent === 'PATIENT' && <button disabled={busy} type="button" className="underline" onClick={() => changeMode('register')}>{hindi ? 'रोगी खाता बनाएँ' : 'Create patient account'}</button>}
+                {roleIntent === 'DOCTOR' && <button disabled={busy} type="button" className="underline" onClick={() => changeMode('invite')}>{hindi ? 'चिकित्सक आमंत्रण स्वीकार करें' : 'Accept doctor invitation'}</button>}
               </div>
             ) : (
               <button disabled={busy} type="button" className="underline" onClick={() => changeMode('login')}>{hindi ? 'साइन इन पर लौटें' : 'Back to sign in'}</button>

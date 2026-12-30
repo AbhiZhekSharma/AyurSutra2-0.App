@@ -65,6 +65,7 @@ async function action(page, button, path, status = 201) {
 
 async function login(page, email, role, signInPassword = password) {
   await page.goto(`${origin}/portal`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: role, exact: true }).click();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(signInPassword);
   await action(page, page.getByRole('button', { name: 'Sign in', exact: true }), '/auth/login', 200);
@@ -244,6 +245,52 @@ async function runPatientAcceptance(browser, db) {
       await page.context().close();
     }
   }
+}
+
+async function runAccountAcceptance(browser, db) {
+  const passwordHash = await hashPassword(password);
+  const patient = await db.user.create({data:{email:`account-patient-${runId}@example.test`,role:'PATIENT',passwordHash,patientProfile:{create:{displayName:'Synthetic Account Patient',timeZone:'UTC'}}}});
+  const admin = await db.user.create({data:{email:`account-admin-${runId}@example.test`,role:'ADMIN',passwordHash}});
+  const doctor = await db.user.create({data:{email:`account-doctor-${runId}@example.test`,role:'DOCTOR',passwordHash}});
+  const context=await browser.newContext({viewport:{width:390,height:900}});
+  try {
+    const page=await context.newPage();
+    observe(page,'Role sign-in');
+    await page.goto(origin+'/portal');
+    const create=page.getByRole('button',{name:'Create patient account',exact:true});
+    const invite=page.getByRole('button',{name:'Accept doctor invitation',exact:true});
+    const forgot=page.getByRole('link',{name:'Forgot password?',exact:true});
+    const verify=page.getByRole('link',{name:'Get a verification link',exact:true});
+    await create.waitFor();
+    await verify.waitFor();
+    await page.getByRole('button',{name:'Doctor',exact:true}).click();
+    await invite.waitFor();
+    assert.equal(await create.count(),0);
+    assert.equal(await verify.count(),0);
+    await forgot.waitFor();
+    await page.getByRole('button',{name:'Admin',exact:true}).click();
+    assert.equal(await create.count(),0);
+    assert.equal(await invite.count(),0);
+    await forgot.waitFor();
+    await login(page,admin.email,'Admin');
+    await page.getByRole('navigation',{name:'Portal navigation'}).getByRole('link',{name:'Patients',exact:true}).click();
+    const card=page.locator('article').filter({hasText:patient.email});
+    await card.getByRole('button',{name:'Edit display name'}).click();
+    await card.getByLabel('Display name').fill('Synthetic Edited Patient');
+    await card.getByRole('button',{name:'Save display name'}).click();
+    await card.getByText('Synthetic Edited Patient',{exact:true}).waitFor();
+    page.on('dialog',dialog=>dialog.accept());
+    await action(page,card.getByRole('button',{name:'Request password reset'}),'/password-reset',204);
+    await page.getByText('Password reset requested.',{exact:true}).waitFor();
+    await action(page,card.getByRole('button',{name:'Suspend account'}),'/suspend');
+    await action(page,card.getByRole('button',{name:'Reactivate account'}),'/reactivate');
+    const clinicianContext=await browser.newContext();
+    try {
+      const clinician=await clinicianContext.newPage();
+      await login(clinician,doctor.email,'Doctor');
+      await clinician.getByText('Appointment and availability tools unlock after an admin verifies your credentials.',{exact:true}).waitFor();
+    } finally { await clinicianContext.close(); }
+  } finally { await context.close(); }
 }
 
 async function runEmergencyAcceptance(browser, db) {
@@ -463,6 +510,8 @@ try {
     await runLearningAcceptance(browser, db);
   } else if (process.env.PATIENT_UX_CAPTURE === 'sos') {
     await runEmergencyAcceptance(browser, db);
+  } else if (process.env.PATIENT_UX_CAPTURE === 'accounts') {
+    await runAccountAcceptance(browser, db);
   } else {
     await runPortalRegression(db);
   }
