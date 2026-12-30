@@ -25,4 +25,8 @@ function takeCode(email) {
   return takeMessage(email, lines => lines.includes('Subject: Your AyurSutra email verification code') &&
     lines.find(line => /^\d{8}$/.test(line)));
 }
-module.exports = { takeLink, takeCode };
+function takeDoctorInvitation(email) {
+  return takeMessage(email, lines => lines.includes('Subject: Your AyurSutra doctor invitation') &&
+    lines.includes(process.env.APP_ORIGIN + '/portal') && lines.find(line => /^[a-f0-9]{64}$/.test(line)));
+}
+module.exports = { takeLink, takeCode, takeDoctorInvitation };

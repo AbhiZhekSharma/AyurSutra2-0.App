@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { Equals, IsIn, IsISO8601, IsOptional, IsString, IsTimeZone, Length, Matches, MaxLength } from 'class-validator';
+import { Equals, IsBoolean, IsIn, IsISO8601, IsOptional, IsString, IsTimeZone, Length, Matches, MaxLength } from 'class-validator';
 
 export const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +44,10 @@ export class PatientRegistrationDto extends CredentialsDto {
 export class IssueInvitationDto extends EmailDto {
   @IsIn(['DOCTOR', 'ADMIN'])
   role!: 'DOCTOR' | 'ADMIN';
+
+  @IsOptional()
+  @IsBoolean()
+  sendEmail?: boolean;
 }
 
 export class LinkTokenDto {

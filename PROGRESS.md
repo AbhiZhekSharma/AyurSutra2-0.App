@@ -204,3 +204,7 @@ Completed the patient learning library and the separate draft and clinical revie
 ## Interview staging freeze
 
 AyurGyan is deployed with eight unpublished drafts. The existing SOS dialog now persists patient-owned contacts and offers explicit location sharing or copying via the device. Synthetic PostgreSQL and focused Chrome checks passed. Clinical publication still requires a designated reviewer.
+
+## Transactional account mail
+
+Verification links and codes and password reset reuse the existing local inbox and Resend adapter. Admins can now opt to email a doctor invitation through the configured transport. Private code sharing remains available, and doctor clinical access still requires approval. The Render and DNS setup is documented. Live credentials and production configuration were left untouched.

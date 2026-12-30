@@ -1093,6 +1093,34 @@ test('only admins issue one-time, expiring elevated-account invitations', async 
   await accept(revoked.data.token, 400);
 });
 
+test('doctor invitation email is opt-in, preserves approval, and falls back to the same code', async ({ mock }) => {
+  const { takeDoctorInvitation } = require('./read-test-mail.cjs');
+  const { AccountMail } = require('../dist/auth/account-mail');
+  const admin = await fixture('doctor-mail-admin', 'ADMIN');
+  const patient = await fixture('doctor-mail-patient', 'PATIENT');
+  const body = { email: testEmail('invited-by-email'), role: 'DOCTOR', sendEmail: true };
+  const issue = (status, invitation, cookie = admin.cookie) =>
+    request('/admin/invitations', status, { cookie, body: invitation });
+  await issue(403, body, patient.cookie);
+  await issue(400, { ...body, role: 'ADMIN' });
+  await issue(400, { ...body, sendEmail: 'true' });
+  const invitation = (await issue(201, body)).data;
+  assert.equal(invitation.emailStatus, 'accepted');
+  const token = await takeDoctorInvitation(body.email);
+  assert.ok(token === invitation.token);
+  const accept = (status, token) => request('/auth/invitations/accept', status, { body: { token, password, expectedRole: 'DOCTOR' } });
+  const doctor = (await accept(201, token)).data;
+  assert.equal(doctor.role, 'DOCTOR');
+  assert.equal(doctor.verifiedAt, null);
+  await accept(400, token);
+  const mail = mock.method(app.get(AccountMail), 'sendDoctorInvitation', async () => false);
+  const fallback = (await issue(201, { ...body, email: testEmail('private-fallback') })).data;
+  assert.equal(fallback.emailStatus, 'unavailable');
+  await accept(201, fallback.token);
+  await issue(201, { ...body, email: testEmail('manual-invitation'), sendEmail: false });
+  assert.equal(mail.mock.callCount(), 1);
+});
+
 test('suspension revokes sessions and account actions leave append-only audit events', async () => {
   const admin = await fixture('audit-admin', 'ADMIN');
   const doctor = await fixture('audit-doctor', 'DOCTOR');

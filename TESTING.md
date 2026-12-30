@@ -213,3 +213,7 @@ From `frontend`, run `$env:PATIENT_UX_CAPTURE = 'ayurgyan'; npm.cmd run test:e2e
 ## Interview staging SOS checks
 
 Prisma validation, backend build, two targeted PostgreSQL cases, frontend type check, lint and build passed. The focused Chrome run used PATIENT_UX_CAPTURE=sos and the existing isolated test database. It verified all patient screen entry points, dialog focus, contact persistence, 112 link, denial and timeout, geolocation and sharing consent, share failure and clipboard fallback, plus the automated accessibility check. Browser diagnostics were empty. No emergency number was called.
+
+## Transactional account email
+
+Seven targeted tests passed against the isolated PostgreSQL database, covering reset and verification links, signed-in verification codes, role restrictions, invitation redemption and manual fallback, and the Resend request contract with a simulated endpoint. Backend build, frontend type check, lint and build passed. Installed Chrome with `PATIENT_UX_CAPTURE=accounts` passed the doctor invitation flow from the Admin form through the local inbox, redemption and the doctor approval gate. Live provider delivery was not exercised.

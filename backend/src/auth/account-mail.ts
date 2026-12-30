@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, ServiceUnavailableException } from
 import { deliverLink, prepareInbox } from './local-inbox';
 
 export type LinkPurpose = 'reset' | 'verify' | 'verify-code';
+type MailPurpose = LinkPurpose | 'doctor-invite';
 type MailConfig = { mode: 'disabled' } | { mode: 'inbox' } | { mode: 'resend'; key: string; sender: string };
 
 export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig {
@@ -17,7 +18,13 @@ export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig {
   return { mode, key, sender };
 }
 
-export function accountMessage(purpose: LinkPurpose, link: string) {
+export function accountMessage(purpose: MailPurpose, link: string) {
+  if (purpose === 'doctor-invite') return {
+    subject: 'Your AyurSutra doctor invitation',
+    text: ['Open the portal and select Doctor, then Accept doctor invitation. Enter the code below within 24 hours.',
+      'पोर्टल में चिकित्सक चुनें, फिर चिकित्सक आमंत्रण स्वीकार करें और 24 घंटे के भीतर नीचे दिया गया कोड दर्ज करें।',
+      '', link, '', 'Clinical access requires administrator approval.'].join('\r\n'),
+  };
   if (purpose === 'verify-code') return {
     subject: 'Your AyurSutra email verification code',
     text: "Enter this code within 10 minutes. इसे 10 मिनट के भीतर दर्ज करें।\r\n\r\n" + link,
@@ -28,7 +35,7 @@ export function accountMessage(purpose: LinkPurpose, link: string) {
 }
 
 export async function sendAccountEmail(config: Extract<MailConfig, { mode: 'resend' }>, email: string,
-  purpose: LinkPurpose, link: string, send = fetch) {
+  purpose: MailPurpose, link: string, send = fetch) {
   const response = await send('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + config.key, 'Content-Type': 'application/json' },
@@ -47,6 +54,29 @@ export class AccountMail implements OnModuleDestroy {
   private queue = Promise.resolve();
   private pending = 0;
   private stopping = false;
+  private invitationSends = new Set<Promise<unknown>>();
+
+  async sendDoctorInvitation(origin: string, email: string, token: string): Promise<boolean> {
+    const config = this.config;
+    if (config.mode === 'disabled' || this.stopping || this.pending + this.invitationSends.size >= 8) return false;
+    const details = origin + '/portal\r\n\r\n' + token;
+    const send = config.mode === 'inbox'
+      ? prepareInbox().then(() => {
+        const { subject, text } = accountMessage('doctor-invite', details);
+        return deliverLink(email, subject, text);
+      })
+      : sendAccountEmail(config, email, 'doctor-invite', details);
+    this.invitationSends.add(send);
+    try {
+      await send;
+      return true;
+    } catch {
+      this.logger.warn({ event: 'account_mail_failed', purpose: 'doctor-invite' });
+      return false;
+    } finally {
+      this.invitationSends.delete(send);
+    }
+  }
 
   async accept(origin: string, purpose: LinkPurpose, email: string, issue: () => Promise<string | undefined>) {
     const config = this.config;
@@ -60,7 +90,7 @@ export class AccountMail implements OnModuleDestroy {
       }
       return;
     }
-    if (this.pending >= 8) throw new ServiceUnavailableException('Email delivery temporarily busy');
+    if (this.pending + this.invitationSends.size >= 8) throw new ServiceUnavailableException('Email delivery temporarily busy');
 
     // Apply the same public response before looking up the address or contacting the provider.
     this.pending++;
@@ -74,7 +104,7 @@ export class AccountMail implements OnModuleDestroy {
 
   async onModuleDestroy() {
     this.stopping = true;
-    await this.queue;
+    await Promise.allSettled([this.queue, ...this.invitationSends]);
   }
 
   private link(origin: string, purpose: LinkPurpose, token: string) {

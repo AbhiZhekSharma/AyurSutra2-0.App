@@ -24,6 +24,8 @@ import { IssueInvitationDto, uuidPattern } from '../request.dto';
 import { InvitationController, InvitationService } from './invitations';
 import { AccountLinkIssuer } from '../auth/account-links';
 import { AccountLinksModule } from '../auth/account-links.module';
+import { AccountMail } from '../auth/account-mail';
+import { loadConfig } from '../config';
 
 class AdminDisplayName {
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
@@ -39,6 +41,7 @@ class AdminController {
     private readonly db: Database,
     private readonly invitations: InvitationService,
     private readonly links: AccountLinkIssuer,
+    private readonly mail: AccountMail,
   ) {}
 
   private async authorize(req: IncomingMessage) {
@@ -112,7 +115,11 @@ class AdminController {
   @Header('Cache-Control', 'no-store')
   async invite(@Req() req: IncomingMessage, @Body() body: IssueInvitationDto) {
     const admin = await this.authorize(req);
-    return this.invitations.issue(admin.id, body);
+    if (body.sendEmail && body.role !== 'DOCTOR') throw new BadRequestException();
+    const invitation = await this.invitations.issue(admin.id, body);
+    if (!body.sendEmail) return invitation;
+    const accepted = await this.mail.sendDoctorInvitation(loadConfig().origin, body.email.toLowerCase(), invitation.token);
+    return { ...invitation, emailStatus: accepted ? 'accepted' : 'unavailable' };
   }
 
   @Post('doctors/:id/verify')

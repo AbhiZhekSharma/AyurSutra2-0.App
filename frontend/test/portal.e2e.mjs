@@ -251,7 +251,7 @@ async function runAccountAcceptance(browser, db) {
   const passwordHash = await hashPassword(password);
   const patient = await db.user.create({data:{email:`account-patient-${runId}@example.test`,role:'PATIENT',passwordHash,patientProfile:{create:{displayName:'Synthetic Account Patient',timeZone:'UTC'}}}});
   const admin = await db.user.create({data:{email:`account-admin-${runId}@example.test`,role:'ADMIN',passwordHash}});
-  const doctor = await db.user.create({data:{email:`account-doctor-${runId}@example.test`,role:'DOCTOR',passwordHash}});
+  const doctorEmail = `account-doctor-${runId}@example.test`;
   const context=await browser.newContext({viewport:{width:390,height:900}});
   try {
     const page=await context.newPage();
@@ -284,10 +284,25 @@ async function runAccountAcceptance(browser, db) {
     await page.getByText('Password reset requested.',{exact:true}).waitFor();
     await action(page,card.getByRole('button',{name:'Suspend account'}),'/suspend');
     await action(page,card.getByRole('button',{name:'Reactivate account'}),'/reactivate');
+    const invitations = page.locator('#portal-invitations');
+    await invitations.getByLabel('Role').selectOption('ADMIN');
+    assert.equal(await invitations.getByLabel('Email the doctor invitation').count(), 0);
+    await invitations.getByLabel('Role').selectOption('DOCTOR');
+    await invitations.getByLabel('Recipient email').fill(doctorEmail);
+    await invitations.getByLabel('Email the doctor invitation').check();
+    await action(page, invitations.getByRole('button', { name: 'Create invitation' }), '/admin/invitations');
+    await invitations.getByText('The email service accepted the invitation.').waitFor();
+    const token = await mailbox.takeDoctorInvitation(doctorEmail);
     const clinicianContext=await browser.newContext();
     try {
       const clinician=await clinicianContext.newPage();
-      await login(clinician,doctor.email,'Doctor');
+      await clinician.goto(origin+'/portal');
+      await clinician.getByRole('button',{name:'Doctor',exact:true}).click();
+      await clinician.getByRole('button',{name:'Accept doctor invitation',exact:true}).click();
+      await clinician.getByLabel('Invitation code').fill(token);
+      await clinician.getByLabel('Password',{exact:true}).fill(password);
+      await action(clinician,clinician.getByRole('button',{name:'Accept invitation',exact:true}),'/auth/invitations/accept');
+      await login(clinician,doctorEmail,'Doctor');
       await clinician.getByText('Appointment and availability tools unlock after an admin verifies your credentials.',{exact:true}).waitFor();
     } finally { await clinicianContext.close(); }
   } finally { await context.close(); }
