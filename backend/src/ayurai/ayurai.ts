@@ -1,5 +1,5 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Header, HttpCode, Module, Post, Req } from '@nestjs/common';
-import { IsIn, IsOptional, IsString, Length } from 'class-validator';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, HttpCode, Module, Post, Req } from '@nestjs/common';
+import { IsIn, IsOptional, IsString, Length, isUUID } from 'class-validator';
 import { IncomingMessage } from 'node:http';
 import { AuthModule, AuthService, Database } from '../auth/auth';
 import { classify, education, educationSource, localTopic, topics, type Topic } from './topics';
@@ -15,12 +15,31 @@ type Entry = {source:string; text:string};
 @Controller('ayurai')
 class Assistant {
   constructor(private readonly auth:AuthService, private readonly db:Database, private readonly hostedChat:OpenAiConversation){}
+
+  private accessFor(user: { role: string; id: string; email: string }) {
+    const recordOnly = process.env.AYURAI_MODE === 'staging-demo' || process.env.NODE_ENV === 'production';
+    const enrolled = (process.env.AYURAI_SYNTHETIC_PATIENT_IDS ?? '').split(',')
+      .map(id => id.trim().toLowerCase()).filter(id => isUUID(id, '4'));
+    const allowed = user.role === 'PATIENT' && (!recordOnly ||
+      (process.env.AYURAI_MODE === 'staging-demo' && syntheticPatient(user) && enrolled.includes(user.id)));
+    return { allowed, recordOnly };
+  }
+
+  @Get('access')
+  @Header('Cache-Control','private, no-store')
+  async access(@Req() req: IncomingMessage) {
+    const user = await this.auth.current(req);
+    if (user.role !== 'PATIENT') throw new ForbiddenException();
+    return this.accessFor(user);
+  }
+
   @Post('ask')
   @HttpCode(200)
   @Header('Cache-Control','private, no-store')
   async ask(@Req() req:IncomingMessage,@Body() input:Question) {
     const user=await this.auth.current(req);
-    if(user.role!=='PATIENT')throw new ForbiddenException();
+    const { allowed, recordOnly } = this.accessFor(user);
+    if (!allowed) throw new ForbiddenException();
     const question=input.question.trim();
     if(!question)throw new BadRequestException();
     let language=chatLanguage(question,input.language);
@@ -36,7 +55,7 @@ class Assistant {
       return {message:t('Your clinician can assess that question. You can ask me to show your saved care instructions.','इस प्रश्न के लिए अपने चिकित्सक से सलाह लें। आप अपने सहेजे गए देखभाल निर्देश देख सकते हैं।'),entries:[]};
     };
     if(/diagnos|cure|should I|double.*dose|kya.*(lena|leni|ilaaj)|निदान|इलाज|खुराक बढ़ा/i.test(question))return clinical();
-    const hosted = await this.hostedChat.respond(user, question, language, input.previousTopic);
+    const hosted = recordOnly ? { status: 'skipped' as const } : await this.hostedChat.respond(user, question, language, input.previousTopic);
     const reply = (message: string) => {
       const followUps = {
         concise: '',
@@ -46,11 +65,11 @@ class Assistant {
       };
       const followUp = hosted.status === 'ready' ? followUps[hosted.reply] : '';
       return { message: followUp ? message + ' ' + followUp : message, entries: [],
-        hosted: hosted.status === 'ready', unavailable: hosted.status === 'unavailable' };
+        hosted: hosted.status === 'ready', unavailable: hosted.status === 'unavailable', recordOnly };
     };
     const greeting = smallTalk(question);
     const follow = followUp(question,input.previousTopic);
-    const model = direct || greeting || follow ? undefined : await inferConversation(question,language,input.previousTopic);
+    const model = recordOnly || direct || greeting || follow ? undefined : await inferConversation(question,language,input.previousTopic);
     if (model?.status === 'ready') language=model.language;
     const intent=greeting??(model?.status==='ready'?model.intent:undefined);
     if(intent==='hello'){
@@ -62,12 +81,15 @@ class Assistant {
     if(intent==='thanks')return reply(t('You’re welcome! Ask me anytime about your saved care.','आपका स्वागत है! अपनी दर्ज देखभाल के बारे में कभी भी पूछें।','Koi baat nahi! Apni saved care ke baare mein kabhi bhi poochhein.'));
     if(intent==='clinical')return clinical();
     const routed=topics.find(topic=>topic===intent);
-    const inferred=direct||follow||routed?undefined:await localTopic(question,process.env.AYURAI_OLLAMA_MODEL);
+    const inferred=recordOnly||direct||follow||routed?undefined:await localTopic(question,process.env.AYURAI_OLLAMA_MODEL);
     const fallback=/tablets|pills|गोली/i.test(question)?'prescriptions':/calendar|bookings|बैठक/i.test(question)?'appointments':/exercise|breathing|व्यायाम|योग/i.test(question)?'activities':undefined;
     const topic=direct??follow??routed??inferred??fallback;
-    const unavailable=model?.status==='unavailable'||(!direct&&!follow&&!inferred&&!!process.env.AYURAI_OLLAMA_MODEL);
-    if(!topic)return {message:t('I’m not sure what you mean. Try asking about appointments, prescriptions or your care plan.','मैं प्रश्न समझ नहीं पाया। अपॉइंटमेंट, पर्चे या देखभाल योजना के बारे में पूछें।','Mujhe sawaal samajh nahi aaya. Appointments, prescriptions ya apne care plan ke baare mein poochhein.'),entries:[],unavailable,recordOnly:model?.status==='disabled'};
-    if(topic==='overview'||topic==='safety')return {...reply(education[topic][language]),reference:educationSource,topic};
+    const unavailable=!recordOnly&&(model?.status==='unavailable'||(!direct&&!follow&&!inferred&&!!process.env.AYURAI_OLLAMA_MODEL));
+    if(!topic)return {message:t('I’m not sure what you mean. Try asking about appointments, prescriptions or your care plan.','मैं प्रश्न समझ नहीं पाया। अपॉइंटमेंट, पर्चे या देखभाल योजना के बारे में पूछें।','Mujhe sawaal samajh nahi aaya. Appointments, prescriptions ya apne care plan ke baare mein poochhein.'),entries:[],unavailable,recordOnly:recordOnly||model?.status==='disabled'};
+    if (topic === 'overview' || topic === 'safety') {
+      if (recordOnly) return reply(t('This demo only shows saved appointments and care records.', 'यह डेमो केवल सहेजे गए अपॉइंटमेंट और देखभाल रिकॉर्ड दिखाता है।'));
+      return {...reply(education[topic][language]),reference:educationSource,topic};
+    }
     const patientId=user.id;
     const now=new Date();
     const appointment={patientId,status:{in:['CONFIRMED','COMPLETED'] as ('CONFIRMED'|'COMPLETED')[]}};
@@ -127,7 +149,7 @@ class Assistant {
       }
       if(planIds.size)await tx.auditLog.createMany({data:[...planIds].map(subjectId=>({action:'TREATMENT_PLAN_ACCESSED',actorId:patientId,subjectId}))});
     });
-    return {message:entries.length?heading:heading+' — '+t('No matching saved records.','कोई संबंधित रिकॉर्ड नहीं मिला।','Koi matching record nahi mila.'),entries,unavailable,topic};
+    return {message:entries.length?heading:heading+' — '+t('No matching saved records.','कोई संबंधित रिकॉर्ड नहीं मिला।','Koi matching record nahi mila.'),entries,unavailable,topic,recordOnly};
   }
 }
 @Module({imports:[AuthModule],controllers:[Assistant],providers:[OpenAiConversation]})

@@ -19,6 +19,8 @@ const prompts = [
   ['My active prescriptions', 'मेरे सक्रिय पर्चे'], ['My medication schedule', 'मेरी दवा का समय'],
   ['My treatment stages', 'मेरे उपचार चरण'], ['My care instructions', 'मेरे देखभाल निर्देश'],
   ['Upcoming appointments', 'आगामी अपॉइंटमेंट'], ['My daily activities', 'मेरी दैनिक गतिविधियाँ'],
+];
+const educationPrompts = [
   ['What is Ayurveda?', 'आयुर्वेद क्या है?'], ['Herbal safety', 'जड़ी-बूटी सुरक्षा'],
 ];
 
@@ -29,6 +31,9 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
   const [draft, setDraft] = useState('');
   const [outgoing, setOutgoing] = useState<Message>();
   const [state, setState] = useState<'idle' | 'sending' | 'failed'>('idle');
+  const [access, setAccess] = useState<{ allowed: boolean; recordOnly: boolean }>();
+  const [accessFailed, setAccessFailed] = useState(false);
+  const [accessAttempt, setAccessAttempt] = useState(0);
   const panel = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -39,6 +44,17 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
     if (open && dialog && !dialog.open) dialog.showModal();
     if (!open && dialog?.open) dialog.close();
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    apiFetch('/api/v1/ayurai/access').then(async response => {
+      if (!response.ok) throw new Error();
+      const result: { allowed: boolean; recordOnly: boolean } = await response.json();
+      if (current) { setAccess(result); setAccessFailed(false); }
+    }).catch(() => { if (current) setAccessFailed(true); });
+    return () => { current = false; };
+  }, [open, accessAttempt]);
 
   useEffect(() => {
     if (open && log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -69,6 +85,13 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
     const previousTopic = [...turns].reverse().find(turn => turn.assistant.topic)?.assistant.topic;
     try {
       const response = await apiFetch('/api/v1/ayurai/ask', { question: message.text, language, previousTopic });
+      if (response.status === 403) {
+        setAccess({ allowed: false, recordOnly: true });
+        setTurns([]);
+        setOutgoing(undefined);
+        setState('idle');
+        return;
+      }
       if (!response.ok) throw new Error();
       const assistant: Answer = await response.json();
       setTurns(history => [...history.slice(-49), { patient: message, assistant, answeredAt: new Date().toISOString() }]);
@@ -83,7 +106,7 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
 
   function ask(text: string) {
     const trimmed = text.trim();
-    if (!trimmed || requestRunning.current) return;
+    if (!trimmed || !access?.allowed || requestRunning.current) return;
     setDraft('');
     void send({ text: trimmed, sentAt: new Date().toISOString() });
   }
@@ -113,11 +136,15 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
       <button autoFocus type="button" onClick={onClose} aria-label={t('Close AyurAI', 'आयुरएआई बंद करें')}><X aria-hidden="true" size={20}/></button>
     </header>
     <div className="patient-chat-body" ref={log}>
+      {!access && !accessFailed && <p role="status">{t('Checking AyurAI access…', 'आयुरएआई की पहुँच जाँची जा रही है…')}</p>}
+      {accessFailed && <div role="alert" className="ayurai-bubble">{t('Could not check AyurAI access.', 'आयुरएआई की पहुँच जाँची नहीं जा सकी।')} <button type="button" onClick={() => { setAccessFailed(false); setAccessAttempt(value => value + 1); }}>{t('Retry', 'फिर प्रयास करें')}</button></div>}
+      {access?.allowed === false && <p className="ayurai-bubble">{t('AyurAI is available to enrolled synthetic demo accounts.', 'आयुरएआई नामांकित कृत्रिम डेमो खातों के लिए उपलब्ध है।')}</p>}
+      {access?.allowed && <>
       <div className="ayurai-bubble"><strong>{t('Namaste. How can I help?', 'नमस्ते। मैं आपकी कैसे मदद करूँ?')}</strong>
-        <p>{t('Ask about appointments, prescriptions, or your care plan.', 'अपॉइंटमेंट, पर्चे या अपनी देखभाल योजना के बारे में पूछें।')}</p></div>
+        <p>{access.recordOnly ? t('This demo can show your saved appointments and care records.', 'यह डेमो आपके सहेजे गए अपॉइंटमेंट और देखभाल रिकॉर्ड दिखा सकता है।') : t('Ask about appointments, prescriptions, or your care plan.', 'अपॉइंटमेंट, पर्चे या अपनी देखभाल योजना के बारे में पूछें।')}</p></div>
       <details className="ayurai-prompts" open={turns.length === 0 && !outgoing}>
         <summary>{t('Suggested questions', 'सुझाए गए प्रश्न')}</summary>
-        <div>{prompts.map(([en, hi]) => <button type="button" key={en} disabled={sending} onClick={() => { ask(t(en, hi)); composer.current?.focus(); }}>{t(en, hi)}</button>)}</div>
+        <div>{(access.recordOnly ? prompts : [...prompts, ...educationPrompts]).map(([en, hi]) => <button type="button" key={en} disabled={sending} onClick={() => { ask(t(en, hi)); composer.current?.focus(); }}>{t(en, hi)}</button>)}</div>
       </details>
       <div role="log" aria-label={t('Conversation', 'बातचीत')} aria-live="polite" aria-relevant="additions text" className="ayurai-conversation">
         {turns.map(({ patient, assistant, answeredAt }, index) => {
@@ -143,8 +170,9 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
         {sending && <div className="ayurai-bubble ayurai-typing" role="status"><span aria-hidden="true">•••</span>{t('AyurAI is replying…', 'आयुरएआई जवाब दे रहा है…')}</div>}
         {state === 'failed' && outgoing && <div className="ayurai-bubble" role="alert">{t('The reply could not be loaded.', 'उत्तर लोड नहीं हुआ।')} <button type="button" onClick={() => void send(outgoing)}>{t('Retry', 'फिर प्रयास करें')}</button></div>}
       </div>
+      </>}
     </div>
-    <footer className="ayurai-footer">
+    {access?.allowed && <footer className="ayurai-footer">
       <form onSubmit={submit} className="patient-chat-form">
         <label className="sr-only" htmlFor="ayurai-composer">{t('Your question', 'आपका प्रश्न')}</label>
         <textarea ref={composer} id="ayurai-composer" rows={2} value={draft} placeholder={t('Message AyurAI…', 'आयुरएआई को संदेश लिखें…')} onChange={event => setDraft(event.target.value)} maxLength={600}
@@ -156,6 +184,6 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
         <button type="submit" disabled={sending || !draft.trim()} aria-label={t('Ask AyurAI', 'आयुरएआई से पूछें')}><Send size={19} aria-hidden="true"/></button>
       </form>
       {turns.length > 0 && <button type="button" className="ayurai-clear" disabled={sending} onClick={() => { setTurns([]); setOutgoing(undefined); setDraft(''); setState('idle'); composer.current?.focus(); }}>{t('Clear conversation', 'बातचीत साफ़ करें')}</button>}
-    </footer>
+    </footer>}
   </dialog>;
 }

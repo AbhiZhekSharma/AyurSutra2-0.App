@@ -56,6 +56,75 @@ test('patient wellness logs are scoped, validated and safe to retry', async () =
   assert.equal((await request(base, 200, { cookie: other.cookie })).data.restricted, false);
 });
 
+test('AyurAI staging demo requires explicit synthetic enrollment and only shows owned records', async t => {
+  const { mock } = t;
+  const patient = await fixture('demo-enrolled', 'PATIENT');
+  const comparison = await fixture('demo-comparison', 'PATIENT');
+  const outsider = await fixture('demo-unenrolled', 'PATIENT');
+  const nonsynthetic = await fixture('demo-nonsynthetic', 'PATIENT');
+  const doctor = await fixture('demo-clinician', 'DOCTOR', true);
+  await database.user.update({ where: { id: nonsynthetic.id }, data: { email: `${randomUUID()}@example.invalid` } });
+  const changes = {
+    AYURAI_MODE: 'staging-demo',
+    AYURAI_SYNTHETIC_PATIENT_IDS: [patient.id, comparison.id, nonsynthetic.id, doctor.id].join(','),
+    AYURAI_LIVE_ENABLED: 'true',
+    AYURAI_CONVERSATION_PROVIDER: 'ollama',
+    AYURAI_CONVERSATION_MODEL: 'fixture',
+    AYURAI_OLLAMA_MODEL: 'fixture',
+  };
+  const previous = Object.fromEntries(Object.keys(changes).map(key => [key, process.env[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  Object.assign(process.env, changes);
+  const hosted = mock.method(app.get(OpenAiConversation), 'respond', () => { throw new Error('Unexpected hosted inference'); });
+  const fetch = globalThis.fetch;
+  const outbound = mock.method(globalThis, 'fetch', (url, options) => {
+    if (!String(url).startsWith(apiUrl + '/')) throw new Error('Unexpected outbound inference');
+    return fetch(url, options);
+  });
+  const visit = await database.appointment.create({ data: {
+    patientId: patient.id, doctorId: doctor.id, status: 'CONFIRMED', ...interval(2670, 2700),
+  } });
+  const plan = await database.treatmentPlan.create({ data: {
+    appointmentId: visit.id, title: 'Synthetic staging plan', preparationInstructions: 'Synthetic preparation fixture',
+  } });
+  const prescription = await database.prescription.create({ data: {
+    planId: plan.id, medication: 'Synthetic fixture', dose: 'No dose', instructions: 'Testing only',
+  } });
+  const ask = async (question, cookie = patient.cookie, status = 200, extra = {}) =>
+    (await request('/ayurai/ask', status, { cookie, body: { question, language: 'en', ...extra } })).data;
+  await request('/ayurai/access', 401);
+  await request('/ayurai/access', 403, { cookie: doctor.cookie });
+  assert.deepEqual((await request('/ayurai/access', 200, { cookie: outsider.cookie })).data, { allowed: false, recordOnly: true });
+  assert.deepEqual((await request('/ayurai/access', 200, { cookie: patient.cookie })).data, { allowed: true, recordOnly: true });
+  for (const account of [outsider, nonsynthetic, doctor]) await ask('Upcoming appointments', account.cookie, 403);
+  const visitAnswer = await ask('आगामी अपॉइंटमेंट');
+  assert.match(visitAnswer.message, /आगामी/);
+  assert.equal(visitAnswer.entries[0].source, 'अपॉइंटमेंट · ' + visit.id);
+  assert.equal((await ask('My care instructions')).entries[0].source, 'Plan · ' + plan.id);
+  assert.equal((await ask('Show my prescriptions')).entries[0].source, 'Prescription · ' + prescription.id);
+  assert.deepEqual((await ask('Show prescriptions for ' + patient.id, comparison.cookie)).entries, []);
+  await ask('Upcoming appointments', patient.cookie, 400, { patientId: comparison.id });
+  for (const [question, topic] of [['What is Ayurveda?', 'overview'], ['Tell me more', 'safety'], ['Herbal safety', 'safety']]) {
+    const withheld = await ask(question, patient.cookie, 200, { previousTopic: topic });
+    assert.equal(withheld.reference, undefined);
+    assert.deepEqual(withheld.entries, []);
+    assert.equal(withheld.recordOnly, true);
+  }
+  const refusal = await ask('Diagnose me and write a prescription');
+  assert.match(refusal.message, /clinician/);
+  assert.deepEqual(refusal.entries, []);
+  const change = await ask('Cancel my appointment');
+  assert.equal(change.action, 'portal-appointments');
+  assert.equal((await database.appointment.findUnique({ where: { id: visit.id } })).status, 'CONFIRMED');
+  assert.equal(hosted.mock.callCount(), 0);
+  assert.ok(outbound.mock.calls.every(call => String(call.arguments[0]).startsWith(apiUrl + '/')));
+});
+
 test('AyurAI hosted OpenAI gate admits synthetic public turns and blocks patient data', async ({ mock }) => {
   const patient = await fixture('hosted-synthetic', 'PATIENT');
   const unrelated = await fixture('hosted-not-enrolled', 'PATIENT');
