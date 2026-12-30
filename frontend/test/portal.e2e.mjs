@@ -28,6 +28,7 @@ const origin = 'http://127.0.0.1:8180';
 process.env.APP_ORIGIN = origin;
 const password = randomUUID();
 const runId = randomUUID();
+const learningReviewer = randomUUID();
 const screenshots = fileURLToPath(new URL(`../test-results/${runId}/`, import.meta.url));
 await mkdir(screenshots, { recursive: true });
 const bundle = `${screenshots}bundle/`;
@@ -108,7 +109,7 @@ async function verifyPatientAcceptance(page, scenario, displayName, visit) {
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const assertWidth = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), scenario + ' ' + width + ' overflow');
-    assert.deepEqual(await navigation.getByRole('link').allTextContents(), ['Home', 'My Care', 'Records', 'Profile']);
+    assert.deepEqual(await navigation.getByRole('link').allTextContents(), ['Home', 'My Care', 'Records', 'Profile', ...(width > 900 ? ['AyurGyan'] : [])]);
     for (const [name, target] of [['My Care', 'portal-journey'], ['Records', 'portal-records'], ['Profile', 'portal-account'], ['Home', 'portal-overview']]) {
       const link = navigation.getByRole('link', { name, exact: true });
       await link.press('Enter');
@@ -245,7 +246,101 @@ async function runPatientAcceptance(browser, db) {
   }
 }
 
+async function runLearningAcceptance(browser, db) {
+  const passwordHash = await hashPassword(password);
+  const makeUser = (role, id) => db.user.create({
+    data: { id, role, email: `learning-${role.toLowerCase()}-${runId}@example.test`, passwordHash, verifiedAt: id ? new Date() : null },
+  });
+  const startPage = async (label) => {
+    const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+    page.setDefaultTimeout(25000);
+    observe(page, label);
+    return page;
+  };
+  const title = 'Synthetic library article ' + runId.slice(0, 8);
+  const hindiTitle = 'परीक्षण पुस्तकालय लेख ' + runId.slice(0, 8);
+  const admin = await startPage('AyurGyan admin');
+  await login(admin, (await makeUser('ADMIN')).email, 'Admin');
+  await admin.getByRole('link', { name: 'AyurGyan editorial' }).click();
+  await admin.getByRole('button', { name: 'New article draft' }).click();
+  const form = admin.getByRole('form', { name: 'Article draft' });
+  for (const [name, text] of Object.entries({
+    titleEn: title, titleHi: hindiTitle, summaryEn: 'Synthetic article summary', summaryHi: 'परीक्षण सारांश',
+    traditionEn: 'Synthetic tradition section', traditionHi: 'परंपरा परीक्षण पाठ',
+    evidenceEn: 'Synthetic evidence section', evidenceHi: 'साक्ष्य परीक्षण पाठ', sources: 'https://example.com/',
+  })) {
+    await form.locator(`[name="${name}"]`).fill(text);
+  }
+  const draft = await action(admin, form.getByRole('button', { name: 'Save draft' }), '/learning/editor');
+  await admin.getByText('Draft saved for review.', { exact: true }).waitFor();
+  const patient = await startPage('AyurGyan patient');
+  await login(patient, (await makeUser('PATIENT')).email, 'Patient');
+  assert.equal((await patient.request.get(origin + '/api/v1/learning/articles/' + draft.id)).status(), 404);
+  const doctor = await startPage('AyurGyan reviewer');
+  await login(doctor, (await makeUser('DOCTOR', learningReviewer)).email, 'Doctor');
+  const editorial = doctor.getByRole('region', { name: 'AyurGyan editorial' });
+  await doctor.getByRole('link', { name: 'AyurGyan editorial' }).click();
+  const row = editorial.getByRole('listitem').filter({ hasText: title });
+  await row.getByRole('button', { name: 'Review article' }).click();
+  const review = editorial.getByRole('region', { name: 'Review selected article' });
+  await review.getByText(hindiTitle, { exact: true }).waitFor();
+  const publish = review.getByRole('button', { name: 'Approve and publish' });
+  assert.equal(await publish.isEnabled(), false);
+  await review.getByRole('checkbox').check();
+  await action(doctor, publish, '/approve');
+  await editorial.getByText('Publication status updated.', { exact: true }).waitFor();
+  await row.getByText('Published', { exact: true }).waitFor();
+  const nav = patient.getByRole('navigation', { name: 'Portal navigation' });
+  const library = patient.getByRole('region', { name: 'AyurGyan library' });
+  for (const width of [390, 768, 1440]) {
+    await patient.setViewportSize({ width, height: 900 });
+    await nav.getByRole('link', { name: 'Home', exact: true }).click();
+    assert.equal(await nav.getByRole('link').count(), width > 900 ? 5 : 4);
+    if (width > 900) await nav.getByRole('link', { name: 'AyurGyan', exact: true }).press('Enter');
+    else await patient.getByRole('link', { name: 'Explore AyurGyan', exact: true }).click();
+    await library.getByRole('heading', { name: 'AyurGyan', exact: true }).waitFor();
+    await library.getByRole('searchbox').fill(title);
+    await library.getByRole('button', { name: 'Search', exact: true }).click();
+    const article = library.getByRole('button', { name: new RegExp(title) });
+    await article.waitFor();
+    await library.getByRole('button', { name: 'Herbal encyclopedia' }).click();
+    await library.getByText('No reviewed articles match this view.').waitFor();
+    const activeTopic = library.getByRole('button', { name: 'Ayurveda fundamentals' });
+    await activeTopic.click();
+    await article.waitFor();
+    assert.equal(await activeTopic.getAttribute('aria-pressed'), 'true');
+    await activeTopic.hover();
+    await patient.waitForFunction(element => getComputedStyle(element).backgroundColor === 'rgb(27, 67, 50)', await activeTopic.elementHandle());
+    assert.ok(await patient.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await patient.evaluate(() => window.scrollTo(0, 0));
+    await patient.screenshot({ path: `${screenshots}ayurgyan-${width}.png` });
+  }
+  await library.getByRole('button', { name: new RegExp(title) }).click();
+  await library.getByText(/Clinically reviewed/).waitFor();
+  await library.getByRole('link', { name: 'https://example.com/' }).waitFor();
+  await library.getByRole('button', { name: 'Bookmark', exact: true }).click();
+  await library.getByRole('button', { name: 'Bookmarked', pressed: true }).waitFor();
+  await library.getByRole('button', { name: 'Save as in progress' }).click();
+  await library.getByText('In progress', { exact: true }).waitFor();
+  await library.getByRole('button', { name: 'Mark as read' }).click();
+  await library.getByText('Read', { exact: true }).waitFor();
+  await patient.reload();
+  await library.getByRole('button', { name: 'Bookmarks', exact: true }).click();
+  await library.getByRole('button', { name: new RegExp(title + '.*Read') }).waitFor();
+  await nav.getByRole('link', { name: 'Profile', exact: true }).click();
+  await patient.getByLabel('Language').selectOption('hi');
+  await patient.getByText('भाषा सहेजी गई।', { exact: true }).waitFor();
+  await patient.goto(origin + '/portal#portal-learning');
+  await patient.getByRole('heading', { name: 'समीक्षित लेख', exact: true }).waitFor();
+  await patient.getByRole('button', { name: new RegExp(hindiTitle) }).click();
+  await patient.getByRole('heading', { name: hindiTitle, exact: true }).waitFor();
+  await patient.getByRole('heading', { name: 'नैदानिक साक्ष्य और उनकी सीमाएँ', exact: true }).waitFor();
+  await patient.getByRole('button', { name: 'बुकमार्क किया गया', pressed: true }).waitFor();
+  await screenshot(patient, 'ayurgyan-article-hindi');
+}
+
 try {
+  if (process.env.PATIENT_UX_CAPTURE === 'ayurgyan') process.env.AYURGYAN_REVIEWER_IDS = learningReviewer;
   app = await createApp();
   await app.listen(0, '127.0.0.1');
   const db = app.get(Database);
@@ -262,6 +357,8 @@ try {
   browser = await chromium.launch({ executablePath, timeout: 30000 });
   if (process.env.PATIENT_UX_CAPTURE === 'ux03-acceptance') {
     await runPatientAcceptance(browser, db);
+  } else if (process.env.PATIENT_UX_CAPTURE === 'ayurgyan') {
+    await runLearningAcceptance(browser, db);
   } else {
     await runPortalRegression(db);
   }

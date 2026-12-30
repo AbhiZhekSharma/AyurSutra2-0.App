@@ -196,3 +196,7 @@ Added a bilingual patient chat for prescription history, active courses, medicat
 ## Premium portal design
 
 Unified the visual design and simplified access to staff notifications, account and clinic settings. Kept the existing care data, workflows and patient wellness features. Added a bilingual connection retry control. The candidate passed frontend checks and 18 staged Chrome checks with synthetic data at three viewport widths.
+
+## AyurGyan-01
+
+Completed the patient learning library and the separate draft and clinical review workflow on `feature/ayurgyan`. The first reviewed content depends on an authorized clinician and real cited sources. See `CODEX_CHECKPOINT.md` for verification and `DEVELOPER_HANDBOOK.md` for reviewer configuration. Quizzes, audio and AI integration are subsequent milestones.

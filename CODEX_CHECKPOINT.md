@@ -142,3 +142,26 @@ Reran the full live Chrome acceptance suite on deployed GitHub revision `6e9555e
 The patient, doctor and admin dashboards now share ivory surfaces, forest accents, botanical welcome panels and clearer typography. The doctor welcome uses the saved profile name for a verified doctor. Staff notification shortcuts, profile access and clinic settings link to existing workflows. The patient greeting, clock, care, SOS, local AyurAI and wellness components retain their existing data and interactions. Mobile staff metrics use a fully visible two-column grid. A bilingual retry control lets visitors retry restoring their session after the API is temporarily unavailable.
 
 Frontend TypeScript, lint and Vite build passed. Installed Chrome tested the candidate frontend bundle against the staging API with synthetic accounts. All 18 checks passed, including a controlled startup HTTP 502 and successful retry, the three dashboards at 390/768/1440 CSS pixels, keyboard account navigation, booking, doctor confirmation, patient plan visibility, language and profile changes, mood/hydration and persistence after signing out and back in. The 502 test used browser interception and does not establish the cause of the earlier transient staging response. The before/after archive is stored outside Git.
+
+## AYURGYAN-01
+
+Implemented on `feature/ayurgyan` from verified main `24836ec`. AyurGyan opens from Patient Home at all widths and from the desktop sidebar. Mobile retains four bottom tabs. The dedicated page includes eight topic cards, English and Hindi articles, search, filtering, reading time, source links, and patient-owned bookmarks and reading state.
+
+Admins author bilingual drafts and explicitly authorized verified doctors approve or withdraw a specific revision. Drafts and withdrawn articles are excluded from patient routes. Approval and audit writes share a transaction. The reviewer allowlist is configured through `AYURGYAN_REVIEWER_IDS`. No medical articles are seeded. Author, clinically review and approve the initial content before making the library available with articles.
+
+Migration `20261209000100_ayurgyan` applied to isolated `ayursutra_test`. Prisma validation and isolated client generation passed. Backend build, frontend build, frontend type check and lint passed. Targeted PostgreSQL tests passed for publication boundaries, revision conflicts, patient isolation, reading state and the existing delayed care read. Installed Chrome passed the admin-to-reviewer-to-patient flow at 390, 768 and 1440 pixels, including search, category filtering, navigation, saved language, references and progress after reload. The final captures and empty sanitized browser diagnostics are in `frontend/test-results/20a7de18-ba1a-4d0a-a9b1-93a935f10e28`. The separate UX-03 new and active patient browser acceptance also passed at all three widths.
+## AYURGYAN-01 local draft rollout
+
+Applied `20261209000100_ayurgyan` to the existing local development database with Prisma migrate deploy. Migration status reported all 20 migrations up to date. The PostgreSQL volume was reused. The scheduled launcher encountered Docker startup and compilation timeouts, so the existing PowerShell supervisor was started directly in a detached Windows process. The portal and database-backed API passed on localhost and 127.0.0.1 with two owned listeners, and the supervisor was left running.
+
+Added eight English/Hindi educational drafts, one per category, from `docs/ayurgyan-starter-drafts.json`. Source links are attached to each article. A synthetic demo admin created the drafts through the existing editorial API. All eight were verified unpublished and absent from synthetic patient direct reads and search. Clinical approval is pending for all eight. Approval, bookmarks and reading progress were exercised with a separate synthetic fixture in the isolated test database.
+
+Two targeted PostgreSQL regressions passed. The installed Chrome workflow passed at 390, 768 and 1440 pixels and verified admin drafting, reviewer approval, search, bookmarks, reading progress after reload and saved Hindi. The screenshots and browser diagnostics are under `frontend/test-results/2c7523c3-34d4-4d97-b709-b4cebf71bd85`.
+
+## AyurGyan staging integration
+
+Merged the existing bilingual library into the premium portal. Patient access is available at https://ayur-sutra2-0-app.vercel.app/portal#portal-learning. The eight starter articles remain drafts requiring explicit clinical approval. The reviewer allowlist remains closed on staging.
+
+All 35 PostgreSQL tests, Prisma validation, backend build, frontend type check, lint and build passed. Installed Chrome passed the isolated admin, verified reviewer and patient flow at 390, 768 and 1440 pixels, including references, search, saved Hindi, bookmarks and reading progress. The test used a synthetic article. Browser diagnostics were empty.
+
+Applied forward migration 20261209000100_ayurgyan to existing Supabase staging. Prisma confirmed all 20 migrations current. The runtime role passed read, insert and update privilege checks with RLS active for both new tables. Supabase API roles lacked table read access. The existing migration files and database records were preserved.

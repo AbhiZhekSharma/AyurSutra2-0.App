@@ -475,6 +475,8 @@ let app;
 let apiUrl;
 let database;
 let passwordHash;
+const learningReviewerId = randomUUID();
+const unverifiedReviewerId = randomUUID();
 
 before(async () => {
   const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -490,6 +492,7 @@ before(async () => {
   process.env.NODE_ENV = 'test';
   process.env.DATABASE_URL = testDatabaseUrl;
   process.env.APP_ORIGIN = origin;
+  process.env.AYURGYAN_REVIEWER_IDS = [learningReviewerId, unverifiedReviewerId].join(',');
   app = await createApp();
   await app.listen(0, '127.0.0.1');
   apiUrl = `${await app.getUrl()}/api/v1`;
@@ -538,9 +541,9 @@ async function login(email) {
   return { cookie: setCookie.split(';')[0], user: response.data };
 }
 
-async function fixture(label, role, verified = false) {
+async function fixture(label, role, verified = false, id) {
   const user = await database.user.create({
-    data: { email: testEmail(label), role, passwordHash, verifiedAt: verified ? new Date() : null },
+    data: { id, email: testEmail(label), role, passwordHash, verifiedAt: verified ? new Date() : null },
     select: { id: true, email: true, role: true, verifiedAt: true },
   });
   const token = randomBytes(32).toString('hex');
@@ -549,6 +552,68 @@ async function fixture(label, role, verified = false) {
   });
   return { id: user.id, cookie: `ayursutra_session=${token}`, user };
 }
+
+test('AyurGyan gates exact revisions and isolates bookmarks and reading progress', async () => {
+  const admin = await fixture('learning-admin', 'ADMIN');
+  const reviewer = await fixture('learning-reviewer', 'DOCTOR', true, learningReviewerId);
+  const doctor = await fixture('learning-doctor', 'DOCTOR', true);
+  const unverified = await fixture('learning-pending', 'DOCTOR', false, unverifiedReviewerId);
+  const patient = await fixture('learning-patient', 'PATIENT');
+  const other = await fixture('learning-other', 'PATIENT');
+  const editor = '/learning/editor';
+  const articles = '/learning/articles';
+  const draft = {
+    category: 'FUNDAMENTALS', titleEn: `Synthetic reading ${runId}`, titleHi: `परीक्षण लेख ${runId}`,
+    summaryEn: 'Synthetic test summary', summaryHi: 'परीक्षण सारांश',
+    traditionEn: 'Synthetic tradition section', traditionHi: 'पारंपरिक परीक्षण पाठ',
+    evidenceEn: 'Synthetic evidence section', evidenceHi: 'साक्ष्य परीक्षण पाठ', sources: ['https://example.com/'],
+  };
+  await request(articles, 401);
+  await request(editor, 403, { cookie: patient.cookie });
+  await request(editor, 403, { cookie: reviewer.cookie, body: draft });
+  await request(editor, 400, { cookie: admin.cookie, body: { ...draft, sources: ['javascript:alert(1)'] } });
+  const { data: created } = await request(editor, 201, { cookie: admin.cookie, body: draft });
+  const edit = editor + '/' + created.id;
+  const read = articles + '/' + created.id;
+  assert.equal(created.approvedAt, null);
+  assert.deepEqual((await request(articles + '?q=' + runId, 200, { cookie: patient.cookie })).data.articles, []);
+  await request(read, 404, { cookie: patient.cookie });
+  await request(read + '/bookmark', 404, { cookie: patient.cookie, method: 'PUT', body: { bookmarked: true } });
+  for (const user of [admin, doctor, unverified, patient]) {
+    await request(edit + '/approve', 403, { cookie: user.cookie, body: { version: created.version } });
+  }
+  const { data: revised } = await request(edit, 200, {
+    cookie: admin.cookie, method: 'PUT', body: { ...draft, version: created.version, summaryEn: 'Revised synthetic summary' },
+  });
+  await request(edit + '/approve', 409, { cookie: reviewer.cookie, body: { version: created.version } });
+  const { data: approved } = await request(edit + '/approve', 201, { cookie: reviewer.cookie, body: { version: revised.version } });
+  assert.ok(approved.approvedAt);
+  await request(edit, 409, { cookie: admin.cookie, method: 'PUT', body: { ...draft, version: approved.version } });
+  const query = encodeURIComponent(draft.titleHi);
+  const { data: listing } = await request(articles + '?category=FUNDAMENTALS&q=' + query, 200, { cookie: patient.cookie });
+  assert.deepEqual(listing.articles.map(article => article.id), [created.id]);
+  assert.deepEqual((await request(articles + '?category=HERBS&q=' + query, 200, { cookie: patient.cookie })).data.articles, []);
+  const { data: article } = await request(read, 200, { cookie: patient.cookie });
+  assert.equal(article.titleHi, draft.titleHi);
+  assert.deepEqual(article.sources, draft.sources);
+  assert.equal(article.summaryEn, revised.summaryEn);
+  await request(read + '/progress', 400, { cookie: patient.cookie, method: 'PUT', body: { progress: 42 } });
+  await request(read + '/bookmark', 400, { cookie: patient.cookie, method: 'PUT', body: { bookmarked: true, patientId: other.id } });
+  await request(read + '/bookmark', 200, { cookie: patient.cookie, method: 'PUT', body: { bookmarked: true } });
+  for (const progress of [50, 100, 50]) {
+    await request(read + '/progress', 200, { cookie: patient.cookie, method: 'PUT', body: { progress } });
+  }
+  const { data: owned } = await request(read, 200, { cookie: patient.cookie });
+  const { data: separate } = await request(read, 200, { cookie: other.cookie });
+  assert.deepEqual([owned.bookmarked, owned.progress], [true, 100]);
+  assert.deepEqual([separate.bookmarked, separate.progress], [false, 0]);
+  assert.deepEqual((await request(articles + '?view=saved', 200, { cookie: patient.cookie })).data.articles.map(row => row.id), [created.id]);
+  await request(edit + '/withdraw', 201, { cookie: reviewer.cookie, body: { version: approved.version } });
+  await request(read, 404, { cookie: patient.cookie });
+  assert.deepEqual((await request(articles + '?view=saved', 200, { cookie: patient.cookie })).data.articles, []);
+  const reviewEvents = await database.auditLog.findMany({ where: { actorId: reviewer.id, subjectId: created.id } });
+  assert.deepEqual(reviewEvents.map(row => row.action).sort(), ['LEARNING_ARTICLE_APPROVED', 'LEARNING_ARTICLE_WITHDRAWN']);
+});
 
 test('password recovery replaces and expires links and atomically revokes sessions', async () => {
   const { takeLink } = require('./read-test-mail.cjs');

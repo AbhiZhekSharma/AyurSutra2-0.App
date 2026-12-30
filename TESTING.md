@@ -203,3 +203,9 @@ The full backend suite passed 29/29. The final scoped run passed both AyurAI che
 ## Premium portal acceptance
 
 Frontend type check, ESLint and production build passed. Chrome ran the candidate static bundle with the real staging API. All 18 checks passed, including responsive dashboards, keyboard account navigation, a controlled HTTP 502 session retry, role sign-ins, booking, care, profile and language, and wellness data persistence. Screenshots remain outside Git. Physical mobile devices were outside the run.
+
+## AyurGyan-01
+
+Applied the forward-only library migration to the dedicated `ayursutra_test` database. Both targeted PostgreSQL tests passed. They cover reviewer authorization, stale draft revisions, published and withdrawn visibility, search and filtering, input validation, audit events, patient-owned bookmarks and monotonic reading progress, plus the earlier care read regression.
+
+From `frontend`, run `$env:PATIENT_UX_CAPTURE = 'ayurgyan'; npm.cmd run test:e2e` against built frontend and backend artifacts. Installed Chrome passed with synthetic admin, reviewer and patient accounts, a bilingual synthetic article, and 390, 768 and 1440 CSS pixel viewports. The run verified selected-topic contrast on hover, no horizontal overflow, mobile tab count, desktop keyboard navigation, clinical review status, reference links, bookmarks and progress after reload, and the saved Hindi preference. Browser diagnostics were empty. Screenshots are under `frontend/test-results/20a7de18-ba1a-4d0a-a9b1-93a935f10e28`.

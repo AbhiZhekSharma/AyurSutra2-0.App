@@ -1,0 +1,98 @@
+[
+  {
+    "category": "FUNDAMENTALS",
+    "titleEn": "Ayurveda and clinical evidence",
+    "titleHi": "आयुर्वेद और नैदानिक साक्ष्य",
+    "summaryEn": "An introduction to Ayurveda and how to read claims about its health effects.",
+    "summaryHi": "आयुर्वेद का परिचय और उसके स्वास्थ्य प्रभावों से जुड़े दावों को परखने का तरीका।",
+    "traditionEn": "Ayurveda is a traditional system from India. Its texts discuss food, daily habits, physical activity and preparations alongside ideas about health and illness. Its vocabulary reflects a historical framework for understanding a person and their surroundings.",
+    "traditionHi": "आयुर्वेद भारत की एक पारंपरिक चिकित्सा पद्धति है। इसके ग्रंथों में स्वास्थ्य और बीमारी की अवधारणाओं के साथ भोजन, दिनचर्या, शारीरिक गतिविधि और औषधीय तैयारियों की चर्चा है। इसकी शब्दावली व्यक्ति और उसके परिवेश को समझने के एक ऐतिहासिक ढाँचे से आती है।",
+    "evidenceEn": "Clinical evidence applies to the particular preparation or practice studied, the population and the outcome measured. A result from one small study cannot establish that other products or approaches work. NCCIH reports that well-designed trials remain limited for many Ayurvedic approaches.",
+    "evidenceHi": "नैदानिक साक्ष्य उसी औषधीय तैयारी या अभ्यास, अध्ययन में शामिल लोगों और मापे गए परिणाम पर लागू होता है। एक छोटे अध्ययन से दूसरे उत्पादों या तरीकों की प्रभावशीलता सिद्ध नहीं होती। NCCIH के अनुसार आयुर्वेद के कई तरीकों पर अच्छी तरह तैयार किए गए नैदानिक अध्ययन अभी सीमित हैं।",
+    "sources": ["https://www.nccih.nih.gov/health/ayurvedic-medicine-in-depth"]
+  },
+  {
+    "category": "DOSHAS",
+    "titleEn": "Vata, Pitta and Kapha in Ayurvedic texts",
+    "titleHi": "आयुर्वेदिक ग्रंथों में वात, पित्त और कफ",
+    "summaryEn": "Three traditional concepts and the limits of using them to interpret symptoms.",
+    "summaryHi": "तीन पारंपरिक अवधारणाएँ और लक्षणों को समझने में इनके उपयोग की सीमाएँ।",
+    "traditionEn": "Ayurvedic texts group ideas about bodily function under three doshas, Vata, Pitta and Kapha. These terms are traditionally associated with movement, transformation and stability, respectively. Prakriti is a related concept used to describe an individual's constitution within this framework.",
+    "traditionHi": "आयुर्वेदिक ग्रंथों में शरीर के कार्यों से जुड़ी अवधारणाओं को तीन दोषों—वात, पित्त और कफ—के अंतर्गत समझाया जाता है। इन्हें परंपरागत रूप से क्रमशः गति, रूपांतरण और स्थिरता से जोड़ा जाता है। इसी ढाँचे में व्यक्ति की बनावट और प्रवृत्तियों के वर्णन के लिए ‘प्रकृति’ शब्द का उपयोग होता है।",
+    "evidenceEn": "A dosha description does not establish the cause of a symptom or replace a clinical assessment. Treat online quizzes as descriptions of traditional ideas. Persistent or new symptoms require assessment based on the person's history, examination and appropriate tests.",
+    "evidenceHi": "दोष का वर्णन किसी लक्षण का कारण सिद्ध नहीं करता और नैदानिक जाँच की जगह नहीं लेता। ऑनलाइन प्रश्नोत्तरी को पारंपरिक अवधारणाओं का परिचय समझें। नए या बने रहने वाले लक्षणों का आकलन व्यक्ति के स्वास्थ्य इतिहास, शारीरिक परीक्षण और उपयुक्त जाँच के आधार पर होता है।",
+    "sources": ["https://www.niti.gov.in/hi/node/2356", "https://www.merckmanuals.com/professional/special-subjects/integrative-complementary-and-alternative-medicine/ayurveda"]
+  },
+  {
+    "category": "PANCHAKARMA",
+    "titleEn": "The three stages of Panchakarma",
+    "titleHi": "पंचकर्म के तीन चरण",
+    "summaryEn": "Understand the meanings of Purvakarma, Pradhanakarma and Paschatkarma.",
+    "summaryHi": "पूर्वकर्म, प्रधानकर्म और पश्चात्कर्म के अर्थ समझें।",
+    "traditionEn": "CCRAS describes three stages in classical Panchakarma. Purvakarma refers to preparation, Pradhanakarma to the main procedure, and Paschatkarma to follow-up care. These labels describe the sequence of care and help patients understand which stage a practitioner is discussing.",
+    "traditionHi": "CCRAS के अनुसार शास्त्रीय पंचकर्म के तीन चरण हैं। पूर्वकर्म तैयारी का चरण है, प्रधानकर्म मुख्य प्रक्रिया है और पश्चात्कर्म प्रक्रिया के बाद की देखभाल है। इन शब्दों से देखभाल का क्रम समझने और चिकित्सक किस चरण की बात कर रहे हैं, यह जानने में मदद मिलती है।",
+    "evidenceEn": "A traditional description of the stages does not establish effectiveness for a health condition. Ask a qualified practitioner what is proposed, what evidence supports it, and what risks or alternatives apply. This overview does not provide instructions for performing a procedure.",
+    "evidenceHi": "चरणों का पारंपरिक वर्णन किसी स्वास्थ्य समस्या में उनकी प्रभावशीलता सिद्ध नहीं करता। योग्य चिकित्सक से पूछें कि कौन-सी प्रक्रिया प्रस्तावित है, उसके पक्ष में क्या साक्ष्य हैं और क्या जोखिम या विकल्प हैं। यह परिचय किसी प्रक्रिया को करने के निर्देश नहीं देता।",
+    "sources": ["https://ccras.nic.in/wp-content/uploads/2024/07/AYURVEDA_The_Science_of_LifeDossier.pdf#page=81", "https://www.nccih.nih.gov/health/ayurvedic-medicine-in-depth"]
+  },
+  {
+    "category": "HERBS",
+    "titleEn": "Ashwagandha and supplement safety",
+    "titleHi": "अश्वगंधा और सप्लीमेंट की सुरक्षा",
+    "summaryEn": "A plant profile with questions to ask about evidence and safety.",
+    "summaryHi": "एक औषधीय पौधे का परिचय और उसके साक्ष्य व सुरक्षा से जुड़े सवाल।",
+    "traditionEn": "Ashwagandha (Withania somnifera) is a plant used in Ayurveda. A plant name identifies the species. A product label must provide more information to identify the plant part or type of preparation.",
+    "traditionHi": "अश्वगंधा (Withania somnifera) आयुर्वेद में इस्तेमाल होने वाला पौधा है। पौधे का नाम उसकी प्रजाति बताता है। कौन-सा भाग इस्तेमाल हुआ या तैयारी किस प्रकार की है, यह जानने के लिए उत्पाद पर दी गई जानकारी देखनी होती है।",
+    "evidenceEn": "NCCIH notes that studies have used different preparations and that long-term safety is uncertain. Medicines can interact with ashwagandha, and rare liver injury has been reported. Share the actual product label with a clinician or pharmacist before considering use.",
+    "evidenceHi": "NCCIH के अनुसार अध्ययनों में अलग-अलग तैयारियाँ इस्तेमाल हुई हैं और लंबे समय तक उपयोग की सुरक्षा स्पष्ट नहीं है। अश्वगंधा की कुछ दवाओं के साथ परस्पर क्रिया हो सकती है और दुर्लभ मामलों में यकृत को नुकसान की सूचना मिली है। उपयोग पर विचार करने से पहले उत्पाद का लेबल चिकित्सक या फ़ार्मासिस्ट को दिखाएँ।",
+    "sources": ["https://www.nccih.nih.gov/health/ashwagandha", "https://ods.od.nih.gov/factsheets/Ashwagandha-Consumer/"]
+  },
+  {
+    "category": "DAILY_ROUTINE",
+    "titleEn": "Ahara and Dinacharya",
+    "titleHi": "आहार और दिनचर्या",
+    "summaryEn": "How food and daily routines are discussed in Ayurvedic tradition and public health.",
+    "summaryHi": "आयुर्वेदिक परंपरा और जनस्वास्थ्य में भोजन और रोज़मर्रा की आदतों की चर्चा।",
+    "traditionEn": "Ahara refers to food and eating. Dinacharya describes patterns of daily living. In Ayurvedic tradition, these concepts prompt attention to meals, rest and activity as parts of everyday life.",
+    "traditionHi": "आहार का अर्थ भोजन और खाने से जुड़ी आदतें है। दिनचर्या रोज़मर्रा के जीवन के क्रम को बताती है। आयुर्वेदिक परंपरा में इन अवधारणाओं के ज़रिए भोजन, आराम और गतिविधि को दैनिक जीवन के हिस्सों के रूप में देखा जाता है।",
+    "evidenceEn": "WHO describes varied, balanced diets that provide enough nutrients as a public-health principle. That guidance does not validate a particular Ayurvedic schedule, food restriction or meal timing rule. Individual dietary needs can differ, including when a clinician has prescribed restrictions.",
+    "evidenceHi": "विश्व स्वास्थ्य संगठन पर्याप्त पोषक तत्व देने वाले विविध और संतुलित आहार को जनस्वास्थ्य का सिद्धांत बताता है। इससे किसी विशेष आयुर्वेदिक दिनचर्या, भोजन पर रोक या खाने के समय का नियम सिद्ध नहीं होता। व्यक्ति की आहार संबंधी ज़रूरतें अलग हो सकती हैं, खासकर जब चिकित्सक ने कोई पाबंदी बताई हो।",
+    "sources": ["https://www.niti.gov.in/hi/node/2356", "https://www.who.int/news-room/fact-sheets/detail/healthy-diet"]
+  },
+  {
+    "category": "SEASONS",
+    "titleEn": "Ritucharya and seasonal changes",
+    "titleHi": "ऋतुचर्या और मौसम में बदलाव",
+    "summaryEn": "The traditional idea of seasonal routines and how it differs from weather alerts.",
+    "summaryHi": "मौसम के अनुसार दिनचर्या की पारंपरिक अवधारणा और मौसम की चेतावनियों से उसका अंतर।",
+    "traditionEn": "Ritucharya describes adapting routines to the seasons in Ayurvedic tradition. It reflects the observation that conditions such as temperature and the availability of foods change through the year.",
+    "traditionHi": "आयुर्वेदिक परंपरा में ऋतुचर्या का अर्थ मौसम के अनुसार दिनचर्या में बदलाव है। यह इस बात पर ध्यान देती है कि साल भर तापमान जैसी परिस्थितियाँ और खाद्य पदार्थों की उपलब्धता बदलती रहती है।",
+    "evidenceEn": "WHO identifies extreme heat as a health risk and recommends staying informed about official warnings. Current heat exposure depends on local conditions. Follow local public-health alerts and care-team advice. Evidence about heat risk does not establish the effectiveness of a traditional seasonal regimen.",
+    "evidenceHi": "विश्व स्वास्थ्य संगठन अत्यधिक गर्मी को स्वास्थ्य के लिए जोखिम मानता है और आधिकारिक चेतावनियों से अवगत रहने की सलाह देता है। गर्मी का मौजूदा जोखिम स्थानीय परिस्थितियों पर निर्भर करता है। स्थानीय जनस्वास्थ्य चेतावनियों और अपनी देखभाल टीम की सलाह पर ध्यान दें। गर्मी के जोखिम का साक्ष्य किसी पारंपरिक ऋतुचर्या की प्रभावशीलता सिद्ध नहीं करता।",
+    "sources": ["https://www.niti.gov.in/hi/node/2356", "https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health"]
+  },
+  {
+    "category": "YOGA",
+    "titleEn": "Yoga, breath and Pranayama",
+    "titleHi": "योग, श्वास और प्राणायाम",
+    "summaryEn": "An overview of breathing in yoga and what research on yoga can tell us.",
+    "summaryHi": "योग में श्वास की भूमिका और योग पर हुए शोध से क्या पता चलता है।",
+    "traditionEn": "Yoga includes practices involving movement, attention and breathing. Pranayama refers to breathing practices within yoga. Different traditions teach these practices in different ways and place them within a broader approach to practice.",
+    "traditionHi": "योग में गतिविधि, ध्यान और श्वास से जुड़े अभ्यास शामिल हैं। प्राणायाम योग के भीतर श्वास से जुड़े अभ्यासों को कहा जाता है। अलग-अलग परंपराएँ इन्हें अलग तरीकों से सिखाती हैं और योग के व्यापक अभ्यास में स्थान देती हैं।",
+    "evidenceEn": "NCCIH describes possible benefits of some yoga programs for stress and balance. Studies differ in the practices used, so their results do not establish the effect of every breathing technique. This article gives no breathing sequence. Ask a qualified instructor about safe modifications when needed.",
+    "evidenceHi": "NCCIH के अनुसार कुछ योग कार्यक्रमों से तनाव और संतुलन में लाभ संभव है। अध्ययनों में अलग-अलग अभ्यास इस्तेमाल होते हैं, इसलिए उनके परिणाम हर श्वास तकनीक का प्रभाव सिद्ध नहीं करते। यह लेख अभ्यास का क्रम नहीं बताता। ज़रूरत होने पर किसी योग्य प्रशिक्षक से सुरक्षित बदलावों के बारे में पूछें।",
+    "sources": ["https://www.pib.gov.in/PressNoteDetails.aspx?ModuleId=3&NoteId=158961&lang=2&reg=48", "https://www.nccih.nih.gov/health/yoga-effectiveness-and-safety/"]
+  },
+  {
+    "category": "MYTHS",
+    "titleEn": "Myths about natural products and detox",
+    "titleHi": "प्राकृतिक उत्पादों और डिटॉक्स से जुड़े मिथक",
+    "summaryEn": "Two common claims and the evidence a reader should look for.",
+    "summaryHi": "दो आम दावे और उन्हें परखने के लिए किस तरह का साक्ष्य देखें।",
+    "traditionEn": "Words such as cleansing and natural can carry different meanings in traditional practice and in advertising. Ask what a claim refers to, whether it is a historical description, the name of a product, or a measurable clinical outcome.",
+    "traditionHi": "‘शोधन’ और ‘प्राकृतिक’ जैसे शब्दों के अर्थ पारंपरिक अभ्यास और विज्ञापन में अलग हो सकते हैं। समझें कि दावा किस बारे में है—किसी ऐतिहासिक वर्णन, उत्पाद के नाम या मापे जा सकने वाले नैदानिक परिणाम के बारे में।",
+    "evidenceEn": "Myth: a natural label guarantees safety. Some Ayurvedic products have contained harmful metals, and some supplements interact with medicines. Myth: commercial cleanses are proven to remove toxins. NCCIH reports a lack of convincing evidence for that claim. Look for studies of the specific product or practice and the outcome being advertised.",
+    "evidenceHi": "मिथक: ‘प्राकृतिक’ का लेबल सुरक्षा की गारंटी है। कुछ आयुर्वेदिक उत्पादों में हानिकारक धातुएँ पाई गई हैं और कुछ सप्लीमेंट दवाओं के साथ परस्पर क्रिया करते हैं। मिथक: बाज़ार में बिकने वाले डिटॉक्स उपाय शरीर से विषैले पदार्थ निकालने में सिद्ध हैं। NCCIH के अनुसार इस दावे के पक्ष में ठोस साक्ष्य नहीं हैं। उसी उत्पाद या अभ्यास और विज्ञापन में बताए गए परिणाम पर हुए अध्ययन देखें।",
+    "sources": ["https://www.nccih.nih.gov/health/ayurvedic-medicine-in-depth", "https://www.nccih.nih.gov/health/detoxes-and-cleanses-what-you-need-to-know", "https://www.nccih.nih.gov/health/safety"]
+  }
+]
