@@ -7,6 +7,7 @@ type Answer = {
   message: string;
   entries: { source: string; text: string }[];
   action?: 'portal-notices' | 'portal-appointments';
+  emergency?: boolean;
   reference?: string;
   hosted?: boolean;
   unavailable?: boolean;
@@ -154,6 +155,7 @@ export default function AyurAi({ open, onClose, navigate }: { open: boolean; onC
             <div className="ayurai-bubble">
               <span className="ayurai-speaker">AyurAI</span>
               <p>{assistant.message}</p>
+              {assistant.emergency && <a href="tel:112">{t('Call 112 in India', 'भारत में 112 पर कॉल करें')}</a>}
               {assistant.unavailable && <small>{t('The conversational model is unavailable.', 'संवाद मॉडल अभी उपलब्ध नहीं है।')}</small>}
               {assistant.hosted && <small>{t('Hosted demo reply', 'होस्टेड डेमो उत्तर')}</small>}
               {assistant.recordOnly && <small>{t('Saved-record mode is active.', 'दर्ज रिकॉर्ड मोड सक्रिय है।')}</small>}

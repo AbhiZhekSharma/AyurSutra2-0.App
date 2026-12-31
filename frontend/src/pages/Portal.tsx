@@ -7,7 +7,7 @@ import LoadingPanel from '@/components/LoadingPanel';
 import WorkspaceWelcome from '@/components/WorkspaceWelcome';
 import AccountInvitationForm from '@/components/AccountInvitationForm';
 import EmailVerificationCode from '@/components/EmailVerificationCode';
-import ProfileEditor from '@/components/ProfileEditor';
+import ProfileEditor, { type BookingStatus } from '@/components/ProfileEditor';
 import CatalogManager from '@/components/CatalogManager';
 import TreatmentJourney from '@/components/TreatmentJourney';
 import NotificationInbox from '@/components/NotificationInbox';
@@ -38,7 +38,7 @@ async function api(path: string, body?: unknown) {
   if (response.status === 401) throw new Error('Invalid credentials or expired session');
   if (response.status === 400 && path === 'invitations/accept') throw new Error('This invitation is invalid or expired. Ask your clinic for a new invitation.');
   if (response.status === 429) throw new Error('Too many attempts. Wait a few minutes and try again.');
-  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  if (!response.ok) throw new Error('Unable to complete the request. Try again.');
   return response.status === 204 ? null : response.json();
 }
 
@@ -64,10 +64,10 @@ export default function Portal() {
   const [activeSection, setActiveSection] = useState('portal-overview');
   const [chatOpen, setChatOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [profileWelcome, setProfileWelcome] = useState<{ id: string; name: string; timeZone?: string }>();
+  const [profileWelcome, setProfileWelcome] = useState<{ id: string; name: string; timeZone?: string; bookingStatus?: BookingStatus }>();
   const userId = user?.id;
-  const updateWelcome = useCallback((name: string, timeZone?: string) => {
-    if (userId) setProfileWelcome({ id: userId, name, timeZone });
+  const updateWelcome = useCallback((name: string, timeZone?: string, bookingStatus?: BookingStatus) => {
+    if (userId) setProfileWelcome({ id: userId, name, timeZone, bookingStatus });
   }, [userId]);
   const pendingDoctor = user?.role === 'DOCTOR' && !user.verifiedAt;
 
@@ -257,7 +257,7 @@ export default function Portal() {
             {patient && <><button className="patient-chat-launch" aria-label={hindi ? 'आयुरएआई खोलें' : 'Open AyurAI'} aria-haspopup="dialog" onClick={() => setChatOpen(true)}><MessageCircle aria-hidden="true" size={22}/><span>AyurAI</span></button>
               <AyurAi key={user.id} open={chatOpen} onClose={() => setChatOpen(false)} navigate={target => { setChatOpen(false); showSection(target); }}/></>}
             <div id="portal-overview" tabIndex={-1} hidden={hide('portal-overview')}>
-              {patient ? <PatientOverview key={user.id} name={profileWelcome?.id === user.id ? profileWelcome.name : undefined} timeZone={profileWelcome?.id === user.id ? profileWelcome.timeZone : undefined}/> :
+              {patient ? <PatientOverview key={user.id} name={profileWelcome?.id === user.id ? profileWelcome.name : undefined} timeZone={profileWelcome?.id === user.id ? profileWelcome.timeZone : undefined} bookingStatus={profileWelcome?.id === user.id ? profileWelcome.bookingStatus : undefined}/> :
                 <Suspense fallback={<LoadingPanel label={hindi ? 'सारांश लोड हो रहा है…' : 'Loading overview…'}/>}> <DashboardSummary key={user.id}/></Suspense>}
             </div>
             {patient && <section id="portal-learning" tabIndex={-1} hidden={hide('portal-learning')} aria-label={hindi ? 'AyurGyan पुस्तकालय' : 'AyurGyan library'}>
@@ -273,7 +273,7 @@ export default function Portal() {
                 <div id="portal-profile" tabIndex={-1} className="workspace-section" hidden={hide('portal-account')}><ProfileEditor key={user.id} role={user.role} onDisplayName={updateWelcome}/></div>
                 {user.role === 'DOCTOR' && !user.verifiedAt ? <p>{copy('Appointment and availability tools unlock after an admin verifies your credentials.')}</p> : (
                   <>
-                    <div id="portal-appointments" tabIndex={-1} className="workspace-section" hidden={hide('portal-appointments')}><Appointments role={user.role}/></div>
+                    <div id="portal-appointments" tabIndex={-1} className="workspace-section" hidden={hide('portal-appointments')}><Appointments role={user.role} bookingStatus={profileWelcome?.id === user.id ? profileWelcome.bookingStatus : undefined}/></div>
                     {user.role === 'DOCTOR' && <div id="portal-availability" tabIndex={-1} className="workspace-section"><Availability/></div>}
                     <div id="portal-journey" tabIndex={-1} className="workspace-section" hidden={hide('portal-journey')}>
                       {patient && <nav aria-label={hindi ? 'देखभाल दृश्य' : 'Care views'} className="patient-care-nav">
@@ -313,7 +313,7 @@ export default function Portal() {
             changeMode('login');
             setEmail(signup.email);
             setFailed(false);
-            setMessage('Registration received. Try signing in, or reset your password if you already have an account.');
+            setMessage('Registration received. Check your inbox for a verification link if this is a new account. You can request a new link from sign-in.');
           }}/>
         ) : (
           <form id="auth-form" tabIndex={-1} aria-busy={busy} onSubmit={submit} className="space-y-4" key={mode}>

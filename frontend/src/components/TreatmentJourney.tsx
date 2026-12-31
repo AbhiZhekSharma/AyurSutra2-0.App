@@ -15,7 +15,7 @@ const phases = [
 ] as const;
 type Path = `/api/v1/${string}`;
 type Plan = {
-  id: string; appointmentId: string; title: string; appointment: { status: string;patient:{carePreferences:{zone:string}|null} };
+  id: string; appointmentId: string; title: string; appointment: { status: string;patient: { carePreferences: {zone: string} | null; displayName?: string; age?: number | null } };
   preparationInstructions: string | null;
   therapyInstructions: string | null;
   recoveryInstructions: string | null;
@@ -33,10 +33,10 @@ function phaseText(plan: Plan, phase: string) {
   if (phase === 'PASCHATKARMA') return plan.recoveryInstructions;
   return null;
 }
-type Appointment = { id: string; startsAt: string; status: string; counterpartName: string | null };
+type Appointment = { id: string; patientId: string; startsAt: string; status: string; counterpartName: string | null };
 
-async function request<Result>(path: Path, body?: unknown): Promise<Result> {
-  const response = await apiFetch(path, body);
+async function request<Result>(path: Path, body?: unknown, method: 'POST' | 'PUT' = 'POST'): Promise<Result> {
+  const response = await apiFetch(path, body, method);
   if (response.status === 409) throw new Error('The treatment plan changed. Refresh and try again.');
   if (!response.ok) throw new Error('Unable to complete the treatment journey request.');
   return response.json();
@@ -63,12 +63,12 @@ export default function TreatmentJourney({ role, patientSection }: { role: 'PATI
     return () => { current = false; };
   }, [role, version]);
 
-  async function save(path: Path, body: unknown) {
+  async function save(path: Path, body: unknown, method: 'POST' | 'PUT' = 'POST') {
     setBusy(true);
     setMessage('');
     setFailed(false);
     try {
-      await request(path, body);
+      await request(path, body, method);
       setVersion((previous) => previous + 1);
       setMessage('Saved.');
       return true;
@@ -81,11 +81,11 @@ export default function TreatmentJourney({ role, patientSection }: { role: 'PATI
     }
   }
 
-  function submit(path: Path) {
+  function submit(path: Path, method: 'POST' | 'PUT' = 'POST') {
     return async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       const form = event.currentTarget;
-      if (await save(path, Object.fromEntries(new FormData(form)))) form.reset();
+      if (await save(path, Object.fromEntries(new FormData(form)), method) && method === 'POST') form.reset();
     };
   }
 
@@ -110,23 +110,38 @@ export default function TreatmentJourney({ role, patientSection }: { role: 'PATI
       )}
       {plans?.map((plan) => {
         const writable = ['CONFIRMED', 'COMPLETED'].includes(plan.appointment.status);
+        const consultation = appointments.find(visit => visit.id === plan.appointmentId);
+        const followUps = consultation ? appointments.filter(visit => visit.patientId === consultation.patientId &&
+          visit.status === 'CONFIRMED' && Date.parse(visit.startsAt) > Date.now() &&
+          Date.parse(visit.startsAt) >= Date.parse(consultation.startsAt)) : [];
         const patientToday = new Intl.DateTimeFormat('en-CA',{timeZone:plan.appointment.patient.carePreferences?.zone??'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
         return <article key={plan.id} className="care-plan space-y-3 rounded border p-3">
           <h3 className="font-semibold">{plan.title}</h3>
           {plan.restrictions && <p>{language==='hi'?'देखभाल संबंधी प्रतिबंध':'Care restrictions'} · {plan.restrictions}</p>}
+          {role === 'DOCTOR' && plan.appointment.patient.displayName && <p>{plan.appointment.patient.displayName}
+            {plan.appointment.patient.age != null && <> · {new Intl.NumberFormat(language, { style: 'unit', unit: 'year' }).format(plan.appointment.patient.age)}</>}
+          </p>}
           {role==='DOCTOR' && writable && <>
+            <details><summary>{language === 'hi' ? 'योजना का नाम बदलें' : 'Rename treatment plan'}</summary>
+              <form onSubmit={submit(`/api/v1/care/${plan.id}/title`, 'PUT')}>
+                <label>{copy('Plan title')}<input key={plan.title} className={field} name="title" required maxLength={160} defaultValue={plan.title}/></label>
+                <button disabled={busy}>{language === 'hi' ? 'नाम सहेजें' : 'Save title'}</button>
+              </form>
+            </details>
             <details><summary>{language==='hi'?'प्रतिबंध बदलें':'Update care restrictions'}</summary>
               <form onSubmit={submit(`/api/v1/care/${plan.id}/restrictions`)}><label>{language==='hi'?'संशोधित प्रतिबंध':'Revised restrictions'}<textarea required name="description" maxLength={2000} defaultValue={plan.restrictions??''}/></label>
                 <button disabled={busy}>{language==='hi'?'सहेजें और अनुस्मारक रद्द करें':'Save and cancel pending plan reminders'}</button></form>
             </details>
             <CareReminders doctor planId={plan.id} sources={[
+              { category: 'CONDITION_CARE', id: plan.id, label: careLabel('CONDITION_CARE', language === 'hi') },
               ...plan.activities.filter(a=>!a.completedAt&&!a.skippedAt).map(a=>({category:a.category,id:a.id,label:a.title})),
               ...plan.prescriptions.map(p=>({category:'MEDICATION',id:p.id,label:p.medication})),
               ...plan.sessions.filter(s=>s.reservation.status==='CONFIRMED').map(s=>({category:'THERAPY',id:s.id,label:s.therapyName})),
               ...plan.observations.map(o=>({category:'REPORT',id:o.id,label:o.title})),
               ...(plan.preparationInstructions?[{category:'PREPARATION',id:plan.id,label:careLabel('PREPARATION',language==='hi')}]:[]),
               ...(plan.recoveryInstructions?[{category:'RECOVERY',id:plan.id,label:careLabel('RECOVERY',language==='hi')}]:[]),
-              ...(plan.appointment.status==='CONFIRMED'?[{category:'FOLLOW_UP',id:plan.appointmentId,label:careLabel('FOLLOW_UP',language==='hi')}]:[])
+              ...followUps.map(visit => ({ category: 'FOLLOW_UP', id: visit.id,
+                label: careLabel('FOLLOW_UP', language === 'hi') + ' · ' + new Date(visit.startsAt).toLocaleString(language) })),
             ]}/>
           </>}
           <section className="space-y-2 plan-activities">

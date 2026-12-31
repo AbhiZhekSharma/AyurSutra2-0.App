@@ -5,7 +5,8 @@ import { deliverInApp } from './delivery';
 
 export const activities = ['ACTIVITY','YOGA','VYAYAM','PRANAYAMA','AHARA','VIHARA','DINACHARYA','HYDRATION'] as const;
 export const wellness = ['MORNING','EVENING','CHECK_IN','HYDRATION'] as const;
-export const categories = [...new Set([...activities, ...wellness, 'MEDICATION','THERAPY','PREPARATION','RECOVERY','FOLLOW_UP','REPORT'])];
+export const conditionCare = 'CONDITION_CARE';
+export const categories = [...new Set([...activities, ...wellness, 'MEDICATION','THERAPY','PREPARATION','RECOVERY','FOLLOW_UP','REPORT',conditionCare])];
 export const defaults = { language: 'en', zone: 'Asia/Kolkata', quietStart: '22:00', quietEnd: '07:00', categories: [] as string[] };
 
 export function quietUntil(now: Date, zone: string, start: string, end: string) {
@@ -25,19 +26,31 @@ export function quietUntil(now: Date, zone: string, start: string, end: string) 
   throw new Error('Quiet hours could not be resolved');
 }
 
-type Source = Pick<CareReminder, 'planId'|'source'|'category'|'userId'>;
+type Source = Pick<CareReminder, 'planId'|'source'|'category'|'userId'|'patientInstructions'>;
 export async function approved(tx: Prisma.TransactionClient, job: Source) {
   if (!job.planId) {
     if (!wellness.some(kind => kind === job.category) || job.source !== 'self') return false;
     return job.category !== 'HYDRATION' || !await tx.treatmentPlan.count({where:{appointment:{patientId:job.userId},restrictions:{not:null}}});
   }
-  const plan = await tx.treatmentPlan.findFirst({ where: { id: job.planId, appointment: { patientId: job.userId, status: { in: ['COMPLETED','CONFIRMED'] } } } });
+  const plan = await tx.treatmentPlan.findFirst({
+    where: { id: job.planId, appointment: { patientId: job.userId, status: { in: ['COMPLETED','CONFIRMED'] } } },
+    include: { appointment: { select: { doctorId: true, startsAt: true } } },
+  });
   if (!plan) return false;
   const where = { id: job.source, planId: plan.id };
   switch (job.category) {
+    case conditionCare: return job.source === plan.id && Boolean(job.patientInstructions?.trim()) &&
+      Boolean(await tx.user.findFirst({
+        where: { id: plan.appointment.doctorId, role: 'DOCTOR', active: true, verifiedAt: { not: null } },
+        select: { id: true },
+      }));
     case 'PREPARATION': return job.source === plan.id && !!plan.preparationInstructions;
     case 'RECOVERY': return job.source === plan.id && !!plan.recoveryInstructions;
-    case 'FOLLOW_UP': return job.source === plan.appointmentId && !!await tx.appointment.findFirst({ where: { id: job.source, status: 'CONFIRMED', startsAt: { gt: new Date() } } });
+    case 'FOLLOW_UP': return !!await tx.appointment.findFirst({
+      where: { id: job.source, patientId: job.userId, doctorId: plan.appointment.doctorId, therapySession: null,
+        status: 'CONFIRMED', startsAt: { gt: new Date(), gte: plan.appointment.startsAt } },
+      select: { id: true },
+    });
     case 'REPORT': return !!await tx.clinicalObservation.findFirst({ where, select: { id: true } });
     case 'MEDICATION': return !!await tx.prescription.findFirst({ where, select: { id: true } });
     case 'THERAPY': return !!await tx.therapySession.findFirst({ where: { ...where, reservation: { status: 'CONFIRMED', startsAt: { gt: new Date() } } }, select: { id: true } });

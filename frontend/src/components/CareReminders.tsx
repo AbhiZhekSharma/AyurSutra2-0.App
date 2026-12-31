@@ -27,6 +27,7 @@ export function CareReminders({doctor=false,planId,sources=[]}:{doctor?:boolean;
   const [feedback,setFeedback]=useState('');
   const [busy,setBusy]=useState(false);
   const [open,setOpen]=useState(false);
+  const [selectedSource, setSelectedSource] = useState('');
   const [version,refresh]=useState(0);
   useEffect(()=>{
     const sync=()=>refresh(n=>n+1);
@@ -54,11 +55,13 @@ export function CareReminders({doctor=false,planId,sources=[]}:{doctor?:boolean;
   }
   const prefs=data?.preferences;
   const choices=doctor?sources:['MORNING','EVENING','CHECK_IN','HYDRATION'].map(category=>({category,id:'',label:careLabel(category,hi)}));
+  const sourceKey = (source: {category: string; id: string}) => source.category + ':' + source.id;
+  const selection = choices.find(choice => sourceKey(choice) === selectedSource) ?? choices[0];
   function schedule(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const f=new FormData(e.currentTarget);
-    const choice=choices[Number(f.get('choice'))];
-    if(choice)void save('/api/v1/notifications/care',{category:choice.category,source:choice.id||undefined,planId,days:Number(f.get('days')),at:new Date(String(f.get('time'))).toISOString()});
+    if(selection)void save('/api/v1/notifications/care',{category:selection.category,source:selection.id||undefined,planId,days:Number(f.get('days')),at:new Date(String(f.get('time'))).toISOString(),
+      ...(selection.category === 'CONDITION_CARE' ? { instructions: f.get('instructions') } : {})});
   }
   return <details onToggle={e=>setOpen(e.currentTarget.open)} className="space-y-3 rounded border p-3"><summary>{doctor?t('Plan reminders','योजना अनुस्मारक'):t('My daily care reminders','मेरे दैनिक देखभाल अनुस्मारक')}</summary>
     {prefs && data && <section><h3>{t("Today's activities","आज की गतिविधियाँ")}</h3>
@@ -83,7 +86,12 @@ export function CareReminders({doctor=false,planId,sources=[]}:{doctor?:boolean;
       {data.medications.map(m=><li key={m.id}>{m.prescription?.medication} · {new Date(m.availableAt).toLocaleString(hi?'hi':'en',{timeZone:prefs.zone})}</li>)}
     </ul>}
     {data && choices.length>0 && <form className="grid gap-2" onSubmit={schedule}>
-      <label>{doctor?t('Approved care record','स्वीकृत देखभाल रिकॉर्ड'):t('Optional wellness message','वैकल्पिक कुशलक्षेम संदेश')} <select name="choice">{choices.map((c,i)=><option key={c.category+c.id} value={i}>{c.label}</option>)}</select></label>
+      <label>{doctor?t('Approved care record','स्वीकृत देखभाल रिकॉर्ड'):t('Optional wellness message','वैकल्पिक कुशलक्षेम संदेश')}
+        <select name="choice" value={selection ? sourceKey(selection) : ''} onChange={event => setSelectedSource(event.target.value)}>{choices.map(c=><option key={sourceKey(c)} value={sourceKey(c)}>{c.label}</option>)}</select>
+      </label>
+      {selection?.category === 'CONDITION_CARE' && <label>{t('Approved patient instructions', 'स्वीकृत रोगी निर्देश')}
+        <textarea name="instructions" required maxLength={1000}/>
+      </label>}
       <label>{t('First reminder (device time)','पहला अनुस्मारक (डिवाइस समय)')} <input required type="datetime-local" name="time"/></label>
       <label>{t('Number of daily reminders','दैनिक अनुस्मारकों की संख्या')} <input type="number" required min="1" max="14" defaultValue="1" name="days"/></label>
       <button disabled={busy}>{t('Schedule reminder','अनुस्मारक निर्धारित करें')}</button>

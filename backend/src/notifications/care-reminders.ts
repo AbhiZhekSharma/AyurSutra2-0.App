@@ -4,7 +4,7 @@ import { IncomingMessage } from 'node:http';
 import { AuthService, Database } from '../auth/auth';
 import { uuidPattern } from '../request.dto';
 import { audit } from '../audit';
-import { approved, categories, defaults, wellness } from './care-worker';
+import { approved, categories, conditionCare, defaults, wellness } from './care-worker';
 
 const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
 class Preferences {
@@ -20,6 +20,7 @@ class Schedule {
   @IsOptional() @Matches(uuidPattern) source?: string;
   @IsISO8601({strict:true}) @Matches(/Z$/) at!: string;
   @IsInt() @Min(1) @Max(14) days!: number;
+  @IsOptional() @IsString() @Length(1,1000) instructions?: string;
 }
 class Adjustment {
   @IsIn(['CANCEL','SNOOZE','RESCHEDULE']) action!: 'CANCEL'|'SNOOZE'|'RESCHEDULE';
@@ -55,7 +56,7 @@ export class CareRemindersController {
   }
   @Get()
   @Header('Cache-Control','no-store')
-  async overview(@Req() req: IncomingMessage,@Query('planId') planId?:string) {
+  async overview(@Req() req: IncomingMessage,@Query('planId') planId?:string,@Query('view') view?: string) {
     const user = await this.auth.current(req);
     if (user.role === 'ADMIN' || (user.role === 'DOCTOR' && !user.verifiedAt)) throw new ForbiddenException();
     const [savedPreferences, profile] = user.role === 'PATIENT' ? await Promise.all([
@@ -64,15 +65,22 @@ export class CareRemindersController {
     ]) : [null, null];
     const preferences = user.role === 'PATIENT' ? savedPreferences ?? { ...defaults, zone: profile?.timeZone ?? defaults.zone } : null;
     const where = user.role === 'PATIENT' ? {userId:user.id} : {planId,plan:{appointment:{doctorId:user.id}}};
-    const [upcoming,history] = await Promise.all([
-      this.db.careReminder.findMany({where:{...where,status:'PENDING'},orderBy:{dueAt:'asc'},take:100}),
-      this.db.careReminder.findMany({where:{...where,status:{not:'PENDING'}},orderBy:{dueAt:'desc'},take:100})
-    ]);
     const zone = profile?.timeZone ?? preferences?.zone ?? defaults.zone;
     const today = new Date(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+'T00:00:00Z');
-    const todayActivities = user.role === 'PATIENT' ? await this.db.dailyActivity.findMany({where:{localDate:today,plan:{appointment:{patientId:user.id,status:{in:['CONFIRMED','COMPLETED']}}}},select:{id:true,title:true,category:true,completedAt:true,skippedAt:true},orderBy:{id:'asc'}}) : [];
-    const therapies = user.role === 'PATIENT' ? await this.db.therapySession.findMany({where:{reservation:{patientId:user.id,status:'CONFIRMED',endsAt:{gt:new Date()}}},select:{id:true,therapyName:true,reservation:{select:{startsAt:true}}},orderBy:{reservation:{startsAt:'asc'}},take:10}) : [];
-    const medications = user.role === 'PATIENT' ? await this.db.notification.findMany({where:{userId:user.id,kind:'MEDICATION_REMINDER',readAt:null,availableAt:{gt:new Date()}},select:{id:true,availableAt:true,prescription:{select:{medication:true}}},orderBy:{availableAt:'asc'},take:10}) : [];
+    const todayActivitiesQuery = user.role === 'PATIENT' ? this.db.dailyActivity.findMany({where:{localDate:today,plan:{appointment:{patientId:user.id,status:{in:['CONFIRMED','COMPLETED']}}}},select:{id:true,title:true,category:true,completedAt:true,skippedAt:true},orderBy:{id:'asc'}}) : [];
+    const therapiesQuery = user.role === 'PATIENT' ? this.db.therapySession.findMany({where:{reservation:{patientId:user.id,status:'CONFIRMED',endsAt:{gt:new Date()}}},select:{id:true,therapyName:true,reservation:{select:{startsAt:true}}},orderBy:{reservation:{startsAt:'asc'}},take:10}) : [];
+    if (view === 'home') {
+      if (user.role !== 'PATIENT') throw new ForbiddenException();
+      const [todayActivities, therapies] = await Promise.all([todayActivitiesQuery, therapiesQuery]);
+      return { todayActivities, therapies };
+    }
+    const [upcoming,history,todayActivities,therapies,medications] = await Promise.all([
+      this.db.careReminder.findMany({where:{...where,status:'PENDING'},orderBy:{dueAt:'asc'},take:100}),
+      this.db.careReminder.findMany({where:{...where,status:{not:'PENDING'}},orderBy:{dueAt:'desc'},take:100}),
+      todayActivitiesQuery,
+      therapiesQuery,
+      user.role === 'PATIENT' ? this.db.notification.findMany({where:{userId:user.id,kind:'MEDICATION_REMINDER',readAt:null,availableAt:{gt:new Date()}},select:{id:true,availableAt:true,prescription:{select:{medication:true}}},orderBy:{availableAt:'asc'},take:10}) : [],
+    ]);
     return { preferences, upcoming, history, todayActivities, therapies, medications };
   }
   @Post()
@@ -89,13 +97,17 @@ export class CareRemindersController {
         userId = plan.appointment.patientId;
       } else if (actor.role !== 'PATIENT' || !wellness.some(kind=>kind===body.category)) throw new ForbiddenException();
       const source = body.source ?? 'self';
-      const data = {userId, planId:body.planId ?? null, category:body.category,source};
+      const patientInstructions = body.instructions?.trim() || null;
+      if (body.category === conditionCare ? !patientInstructions : body.instructions != null) throw new BadRequestException();
+      const data = {userId, planId:body.planId ?? null, category:body.category,source,patientInstructions};
       const prefs = await tx.carePreferences.findUnique({where:{userId}});
       if (!prefs?.categories.includes(body.category)) throw new BadRequestException('Patient opt-in required');
       if (!await approved(tx,data)) throw new BadRequestException('Care source unavailable');
       if (await tx.careReminder.count({where:{userId,status:'PENDING'}})+body.days>200) throw new BadRequestException('Pending reminder limit reached');
       const dates = await tx.$queryRaw<{due:Date}[]>`SELECT CASE WHEN n=0 THEN ${at}::timestamptz ELSE ((${at}::timestamptz AT TIME ZONE ${prefs.zone}) + n * interval '1 day') AT TIME ZONE ${prefs.zone} END AS due FROM generate_series(0,${body.days-1}::int) n`;
-      return tx.careReminder.createMany({data:dates.map(({due})=>({...data,dueAt:due,scheduledAt:due})),skipDuplicates:true});
+      const saved = await tx.careReminder.createMany({data:dates.map(({due})=>({...data,dueAt:due,scheduledAt:due})),skipDuplicates:true});
+      if (saved.count && body.category === conditionCare) await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, body.planId);
+      return saved;
     },{isolationLevel:'Serializable'});
   }
   @Post(':id/adjust')

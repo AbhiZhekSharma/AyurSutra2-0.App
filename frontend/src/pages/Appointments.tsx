@@ -4,20 +4,26 @@ import { apiFetch } from '@/lib/api';
 import { CalendarDays, Clock3 } from 'lucide-react';
 import LoadingPanel from '@/components/LoadingPanel';
 import { useLanguage } from '@/lib/language';
+import type { BookingStatus } from '@/components/ProfileEditor';
 
 type Slot = { startsAt: string; endsAt: string };
-type Appointment = Slot & { id: string; doctorId: string; counterpartName: string | null; status: string; closureKind: string | null; closureReason: string | null; treatmentPlan?: { id: string } | null };
+type Appointment = Slot & { id: string; doctorId: string; counterpartName: string | null; patientAge?: number | null; status: string; closureKind: string | null; closureReason: string | null; treatmentPlan?: { id: string } | null };
 type Doctor = { id: string; doctorProfile: { displayName: string; specializations: string[] } | null };
 type Closure = 'CANCELLED' | 'REJECTED';
 const activeStatuses = ['REQUESTED', 'CONFIRMED'];
-const dateLabel = (value: string) => new Date(value).toLocaleString(undefined, {
+const dateLabel = (value: string, language: string) => new Date(value).toLocaleString(language, {
   year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
 });
 
 async function request<Result>(path = '', body?: unknown): Promise<Result> {
   const response = await apiFetch(`/api/v1/appointments${path}`, body);
+  if (response.status === 403 && path === '' && body !== undefined) {
+    const error = await response.json();
+    if (error.code === 'PROFILE_REQUIRED') throw new Error('Complete your profile before booking.');
+    if (error.code === 'GUARDIAN_REVIEW_REQUIRED') throw new Error('Guardian review is required before online booking. Contact your clinic.');
+  }
   if (response.status === 409) throw new Error('That time or appointment is no longer available. Refresh and try again.');
-  if (!response.ok) throw new Error(`Appointment request failed (${response.status})`);
+  if (!response.ok) throw new Error('Unable to complete the appointment request. Try again.');
   return response.json();
 }
 
@@ -25,6 +31,7 @@ function SlotPicker({ doctorId, appointmentId, busy, onSubmit }: {
   doctorId: string; appointmentId?: string; busy: boolean; onSubmit: (slot: Slot) => Promise<boolean>;
 }) {
   const copy = useWorkflowCopy();
+  const language = useLanguage();
   const choiceId = useId();
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState('');
@@ -76,7 +83,7 @@ function SlotPicker({ doctorId, appointmentId, busy, onSubmit }: {
           <div><label className="block" htmlFor={choiceId}>{copy("Available times")}</label>
             <select id={choiceId} required className="block w-full rounded border p-2" value={choice} onChange={(event) => setChoice(event.target.value)}>
               <option value="">{copy("Choose a time")}</option>
-              {slots.map((slot) => <option key={slot.startsAt} value={slot.startsAt}>{dateLabel(slot.startsAt)}</option>)}
+              {slots.map((slot) => <option key={slot.startsAt} value={slot.startsAt}>{dateLabel(slot.startsAt, language)}</option>)}
             </select>
           </div>
           <button disabled={busy || !choice} className="rounded bg-emerald-700 p-2 text-white">{copy(appointmentId ? 'Request new time' : 'Request appointment')}</button>
@@ -86,9 +93,10 @@ function SlotPicker({ doctorId, appointmentId, busy, onSubmit }: {
   );
 }
 
-export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
+export default function Appointments({ role, bookingStatus }: { role: 'PATIENT' | 'DOCTOR'; bookingStatus?: BookingStatus }) {
   const copy = useWorkflowCopy();
-  const hi = useLanguage() === 'hi';
+  const language = useLanguage();
+  const hi = language === 'hi';
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'history'>('all');
   const [rows, setRows] = useState<Appointment[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -148,7 +156,15 @@ export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
           setReloadKey(key => key + 1);
         }}>{copy('Retry')}</button>
       </div>}
-      {!loadFailed && role === 'PATIENT' && (
+      {role === 'PATIENT' && bookingStatus !== 'READY' && (
+        <div className="workflow-feedback" role="status">
+          {copy(bookingStatus === 'GUARDIAN_REVIEW_REQUIRED'
+            ? 'Guardian review is required before online booking. Contact your clinic.'
+            : bookingStatus === 'PROFILE_REQUIRED' ? 'Complete your profile before booking.' : 'Open your profile to check booking eligibility.')}
+          {bookingStatus !== 'GUARDIAN_REVIEW_REQUIRED' && <> <a className="underline" href="#portal-profile">{copy('My profile')}</a></>}
+        </div>
+      )}
+      {!loadFailed && role === 'PATIENT' && bookingStatus === 'READY' && (
         <div className="space-y-2">
           <label className="block">{copy("Verified practitioner")}
             <select className="w-full rounded border p-2" value={doctorId} onChange={(event) => setDoctor(event.target.value)}>
@@ -170,7 +186,8 @@ export default function Appointments({ role }: { role: 'PATIENT' | 'DOCTOR' }) {
         <article key={appointment.id} className="space-y-2 rounded border p-3">
           <div className="visit-heading">
             <div><h3>{appointment.counterpartName ?? (hi ? 'परामर्श' : 'Consultation')}</h3>
-              <p><Clock3 size={14} aria-hidden="true"/><time dateTime={appointment.startsAt}>{dateLabel(appointment.startsAt)}</time></p></div>
+              <p><Clock3 size={14} aria-hidden="true"/><time dateTime={appointment.startsAt}>{dateLabel(appointment.startsAt, language)}</time></p>
+              {appointment.patientAge != null && <p>{hi ? 'आयु' : 'Age'} · {new Intl.NumberFormat(language, { style: 'unit', unit: 'year' }).format(appointment.patientAge)}</p>}</div>
             <p className="visit-status capitalize" data-status={appointment.status}>{copy((appointment.closureKind ?? appointment.status).toLowerCase())}</p>
           </div>
           {appointment.closureReason && <p className="break-words">{appointment.closureReason}</p>}

@@ -142,3 +142,15 @@ Admins save drafts. Clinical publication and withdrawal require an active, verif
 ## SOS contact and location boundaries
 
 Only the authenticated patient can read or write their own named contacts. The separate table holds at most three validated numbers and is outside general profile responses. Staging restricts table access to the existing application runtime role and keeps RLS enabled. The API receives no coordinates. Geolocation is held in memory until the dialog closes, and copying or device sharing requires a separate user confirmation.
+
+## Date of birth and reminder boundaries
+
+The birth date is stored as a calendar date. The patient may view and update it through their own profile. Requests for another patient’s profile are denied, and assigned doctors get age in years through their own visit and care queries. Age is calculated on read. Existing profiles without a date remain valid records. The migration has no backfill and has only been exercised locally.
+
+Follow-up reminders are limited to confirmed consultations for the same practitioner and patient within the plan chronology. The worker rechecks eligibility before delivery. AyurAI handles explicit emergency phrases before provider calls or care-record lookups. It provides a local-emergency-service prompt and links India’s 112 dialer. [Emergency Response Support System](https://www.mha.gov.in/emergency-response-support-system-erss)
+
+The frontend lockfile updates `minimatch` 11 to 11.0.25 and `postcss-selector-parser` to 6.1.6. Clean install, type checks, lint, build and both repository dependency audits passed. [Matcher advisory](https://github.com/advisories/GHSA-p9q2-3w37-w9wr), [selector parser advisory](https://github.com/advisories/GHSA-67xj-gfww-g738)
+
+The booking API applies the profile and age hold before checking or reserving a slot. Existing patient access and emergency controls are independent of booking eligibility. A saved birth date is protected from self-service changes pending an approved correction process. Medical history expansion, guardian evidence collection, access and deletion policy remain pending approval. [Guardian and retention design](PATIENT_DATA_GOVERNANCE.md)
+
+Automatic registration verification uses the existing hashed single-use link mechanism. Account creation and audit commit before mail is requested. Only the new account is eligible for the automatic attempt. Provider errors do not disclose account existence through the public endpoint. Allowlisted failure metadata excludes identities, content, tokens and provider response bodies.

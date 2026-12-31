@@ -93,7 +93,7 @@ try {
     await login(doctor, 'Doctor');
     step = 'patient profile write';
     await login(patient, 'Patient');
-    await call(patient, '/profiles/patient', 200, { displayName: profileName, timeZone: 'UTC' }, 'PUT');
+    await call(patient, '/profiles/patient', 200, { displayName: profileName, timeZone: 'UTC', dateOfBirth: '2000-01-02' }, 'PUT');
   } else {
     step = 'restored patient sign-in';
     await login(patient, 'Patient');

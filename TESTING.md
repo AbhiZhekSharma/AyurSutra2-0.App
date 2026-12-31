@@ -217,3 +217,17 @@ Prisma validation, backend build, two targeted PostgreSQL cases, frontend type c
 ## Transactional account email
 
 Seven targeted tests passed against the isolated PostgreSQL database, covering reset and verification links, signed-in verification codes, role restrictions, invitation redemption and manual fallback, and the Resend request contract with a simulated endpoint. Backend build, frontend type check, lint and build passed. Installed Chrome with `PATIENT_UX_CAPTURE=accounts` passed the doctor invitation flow from the Admin form through the local inbox, redemption and the doctor approval gate. Live provider delivery was not exercised.
+
+## Requirements audit regression checks
+
+All 23 migrations applied to disposable loopback PostgreSQL, Prisma reported no schema differences, and all 42 regression tests passed. The coverage additions include calendar-date validation, age boundary cases, scoped doctor age and care edits, follow-up ownership, cancelled reminder suppression, and bilingual AyurAI emergency responses. Backend Prisma and TypeScript checks passed.
+
+Installed Chrome with `PATIENT_UX_CAPTURE=audit` passed the local portal suite using synthetic accounts and the local mailbox. The role workspaces fit at 320, 390, 430 and 768 CSS pixels. The patient Home checks included alignment, mobile and desktop navigation, touch targets, visible controls and accessibility. The final run after clean install also verified doctor age display, plan-title editing and the AyurAI emergency link. Screenshots and diagnostics are under `frontend/test-results/0ad688b9-65f9-44b4-bc9f-52bdf401bcae`. The corrected viewport assertion accounts for the desktop-only AyurGyan navigation link.
+
+Clean frontend `npm ci`, TypeScript, lint and build passed after updating the affected transitive dependencies. Full and production-only npm audits returned zero advisories in both packages.
+
+## Booking eligibility and automatic registration verification
+
+A disposable PostgreSQL database ran the first 22 migrations and received a synthetic legacy profile. Migration 23 preserved that profile's original values and left birth date null. Prisma reported no schema differences. All 44 backend tests passed, including incomplete and minor booking denial, date correction protection, registration delivery failure and duplicate handling, owned record access and condition reminder consent and authorization.
+
+The final local Chrome run passed the role and care workflows using synthetic data and the local inbox. It exercised the blocked new-booking UI, profile completion, automatic signup verification email and SOS controls. Evidence is in `frontend/test-results/258e4474-6bdf-4e7d-a1c7-061da96928ba`. No production mail was sent.

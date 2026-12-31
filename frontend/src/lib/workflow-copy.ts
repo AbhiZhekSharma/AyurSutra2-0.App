@@ -1,6 +1,14 @@
 import { useLanguage } from './language';
 
 const hindi: Record<string, string> = {
+  "Complete your profile before booking.": "बुकिंग से पहले अपनी प्रोफ़ाइल पूरी करें।",
+  "Guardian review is required before online booking. Contact your clinic.": "ऑनलाइन बुकिंग से पहले अभिभावक की समीक्षा आवश्यक है। अपने क्लिनिक से संपर्क करें।",
+  "Open your profile to check booking eligibility.": "बुकिंग की पात्रता जाँचने के लिए अपनी प्रोफ़ाइल खोलें।",
+  "Date of birth corrections require clinic review.": "जन्म तिथि में सुधार के लिए क्लिनिक से जाँच कराएँ।",
+  "Registration received. Check your inbox for a verification link if this is a new account. You can request a new link from sign-in.": "पंजीकरण अनुरोध मिला। नया खाता है तो सत्यापन लिंक के लिए अपना इनबॉक्स देखें। साइन इन स्क्रीन से नया लिंक माँग सकते हैं।",
+  "Cancel": "रद्द करें",
+  "Unable to complete the appointment request. Try again.": "अपॉइंटमेंट का अनुरोध पूरा नहीं हुआ। फिर से कोशिश करें।",
+  "Unable to complete the request. Try again.": "अनुरोध पूरा नहीं हुआ। फिर से कोशिश करें।",
   "Patient accounts": "रोगी खाते",
   "Filter loaded patients by email": "ईमेल से रोगी खोजें",
   "Loading patients…": "रोगी खाते लोड हो रहे हैं…",

@@ -208,3 +208,13 @@ AyurGyan is deployed with eight unpublished drafts. The existing SOS dialog now 
 ## Transactional account mail
 
 Verification links and codes and password reset reuse the existing local inbox and Resend adapter. Admins can now opt to email a doctor invitation through the configured transport. Private code sharing remains available, and doctor clinical access still requires approval. The Render and DNS setup is documented. Live credentials and production configuration were left untouched.
+
+## Requirements audit after the doctor invitation release
+
+The local candidate adds mandatory date of birth on profile save, age in assigned doctor views, audited plan-title edits, linked follow-up reminders and explicit emergency routing in AyurAI. Cancelled medication reminders no longer reappear in the inbox. Today’s Care uses a smaller response and Home preserves cards whose requests succeeded. The [requirements audit](REQUIREMENTS_AUDIT.md) records each workflow, its coverage and decisions still open.
+
+## Booking eligibility and registration verification
+
+New online bookings require a saved birth date and essential profile details. Incomplete patients retain the portal. A minor booking hold stays in place while guardian proofing and consent are designed and reviewed. Assigned verified clinicians can schedule condition reminders with saved instructions and patient opt-in. Existing medical history remains scoped and collection is frozen pending the governance decisions. [Patient data governance](PATIENT_DATA_GOVERNANCE.md)
+
+The deployed registration route returned 202 without invoking verification mail. The local candidate now requests verification only after a newly created patient commits, while keeping the response generic. Duplicate signup and send failures preserve the same public response. Sanitized mail warnings can identify the request source and provider HTTP status without recording addresses or codes. No corresponding logs were returned by the filtered 24-hour Render query. This does not establish provider delivery for any separate resend attempt.

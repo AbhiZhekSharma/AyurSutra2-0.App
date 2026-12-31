@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header, Module, NotFoundException, Param, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header, Module, NotFoundException, Param, Post, Put, Query, Req } from '@nestjs/common';
 import { PanchakarmaPhase, Prisma } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { IsEnum, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from 'class-validator';
@@ -11,6 +11,7 @@ import { futureInterval, SchedulingService } from '../scheduling/scheduling';
 import { Interval } from '../scheduling/slots';
 import { notify } from '../notifications/notifications';
 import { activities } from '../notifications/care-worker';
+import { patientAge } from '../domain/patient-age';
 
 function trim({ value }: { value: unknown }) {
   return typeof value === 'string' ? value.trim() : value;
@@ -136,7 +137,7 @@ class CareController {
     if (actor.role === 'ADMIN' || (actor.role === 'DOCTOR' && !actor.verifiedAt) ||
         (required && required !== actor.role)) throw new ForbiddenException();
     const where = actor.role === 'DOCTOR' ? { doctorId: actor.id } : { patientId: actor.id };
-    return { id: actor.id, where };
+    return { id: actor.id, role: actor.role, where };
   }
 
   @Get()
@@ -152,7 +153,10 @@ class CareController {
         symptoms: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
         observations: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
         prescriptions: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 },
-        appointment: { select: { status: true, patient: {select:{carePreferences:{select:{zone:true}}}} } },
+        appointment: { select: { status: true, patient: { select: {
+          carePreferences: { select: { zone: true } },
+          patientProfile: actor.role === 'DOCTOR' ? { select: { displayName: true, dateOfBirth: true, timeZone: true } } : false,
+        } } } },
         sessions: { orderBy: { reservation: { startsAt: 'asc' } }, take: 200, include: { reservation: { select: reservationFields } } },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
@@ -161,7 +165,12 @@ class CareController {
     if (plans.length) await this.db.auditLog.createMany({
       data: plans.map(({ id }) => ({ action: 'TREATMENT_PLAN_ACCESSED', actorId: actor.id, subjectId: id })),
     });
-    return plans;
+    return plans.map(plan => {
+      const { patientProfile, carePreferences } = plan.appointment.patient;
+      return { ...plan, appointment: { ...plan.appointment, patient: { carePreferences,
+        ...(patientProfile ? { displayName: patientProfile.displayName, age: patientAge(patientProfile.dateOfBirth, patientProfile.timeZone) } : {}),
+      } } };
+    });
   }
 
   @Post()
@@ -177,6 +186,14 @@ class CareController {
       await audit(tx, 'TREATMENT_PLAN_CHANGED', actor.id, plan.id);
       return plan;
     });
+  }
+
+  @Put(':id/title')
+  @Header('Cache-Control', 'no-store')
+  async rename(@Req() request: IncomingMessage, @Param('id') id: string, @Body() body: TitleDto) {
+    return this.writeClinicalRecord(request, id, tx => tx.treatmentPlan.update({
+      where: { id }, data: { title: body.title }, select: { id: true, title: true },
+    }));
   }
 
   @Post(':id/instructions')

@@ -5,8 +5,9 @@ const { createApp } = require('../dist/main');
 const { AuthService, Database, hashPassword } = require('../dist/auth/auth');
 const { AuthThrottle } = require('../dist/auth/throttle');
 const { loadConfig } = require('../dist/config');
+const { patientAge } = require('../dist/domain/patient-age');
 const { suggestSlots } = require('../dist/scheduling/slots');
-const { CareWorker, quietUntil } = require('../dist/notifications/care-worker');
+const { CareWorker, approved, quietUntil } = require('../dist/notifications/care-worker');
 const { localTopic } = require('../dist/ayurai/topics');
 const { inferConversation } = require('../dist/ayurai/conversation');
 const { OpenAiConversation } = require('../dist/ayurai/openai');
@@ -105,6 +106,8 @@ test('AyurAI staging demo requires explicit synthetic enrollment and only shows 
   const visitAnswer = await ask('आगामी अपॉइंटमेंट');
   assert.match(visitAnswer.message, /आगामी/);
   assert.equal(visitAnswer.entries[0].source, 'अपॉइंटमेंट · ' + visit.id);
+  assert.equal((await ask("I can't breathe")).emergency, true);
+  assert.match((await ask('सांस नहीं आ रही')).message, /112/);
   assert.equal((await ask('My care instructions')).entries[0].source, 'Plan · ' + plan.id);
   assert.equal((await ask('Show my prescriptions')).entries[0].source, 'Prescription · ' + prescription.id);
   assert.deepEqual((await ask('Show prescriptions for ' + patient.id, comparison.cookie)).entries, []);
@@ -370,10 +373,38 @@ test('dashboard shows scoped clinical aggregates and operational admin counts', 
   assert.equal(updated.upcomingVisits, data.upcomingVisits);
 });
 
+test('condition reminders require assigned clinician instructions and recipient opt-in', async () => {
+  const patient = await fixture('condition-patient', 'PATIENT');
+  const doctor = await fixture('condition-clinician', 'DOCTOR', true);
+  const other = await fixture('condition-unrelated', 'DOCTOR', true);
+  const appointment = await database.appointment.create({data:{
+    doctorId:doctor.id,patientId:patient.id,status:'CONFIRMED',...interval(980,1010),
+  }});
+  const plan = await database.treatmentPlan.create({ data:{appointmentId:appointment.id,title:'Synthetic care plan'} });
+  const path = '/notifications/care';
+  const body = { category:'CONDITION_CARE', planId:plan.id, source:plan.id, days:1,
+    at:new Date(Date.now()+3600000).toISOString(), instructions:'Synthetic clinician-approved text' };
+  await request(path,403,{cookie:patient.cookie,body});
+  await request(path,404,{cookie:other.cookie,body});
+  await request(path,400,{cookie:doctor.cookie,body});
+  await request(path+'/preferences',201,{cookie:patient.cookie,body:{
+    language:'en',zone:'UTC',quietStart:'00:00',quietEnd:'00:00',categories:['CONDITION_CARE'],
+  }});
+  await request(path,400,{cookie:doctor.cookie,body:{...body,instructions:'   '}});
+  const issued = await request(path,201,{cookie:doctor.cookie,body});
+  assert.equal(issued.data.count,1);
+  const [job] = (await request(path,200,{cookie:patient.cookie})).data.upcoming;
+  assert.equal(job.patientInstructions,body.instructions);
+  assert.equal(await approved(database,job),true);
+  await database.user.update({ where:{id:doctor.id},data:{verifiedAt:null} });
+  assert.equal(await approved(database,job),false);
+});
+
 test('therapy scheduling shares booking constraints, respects plan order and restricts session changes', async () => {
   const doctor = await fixture('therapy-doctor', 'DOCTOR', true);
   const patient = await fixture('therapy-patient', 'PATIENT');
   const otherPatient = await fixture('therapy-other-patient', 'PATIENT');
+  await completeBookingProfile(otherPatient);
   const appointment = await database.appointment.create({ data: {
     doctorId: doctor.id, patientId: patient.id, status: 'CONFIRMED', ...interval(1100, 1130),
   } });
@@ -449,9 +480,21 @@ test('assigned care participants can share milestones, reports and clinical reco
   await request('/care', 403, { cookie: patient.cookie, body });
   await request('/care', 403, { cookie: admin.cookie });
   const plan = (await request('/care', 201, { cookie: doctor.cookie, body })).data;
+  await database.patientProfile.create({ data: { userId: patient.id, displayName: 'Synthetic plan participant',
+    timeZone: 'UTC', dateOfBirth: new Date('2000-01-01') } });
+  const edit = (status, cookie, title) => request('/care/' + plan.id + '/title', status, { cookie, body: { title }, method: 'PUT' });
+  await edit(403, patient.cookie, 'Unapproved');
+  await edit(400, doctor.cookie, '  ');
+  await edit(200, doctor.cookie, 'Revised synthetic journey');
+  const clinicianPlan = (await request('/care', 200, { cookie: doctor.cookie })).data[0];
+  assert.equal(clinicianPlan.title, 'Revised synthetic journey');
+  assert.equal(clinicianPlan.appointment.patient.age, patientAge(new Date('2000-01-01'), 'UTC'));
+  assert.equal('dateOfBirth' in clinicianPlan.appointment.patient, false);
+  assert.equal('age' in (await request('/appointments', 200, { cookie: patient.cookie })).data[0], false);
+  assert.equal((await request('/appointments', 200, { cookie: doctor.cookie })).data[0].patientAge, clinicianPlan.appointment.patient.age);
   const route = '/care/' + plan.id + '/instructions';
   const care='/notifications/care';
-  const optional={language:'en',zone:'UTC',quietStart:'00:00',quietEnd:'00:00',categories:['ACTIVITY','HYDRATION']};
+  const optional={language:'en',zone:'UTC',quietStart:'00:00',quietEnd:'00:00',categories:['ACTIVITY','HYDRATION','FOLLOW_UP']};
   await request(care+'/preferences',201,{cookie:patient.cookie,body:optional});
   const activities = '/care/' + plan.id + '/activities';
   const assignment = { title: 'Synthetic daily activity', localDate: '2026-12-06' };
@@ -461,14 +504,24 @@ test('assigned care participants can share milestones, reports and clinical reco
   const schedule={category:'ACTIVITY',planId:plan.id,source:activity.id,days:1,at:new Date(Date.now()+86400000).toISOString()};
   await request(care,403,{cookie:patient.cookie,body:schedule});
   const stranger=await fixture('reminder-stranger','DOCTOR',true);
+  await edit(404, stranger.cookie, 'Unassigned edit');
+  const followUp = await database.appointment.create({ data: {
+    doctorId: doctor.id, patientId: patient.id, status: 'CONFIRMED', ...interval(1610, 1640),
+  } });
+  const otherVisit = await database.appointment.create({ data: {
+    doctorId: doctor.id, patientId: other.id, status: 'CONFIRMED', ...interval(1640, 1670),
+  } });
+  await request(care,400,{cookie:doctor.cookie,body:{...schedule,category:'FOLLOW_UP',source:otherVisit.id}});
+  await request(care,201,{cookie:doctor.cookie,body:{...schedule,category:'FOLLOW_UP',source:followUp.id}});
+  assert.deepEqual(Object.keys((await request(care+'?view=home',200,{cookie:patient.cookie})).data).sort(), ['therapies','todayActivities']);
   await request(care,404,{cookie:stranger.cookie,body:schedule});
   await request(care,201,{cookie:doctor.cookie,body:schedule});
-  const planned=(await request(care,200,{cookie:patient.cookie})).data.upcoming[0];
+  const planned=(await request(care,200,{cookie:patient.cookie})).data.upcoming.find(job => job.category === 'ACTIVITY');
   const notePath=care+'/'+planned.id+'/instructions';
   await request(notePath,403,{cookie:patient.cookie,body:{instructions:'Synthetic reminder'}});
   await request(notePath,404,{cookie:stranger.cookie,body:{instructions:'Synthetic reminder'}});
   await request(notePath,201,{cookie:doctor.cookie,body:{instructions:'Synthetic reminder'}});
-  assert.equal((await request(care,200,{cookie:patient.cookie})).data.upcoming[0].patientInstructions,'Synthetic reminder');
+  assert.equal((await request(care,200,{cookie:patient.cookie})).data.upcoming.find(job => job.id === planned.id).patientInstructions,'Synthetic reminder');
   await request('/care/'+plan.id+'/restrictions',201,{cookie:doctor.cookie,body:{description:'Synthetic combined restrictions; review hydration and movement with the assigned clinician.'}});
   assert.equal((await request(care,200,{cookie:patient.cookie})).data.upcoming.length,0);
   await request(care,400,{cookie:patient.cookie,body:{category:'HYDRATION',days:1,at:schedule.at}});
@@ -522,9 +575,13 @@ test('assigned care participants can share milestones, reports and clinical reco
   const inbox = (await request('/notifications', 200, { cookie: patient.cookie })).data;
   assert.ok(inbox.recent.some(({ kind }) => kind === 'PRESCRIPTION_AVAILABLE'));
   assert.ok(inbox.upcoming.some(({ id }) => id === firstReminder.id));
-  await request(`/notifications/${firstReminder.id}/read`, 404, { cookie: other.cookie, body: {} });
-  await request(`/notifications/${firstReminder.id}/read`, 204, { cookie: patient.cookie, body: {} });
+  await request(`/notifications/${firstReminder.id}/cancel`, 404, { cookie: other.cookie, body: {} });
+  await request(`/notifications/${firstReminder.id}/cancel`, 204, { cookie: patient.cookie, body: {} });
+  await request(`/notifications/${firstReminder.id}/cancel`, 204, { cookie: patient.cookie, body: {} });
   assert.equal((await request('/notifications', 200, { cookie: patient.cookie })).data.upcoming.length, 0);
+  const past = { availableAt: new Date(Date.now() - 1000), readAt: new Date(Date.now() - 2000) };
+  await database.notification.update({ where: { id: firstReminder.id }, data: past });
+  assert.ok(!(await request('/notifications', 200, { cookie: patient.cookie })).data.recent.some(item => item.id === firstReminder.id));
   assert.deepEqual((await request('/care', 200, { cookie: other.cookie })).data, []);
   const visible = (await request('/care', 200, { cookie: patient.cookie })).data[0];
   assert.ok(visible.milestones[0].completedAt);
@@ -559,6 +616,7 @@ before(async () => {
     throw new Error('TEST_DATABASE_URL must point to the dedicated local ayursutra_test database without URL options');
   }
   process.env.NODE_ENV = 'test';
+  process.env.ACCOUNT_MAIL_MODE = 'inbox';
   process.env.DATABASE_URL = testDatabaseUrl;
   process.env.APP_ORIGIN = origin;
   process.env.AYURGYAN_REVIEWER_IDS = [learningReviewerId, unverifiedReviewerId].join(',');
@@ -620,6 +678,12 @@ async function fixture(label, role, verified = false, id) {
     data: { userId: user.id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: new Date(Date.now() + 3600000) },
   });
   return { id: user.id, cookie: `ayursutra_session=${token}`, user };
+}
+
+function completeBookingProfile(patient) {
+  return database.patientProfile.create({ data: {
+    userId: patient.id, displayName: 'Synthetic booking patient', timeZone: 'UTC', dateOfBirth: new Date('1990-01-01'),
+  } });
 }
 
 test('AyurGyan gates exact revisions and isolates bookmarks and reading progress', async () => {
@@ -849,8 +913,13 @@ test('database health and patient registration, login, session lookup and logout
   const retry = await request('/auth/register', 202, { body: { ...signup, password: randomUUID(), displayName: 'Attempted replacement' } });
   assert.deepEqual(retry.data, registrations[0].data);
   assert.equal(await database.user.count({ where: { email } }), 1);
+  const { takeLink } = require('./read-test-mail.cjs');
+  const token = new URL(await takeLink(email, 'verify')).hash.slice(1);
+  await assert.rejects(takeLink(email, 'verify'), /message missing/);
+  await request('/auth/verify/confirm', 204, { body: { token } });
   const { cookie, user } = await login(email);
   assert.equal(user.role, 'PATIENT');
+  assert.ok(user.emailVerifiedAt);
   assert.equal(user.uiLanguage, 'hi');
   const { profile } = (await request('/profiles/patient', 200, { cookie })).data;
   assert.equal(profile.displayName, signup.displayName);
@@ -860,6 +929,21 @@ test('database health and patient registration, login, session lookup and logout
   await request('/auth/me', 401, { cookie });
   await request('/auth/logout', 204, { body: {} });
   assert.equal((await login(email)).user.id, user.id);
+});
+
+test('registration succeeds without disclosing a verification dispatch failure', async ({ mock }) => {
+  const { AccountMail } = require('../dist/auth/account-mail');
+  const transport = mock.method(app.get(AccountMail), 'accept', async () => { throw new Error('Synthetic transport outage'); });
+  const email = testEmail('registration-mail-outage');
+  const signup = { email, password, displayName:'Synthetic mail outage patient', privacyAcknowledged:true };
+  const result = await request('/auth/register',202,{body:signup});
+  assert.deepEqual(result.data,{status:'accepted'});
+  assert.equal(await database.user.count({where:{email}}),1);
+  assert.equal(transport.mock.callCount(),1);
+  assert.equal(transport.mock.calls[0].arguments[1],'verify');
+  assert.equal(transport.mock.calls[0].arguments[4],'registration');
+  await request('/auth/register',202,{body:signup});
+  assert.equal(transport.mock.callCount(),1);
 });
 
 test('admin verifies a doctor and patient books, doctor approves, patient cancels', async () => {
@@ -881,6 +965,18 @@ test('admin verifies a doctor and patient books, doctor approves, patient cancel
   await request('/appointments/availability', 201, { cookie: doctor.cookie, body: window });
   const availability = await request(`/appointments/availability/${doctor.id}`, 200, { cookie: patient.cookie });
   assert.ok(availability.data.some((entry) => entry.startsAt === window.startsAt && entry.endsAt === window.endsAt));
+  const booking = { doctorId: doctor.id, ...interval(90, 120) };
+  const denied = await request('/appointments', 403, { cookie: patient.cookie, body: booking });
+  assert.equal(denied.data.code, 'PROFILE_REQUIRED');
+  assert.ok((await request('/dashboard/summary', 200, { cookie: patient.cookie })).data);
+  const minor = await fixture('workflow-minor', 'PATIENT');
+  const birth = new Date().toISOString().slice(0, 10);
+  const profile = { displayName: 'Synthetic minor', timeZone: 'UTC', dateOfBirth: birth };
+  const save = (status, cookie, body) => request('/profiles/patient', status, { cookie, body, method: 'PUT' });
+  assert.equal((await save(200, minor.cookie, profile)).data.bookingStatus, 'GUARDIAN_REVIEW_REQUIRED');
+  assert.equal((await request('/appointments', 403, { cookie: minor.cookie, body: booking })).data.code, 'GUARDIAN_REVIEW_REQUIRED');
+  await save(409, minor.cookie, { ...profile, dateOfBirth: '1990-01-01' });
+  await save(200, patient.cookie, { ...profile, displayName: 'Synthetic workflow patient', dateOfBirth: '1990-01-01' });
 
   await request('/appointments', 409, {
     cookie: patient.cookie, body: { doctorId: doctor.id, ...interval(30, 60) },
@@ -1176,6 +1272,7 @@ test('concurrent API requests allow only one booking per doctor or patient', asy
   const secondDoctor = await fixture('race-doctor-second', 'DOCTOR', true);
   const firstPatient = await fixture('race-patient-first', 'PATIENT');
   const secondPatient = await fixture('race-patient-second', 'PATIENT');
+  await Promise.all([completeBookingProfile(firstPatient), completeBookingProfile(secondPatient)]);
   const window = interval(240, 360);
   for (const doctor of [firstDoctor, secondDoctor]) {
     await request('/appointments/availability', 201, { cookie: doctor.cookie, body: window });
@@ -1220,7 +1317,7 @@ test('patients and doctors can save their own profiles without granting access o
   const otherPatient = await fixture('profile-patient-other', 'PATIENT');
   const doctor = await fixture('profile-doctor', 'DOCTOR');
   const admin = await fixture('profile-admin', 'ADMIN');
-  const patientBody = { displayName: '  Synthetic Patient  ', timeZone: 'Asia/Kolkata', phone: '+12025550119' };
+  const patientBody = { displayName: '  Synthetic Patient  ', timeZone: 'Asia/Kolkata', phone: '+12025550119', dateOfBirth: '2000-02-29' };
   const doctorBody = {
     displayName: 'Synthetic Practitioner', credentialReference: 'Synthetic verification reference',
     specializations: ['Panchakarma'], languages: ['hi', 'en'], bio: 'Synthetic profile',
@@ -1234,6 +1331,12 @@ test('patients and doctors can save their own profiles without granting access o
   const put = (path, status, cookie, body) => request(path, status, { cookie, body, method: 'PUT' });
   await put('/profiles/patient', 400, patient.cookie, { ...patientBody, userId: otherPatient.id });
   await put('/profiles/patient', 400, patient.cookie, { ...patientBody, timeZone: 'Invalid/TimeZone' });
+  await put('/profiles/patient', 400, patient.cookie, { ...patientBody, dateOfBirth: undefined });
+  await put('/profiles/patient', 400, patient.cookie, { ...patientBody, dateOfBirth: '2001-02-29' });
+  await put('/profiles/patient', 400, patient.cookie, { ...patientBody, dateOfBirth: '9999-01-01' });
+  assert.equal(patientAge(new Date('2000-02-29'), 'UTC', new Date('2027-02-28')), 26);
+  assert.equal(patientAge(new Date('2000-02-29'), 'UTC', new Date('2027-03-01')), 27);
+  assert.equal(patientAge(new Date('2000-01-02'), 'Asia/Kolkata', new Date('2027-01-01T21:00:00Z')), 27);
   await put('/profiles/patient/language', 403, doctor.cookie, { language: 'hi' });
   await put('/profiles/patient/language', 400, patient.cookie, { language: 'de' });
   assert.equal((await put('/profiles/patient/language', 200, patient.cookie, { language: 'hi' })).data.uiLanguage, 'hi');
@@ -1244,6 +1347,8 @@ test('patients and doctors can save their own profiles without granting access o
   assert.equal(savedPatient.data.userId, patient.id);
   assert.equal(savedPatient.data.displayName, 'Synthetic Patient');
   assert.equal(savedPatient.data.phone, patientBody.phone);
+  assert.equal(savedPatient.data.dateOfBirth, patientBody.dateOfBirth);
+  assert.equal(savedPatient.data.age, patientAge(new Date(patientBody.dateOfBirth), patientBody.timeZone));
   const formattedPatient = await put('/profiles/patient', 200, patient.cookie, { ...patientBody, phone: '+1 (202) 555-0119' });
   assert.equal(formattedPatient.data.phone, patientBody.phone);
   await put('/profiles/patient', 400, patient.cookie, { ...patientBody, phone: '2025550119' });
@@ -1361,6 +1466,7 @@ test('slots, booking and rescheduling share doctor, patient and resource conflic
   await request('/appointments/availability', 201, { cookie: secondDoctor.cookie, body });
 
   const book = (patient, doctor, slot, status) => request('/appointments', status, { cookie: patient.cookie, body: { doctorId: doctor.id, ...slot } });
+  await Promise.all([completeBookingProfile(firstPatient), completeBookingProfile(secondPatient)]);
   const original = (await book(firstPatient, firstDoctor, interval(660, 690), 201)).data;
   assert.equal(original.roomId, room.id);
   assert.equal(original.resourceId, resource.id);

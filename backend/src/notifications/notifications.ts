@@ -29,9 +29,11 @@ class NotificationsController {
   async inbox(@Req() request: IncomingMessage) {
     const user = await this.auth.current(request);
     const now = new Date();
-    const select = { id: true, kind: true, availableAt: true, readAt: true, reminder: { select: { category: true } } } as const;
+    const select = { id: true, kind: true, availableAt: true, readAt: true, reminder: { select: { category: true, patientInstructions: true } } } as const;
     const [recent, upcoming] = await Promise.all([
-      this.db.notification.findMany({ where: { userId: user.id, availableAt: { lte: now } },
+      this.db.notification.findMany({ where: { userId: user.id, availableAt: { lte: now },
+        OR: [{ kind: { not: 'MEDICATION_REMINDER' } }, { readAt: null }, { readAt: { gte: this.db.notification.fields.availableAt } }],
+      },
         orderBy: [{ availableAt: 'desc' }, { id: 'desc' }], take: 50, select }),
       this.db.notification.findMany({ where: { userId: user.id, kind: 'MEDICATION_REMINDER', availableAt: { gt: now }, readAt: null },
         orderBy: [{ availableAt: 'asc' }, { id: 'asc' }], take: 50, select }),
@@ -51,7 +53,7 @@ class NotificationsController {
       throw new BadRequestException('Choose a future time within one year');
     }
     const prescription = await this.db.prescription.findFirst({
-      where: { id: body.prescriptionId, plan: { appointment: { patientId: user.id } } }, select: { id: true },
+      where: { id: body.prescriptionId, plan: { appointment: { patientId: user.id, status: { in: ['CONFIRMED', 'COMPLETED'] } } } }, select: { id: true },
     });
     if (!prescription) throw new NotFoundException();
     const identity = { userId: user.id, prescriptionId: prescription.id, availableAt };
@@ -71,6 +73,18 @@ class NotificationsController {
     if (!count && !await this.db.notification.findFirst({ where: { id, userId: user.id }, select: { id: true } })) {
       throw new NotFoundException();
     }
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(204)
+  async cancel(@Req() request: IncomingMessage, @Param('id') id: string) {
+    const user = await this.auth.current(request);
+    if (user.role !== 'PATIENT') throw new ForbiddenException();
+    if (!uuidPattern.test(id)) throw new BadRequestException();
+    const now = new Date();
+    const where = { id, userId: user.id, kind: 'MEDICATION_REMINDER' as const, availableAt: { gt: now } };
+    const { count } = await this.db.notification.updateMany({ where: { ...where, readAt: null }, data: { readAt: now } });
+    if (!count && !await this.db.notification.findFirst({ where, select: { id: true } })) throw new NotFoundException();
   }
 }
 

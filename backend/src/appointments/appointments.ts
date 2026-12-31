@@ -23,6 +23,7 @@ import { AuthModule, AuthService, Database } from '../auth/auth';
 import { AppointmentStatusDto, AvailabilityDto, BookingDto, SlotQueryDto, TimeIntervalDto, uuidPattern } from '../request.dto';
 import { futureInterval, SchedulingService } from '../scheduling/scheduling';
 import { notify } from '../notifications/notifications';
+import { patientAge, patientBookingStatus } from '../domain/patient-age';
 
 function assertUuid(id: string): string {
   if (!uuidPattern.test(id)) throw new BadRequestException('Invalid identifier');
@@ -143,7 +144,7 @@ class AppointmentController {
       include: {
         treatmentPlan: { select: { id: true } },
         doctor: { select: { doctorProfile: { select: { displayName: true } } } },
-        patient: { select: { patientProfile: { select: { displayName: true } } } },
+        patient: { select: { patientProfile: { select: { displayName: true, dateOfBirth: u.role === 'DOCTOR', timeZone: u.role === 'DOCTOR' } } } },
       },
       orderBy: { startsAt: 'asc' },
       take: 200,
@@ -151,6 +152,8 @@ class AppointmentController {
     return appointments.map(({ doctor, patient, ...appointment }) => ({
       ...appointment,
       counterpartName: (u.role === 'PATIENT' ? doctor.doctorProfile?.displayName : patient.patientProfile?.displayName) ?? null,
+      ...(u.role === 'DOCTOR' ? { patientAge: patient.patientProfile?.timeZone
+        ? patientAge(patient.patientProfile.dateOfBirth, patient.patientProfile.timeZone) : null } : {}),
     }));
   }
 
@@ -160,6 +163,11 @@ class AppointmentController {
     if (u.role !== 'PATIENT') throw new ForbiddenException();
     const times = futureInterval(body, 15, 240);
     return this.schedulingTransaction(async (tx) => {
+      const profile = await tx.patientProfile.findUnique({
+        where: { userId: u.id }, select: { displayName: true, timeZone: true, dateOfBirth: true },
+      });
+      const bookingStatus = patientBookingStatus(profile);
+      if (bookingStatus !== 'READY') throw new ForbiddenException({ code: bookingStatus });
       const capacity = await this.scheduling.capacityForBooking(tx, u.id, body.doctorId, times);
       const appointment = await tx.appointment.create({ data: { doctorId: body.doctorId, patientId: u.id, ...times, ...capacity } });
       await notify(tx, body.doctorId, 'APPOINTMENT_REQUESTED');

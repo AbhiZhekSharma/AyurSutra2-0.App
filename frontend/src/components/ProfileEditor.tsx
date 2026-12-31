@@ -1,9 +1,11 @@
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { useEffect, useState, type FormEvent } from 'react';
+import { useLanguage } from '@/lib/language';
 import LoadingPanel from './LoadingPanel';
 import { apiFetch } from '@/lib/api';
 
-type PatientProfile = { displayName: string; timeZone: string; phone: string | null };
+export type BookingStatus = 'READY' | 'PROFILE_REQUIRED' | 'GUARDIAN_REVIEW_REQUIRED';
+type PatientProfile = { displayName: string; timeZone: string; phone: string | null; dateOfBirth: string | null; age: number | null; bookingStatus: BookingStatus };
 type DoctorProfile = {
   displayName: string;
   credentialReference: string | null;
@@ -26,8 +28,10 @@ function formList(form: FormData, name: string) {
   return Array.from(new Set(formText(form, name).split(',').map((value) => value.trim()).filter(Boolean)));
 }
 
-export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT' | 'DOCTOR'; onDisplayName: (name: string, timeZone?: string) => void }) {
+export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT' | 'DOCTOR'; onDisplayName: (name: string, timeZone?: string, bookingStatus?: BookingStatus) => void }) {
   const copy = useWorkflowCopy();
+  const language = useLanguage();
+  const hi = language === 'hi';
   const [profile, setProfile] = useState<Profile | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -45,12 +49,14 @@ export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT'
       const data: { profile: Profile | null } = await response.json();
       if (current) {
         setProfile(data.profile);
-        onDisplayName(data.profile?.displayName ?? '', data.profile && 'timeZone' in data.profile ? data.profile.timeZone : undefined);
+        const patientProfile = data.profile && 'timeZone' in data.profile ? data.profile : null;
+        onDisplayName(data.profile?.displayName ?? '', patientProfile?.timeZone,
+          role === 'PATIENT' ? patientProfile?.bookingStatus ?? 'PROFILE_REQUIRED' : undefined);
         setState('ready');
       }
     }).catch(() => { if (current) setState('failed'); });
     return () => { current = false; };
-  }, [attempt, path, onDisplayName]);
+  }, [attempt, path, role, onDisplayName]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,6 +67,7 @@ export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT'
       displayName,
       timeZone: formText(form, 'timeZone'),
       phone: formText(form, 'phone') || null,
+      dateOfBirth: formText(form, 'dateOfBirth'),
     } : {
       displayName,
       credentialReference: formText(form, 'credentialReference') || null,
@@ -77,10 +84,12 @@ export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT'
     try {
       const response = await apiFetch(path, body, 'PUT');
       if (response.status === 400) throw new Error('Check the profile fields and try again.');
+      if (response.status === 409) throw new Error('Date of birth corrections require clinic review.');
       if (!response.ok) throw new Error('Unable to save the profile. Try again.');
       const saved: Profile = await response.json();
       setProfile(saved);
-      onDisplayName(saved.displayName, 'timeZone' in saved ? saved.timeZone : undefined);
+      if ('timeZone' in saved) onDisplayName(saved.displayName, saved.timeZone, saved.bookingStatus);
+      else onDisplayName(saved.displayName);
       setMessage('Profile saved.');
     } catch (error) {
       setSaveFailed(true);
@@ -102,6 +111,11 @@ export default function ProfileEditor({ role, onDisplayName }: { role: 'PATIENT'
           </label>
           {role === 'PATIENT' ? (
             <>
+              <label className="block">{hi ? 'जन्म तिथि' : 'Date of birth'}
+                <input className={fieldClass} type="date" name="dateOfBirth" defaultValue={patient?.dateOfBirth ?? ''} autoComplete="bday" required readOnly={Boolean(patient?.dateOfBirth)}/>
+              </label>
+              {patient?.dateOfBirth && <p>{copy('Date of birth corrections require clinic review.')}</p>}
+              {patient?.age != null && <p>{hi ? 'आयु' : 'Age'} · {new Intl.NumberFormat(language, { style: 'unit', unit: 'year' }).format(patient.age)}</p>}
               <label className="block">{copy("Time zone")}
                 <input className={fieldClass} name="timeZone" defaultValue={patient?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone} required placeholder="Asia/Kolkata"/>
               </label>

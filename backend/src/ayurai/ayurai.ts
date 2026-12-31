@@ -44,6 +44,13 @@ class Assistant {
     if(!question)throw new BadRequestException();
     let language=chatLanguage(question,input.language);
     const t=(en:string,hindi:string,hinglish=en)=>language==='hi'?hindi:language==='hinglish'?hinglish:en;
+    if (/\b(?:medical emergency|need an ambulance|can(?:not|'t|’t) breathe|not breathing|severe bleeding)\b|साँस नहीं आ रही|सांस नहीं आ रही|बहुत खून बह रहा|एम्बुलेंस चाहिए|आपातकालीन मदद चाहिए|\bsaans nahi aa rahi\b/i.test(question)) {
+      return { emergency: true, entries: [], message: t(
+        'If this is happening now, call your local emergency number immediately. In India, call 112. Do not wait for a chat reply.',
+        'अगर यह अभी हो रहा है, तो तुरंत अपने स्थानीय आपातकालीन नंबर पर कॉल करें। भारत में 112 पर कॉल करें। चैट के जवाब की प्रतीक्षा न करें।',
+        'Agar yeh abhi ho raha hai, turant apne local emergency number par call karein. India mein 112 par call karein. Chat ke jawab ka intezar na karein.',
+      ) };
+    }
     const direct=classify(question);
     const context=direct??input.previousTopic;
     if(/(book\b|cancel|reschedule|create|change|set\b|add\b|postpone|badal|बदल|बनाना|बनाओ|बनाएँ|बुक|रद्द|लगाओ)/i.test(question) &&

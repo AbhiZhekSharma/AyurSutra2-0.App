@@ -19,7 +19,7 @@ const labels = {
   PRESCRIPTION_AVAILABLE: 'A prescription is available in your treatment journey',
   MEDICATION_REMINDER: 'Medication reminder',
 };
-type Notice = { id: string; kind: keyof typeof labels; availableAt: string; readAt: string | null; reminder?: {category:string}|null };
+type Notice = { id: string; kind: keyof typeof labels; availableAt: string; readAt: string | null; reminder?: {category: string; patientInstructions: string | null} | null };
 type Inbox = { recent: Notice[]; upcoming: Notice[]; reminderLanguage?:string };
 
 export default function NotificationInbox() {
@@ -53,10 +53,10 @@ export default function NotificationInbox() {
     return () => { active = false; window.clearInterval(timer); };
   }, [version]);
 
-  async function markRead(id: string) {
+  async function updateNotice(id: string, action: 'read' | 'cancel') {
     setBusy(true);
     try {
-      const response = await apiFetch(`/api/v1/notifications/${id}/read`, {});
+      const response = await apiFetch(`/api/v1/notifications/${id}/${action}`, {});
       if (!response.ok) throw new Error();
     } catch {
       setMessage('Unable to update the notification.');
@@ -73,12 +73,13 @@ export default function NotificationInbox() {
     {inbox?.recent.length === 0 && <div className="workflow-empty"><Bell aria-hidden="true"/><p>{copy('No notifications yet.')}</p></div>}
     {inbox?.recent.map((notice) => <div key={notice.id} className="rounded border p-2">
       <p>{notice.reminder ? reminderText(notice.reminder.category,inbox.reminderLanguage==='hi') : copy(labels[notice.kind])}</p><p>{new Date(notice.availableAt).toLocaleString(language)}</p>
-      {!notice.readAt && <button className="underline" type="button" disabled={busy} onClick={() => void markRead(notice.id)}>{copy("Mark as read")}</button>}
+      {notice.reminder?.patientInstructions && <p className="whitespace-pre-wrap break-words">{notice.reminder.patientInstructions}</p>}
+      {!notice.readAt && <button className="underline" type="button" disabled={busy} onClick={() => void updateNotice(notice.id, 'read')}>{copy("Mark as read")}</button>}
     </div>)}
     {Boolean(inbox?.upcoming.length) && <h3 className="font-medium">{copy("Upcoming reminders")}</h3>}
     {inbox?.upcoming.map((notice) => <div key={notice.id}>
       <p>{new Date(notice.availableAt).toLocaleString(language)}</p>
-      <button className="underline" type="button" disabled={busy} onClick={() => void markRead(notice.id)}>{copy("Cancel reminder")}</button>
+      <button className="underline" type="button" disabled={busy} onClick={() => void updateNotice(notice.id, 'cancel')}>{copy("Cancel reminder")}</button>
     </div>)}
   </details>;
 }

@@ -1,7 +1,14 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Put, Req } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header, Put, Req } from '@nestjs/common';
 import { IncomingMessage } from 'node:http';
 import { AuthService, Database } from '../auth/auth';
 import { DoctorProfileDto, EmergencyContactsDto, PatientLanguageDto, PatientProfileDto } from './domain.dto';
+import { patientAge, patientBookingStatus, patientToday } from './patient-age';
+import { PatientProfile } from '@prisma/client';
+
+function patientDetails(profile: PatientProfile) {
+  return { ...profile, dateOfBirth: profile.dateOfBirth?.toISOString().slice(0, 10) ?? null,
+    age: patientAge(profile.dateOfBirth, profile.timeZone), bookingStatus: patientBookingStatus(profile) };
+}
 
 @Controller('profiles')
 export class ProfilesController {
@@ -17,15 +24,27 @@ export class ProfilesController {
   @Header('Cache-Control', 'no-store')
   async patient(@Req() request: IncomingMessage) {
     const userId = await this.requireRole(request, 'PATIENT');
-    return { profile: await this.db.patientProfile.findUnique({ where: { userId } }) };
+    const profile = await this.db.patientProfile.findUnique({ where: { userId } });
+    return { profile: profile ? patientDetails(profile) : null };
   }
 
   @Put('patient')
   @Header('Cache-Control', 'no-store')
   async savePatient(@Req() request: IncomingMessage, @Body() body: PatientProfileDto) {
     const userId = await this.requireRole(request, 'PATIENT');
-    const values = { displayName: body.displayName, timeZone: body.timeZone, phone: body.phone ?? null };
-    return this.db.patientProfile.upsert({ where: { userId }, create: { userId, ...values }, update: values });
+    const birth = new Date(body.dateOfBirth + 'T00:00:00Z');
+    if (!Number.isFinite(+birth) || birth.toISOString().slice(0, 10) !== body.dateOfBirth ||
+        body.dateOfBirth < '0001-01-01' || body.dateOfBirth > patientToday(body.timeZone)) throw new BadRequestException();
+    const values = { displayName: body.displayName, timeZone: body.timeZone, phone: body.phone ?? null, dateOfBirth: birth };
+    const profile = await this.db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      const existing = await tx.patientProfile.findUnique({ where: { userId }, select: { dateOfBirth: true } });
+      if (existing?.dateOfBirth && +existing.dateOfBirth !== +birth) {
+        throw new ConflictException('Date of birth corrections require clinic review.');
+      }
+      return tx.patientProfile.upsert({ where: { userId }, create: { userId, ...values }, update: values });
+    });
+    return patientDetails(profile);
   }
 
   @Put('patient/language')

@@ -74,7 +74,7 @@ export default function PatientEmergency() {
     }}>
       <AlertTriangle size={17} aria-hidden="true"/> <span>SOS</span>
     </button>
-    <dialog ref={dialog} className="patient-sos-dialog" aria-labelledby="patient-sos-heading" onClose={() => { reset(); setDialogOpen(false); }}>
+    <dialog ref={dialog} className="patient-sos-dialog" aria-labelledby="patient-sos-heading" aria-describedby="patient-sos-calling-note" onClose={() => { reset(); setDialogOpen(false); }}>
       <header>
         <h2 id="patient-sos-heading"><AlertTriangle size={23} aria-hidden="true"/>{heading}</h2>
         <button type="button" autoFocus onClick={() => dialog.current?.close()} aria-label={t('Close emergency help', 'आपातकालीन सहायता बंद करें')}><X size={22} aria-hidden="true"/></button>
@@ -82,7 +82,7 @@ export default function PatientEmergency() {
       <div className="patient-sos-content">
         <p>{t('If you need urgent help in India, call 112. Outside India, contact your local emergency service.', 'भारत में तत्काल सहायता के लिए 112 पर कॉल करें। भारत के बाहर अपनी स्थानीय आपातकालीन सेवा से संपर्क करें।')}</p>
         <a className="patient-sos-call" href="tel:112"><Phone size={20} aria-hidden="true"/>{t('Call 112 in India', 'भारत में 112 पर कॉल करें')}</a>
-        <p>{t('If the call link fails or the device has no phone service, use another phone. AyurSutra does not dispatch alerts.', 'यदि कॉल लिंक काम न करे या डिवाइस पर फ़ोन सेवा न हो, तो दूसरे फ़ोन का उपयोग करें। आयुर्सूत्र अलर्ट नहीं भेजता।')}</p>
+        <p id="patient-sos-calling-note">{t('If the call link fails or the device has no phone service, use another phone. AyurSutra does not dispatch alerts.', 'यदि कॉल लिंक काम न करे या डिवाइस पर फ़ोन सेवा न हो, तो दूसरे फ़ोन का उपयोग करें। आयुर्सूत्र अलर्ट नहीं भेजता।')}</p>
         <section className="patient-sos-location" aria-labelledby="patient-sos-location-title">
           <h3 id="patient-sos-location-title"><LocateFixed size={18} aria-hidden="true"/>{t('Optional location lookup', 'वैकल्पिक स्थान खोज')}</h3>
           {locationState === 'confirm' ? <>

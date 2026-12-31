@@ -1,7 +1,7 @@
 import { useWorkflowCopy } from '@/lib/workflow-copy';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { apiFetch } from '@/lib/api';
-async function request(path:string,body?:unknown,method:'POST'|'PUT'|'DELETE'='POST'){const response=await apiFetch(`/api/v1/${path}`,body,method);if(response.status===409)throw new Error('This entry changed or has an appointment. Refresh and try again.');if(!response.ok)throw new Error(`Request failed (${response.status})`);return response.status===204?undefined:response.json();}
+async function request(path:string,body?:unknown,method:'POST'|'PUT'|'DELETE'='POST'){const response=await apiFetch(`/api/v1/${path}`,body,method);if(response.status===409)throw new Error('This entry changed or has an appointment. Refresh and try again.');if(!response.ok)throw new Error('Unable to complete the request. Try again.');return response.status===204?undefined:response.json();}
 type AvailabilityWindow = { id: string; startsAt: string; endsAt: string; timeZone: string; roomId: string | null; resourceId: string | null };
 type Options = { rooms: {id: string; name: string}[]; resources: {id: string; name: string}[] };
 type ManagedAccount={id:string;email:string;active:boolean;verifiedAt?:string|null;doctorProfile?:{displayName:string}|null;patientProfile?:{displayName:string}|null};
@@ -175,7 +175,7 @@ function AdminAccountDirectory({role}: {role:'doctor'|'patient'}) {
     try {
       const result = await apiFetch(`/api/v1/admin/users/${account.id}/password-reset`, {});
       if (result.status === 503) throw new Error('Password reset email is unavailable.');
-      if (!result.ok) throw new Error(`Request failed (${result.status})`);
+      if (!result.ok) throw new Error('Unable to complete the request. Try again.');
       setFailed(false);
       setMessage('Password reset requested.');
     } catch (error) { setFailed(true); setMessage((error as Error).message); }

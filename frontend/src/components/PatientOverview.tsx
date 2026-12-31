@@ -5,6 +5,7 @@ import { useLanguage } from '@/lib/language';
 import PatientClock from './PatientClock';
 import LoadingPanel from './LoadingPanel';
 import PatientWellness from './PatientWellness';
+import type { BookingStatus } from './ProfileEditor';
 
 type Appointment = { id: string; startsAt: string; status: string; counterpartName: string | null };
 type DailyCare = {
@@ -12,7 +13,7 @@ type DailyCare = {
   therapies: { therapyName: string; reservation: { startsAt: string } }[];
 };
 type Progress = { milestoneCount: number; completedMilestones: number; upcomingSessions: number };
-type HomeData = { appointments: Appointment[]; care: DailyCare; progress: Progress };
+type HomeData = { appointments?: Appointment[]; care?: DailyCare; progress?: Progress };
 
 async function load<T>(path: Parameters<typeof apiFetch>[0]): Promise<T> {
   const response = await apiFetch(path);
@@ -31,7 +32,7 @@ function HomeLink({ target, children }: { target: string; children: ReactNode })
   return <a className="patient-action patient-home-link" href={'#' + target}>{children}<ArrowRight size={16} aria-hidden="true"/></a>;
 }
 
-export default function PatientOverview({ name, timeZone }: { name?: string; timeZone?: string }) {
+export default function PatientOverview({ name, timeZone, bookingStatus }: { name?: string; timeZone?: string; bookingStatus?: BookingStatus }) {
   const language = useLanguage();
   const t = (english: string, hindi: string) => language === 'hi' ? hindi : english;
   const [data, setData] = useState<HomeData>();
@@ -60,26 +61,33 @@ export default function PatientOverview({ name, timeZone }: { name?: string; tim
   }, []);
   useEffect(() => {
     let current = true;
-    Promise.all([
+    Promise.allSettled([
       load<Appointment[]>('/api/v1/appointments'),
-      load<DailyCare>('/api/v1/notifications/care'),
+      load<DailyCare>('/api/v1/notifications/care?view=home'),
       load<Progress>('/api/v1/dashboard/summary'),
     ]).then(([appointments, care, progress]) => {
-      if (current) { setData({ appointments, care, progress }); setError(false); }
-    }).catch(() => { if (current) setError(true); });
+      if (!current) return;
+      setData({
+        appointments: appointments.status === 'fulfilled' ? appointments.value : undefined,
+        care: care.status === 'fulfilled' ? care.value : undefined,
+        progress: progress.status === 'fulfilled' ? progress.value : undefined,
+      });
+      setError([appointments, care, progress].some(result => result.status === 'rejected'));
+    });
     return () => { current = false; };
   }, [revision]);
 
   const upcoming = data?.appointments
+    ? data.appointments
     .filter(visit => ['CONFIRMED', 'REQUESTED'].includes(visit.status) && Date.parse(visit.startsAt) > +now)
-    .sort((first, second) => Date.parse(first.startsAt) - Date.parse(second.startsAt)) ?? [];
+      .sort((first, second) => Date.parse(first.startsAt) - Date.parse(second.startsAt)) : [];
   const appointment = upcoming[0];
   const nextConfirmed = upcoming.find(visit => visit.status === 'CONFIRMED');
   const minutesToVisit = nextConfirmed ? Math.max(1, Math.ceil((Date.parse(nextConfirmed.startsAt) - +now) / 60_000)) : undefined;
   const durationFormat = new Intl.NumberFormat(language, { style: 'unit', unit: minutesToVisit && minutesToVisit >= 60 ? 'hour' : 'minute', maximumFractionDigits: 0 });
-  const activities = data?.care.todayActivities ?? [];
+  const activities = data?.care?.todayActivities ?? [];
   const pending = activities.find(activity => !activity.completedAt && !activity.skippedAt);
-  const therapy = data?.care.therapies[0];
+  const therapy = data?.care?.therapies[0];
   const progress = data?.progress;
   const formatVisit = (value: string) => new Date(value).toLocaleString(language, { timeZone, dateStyle: 'medium', timeStyle: 'short' });
   const stateMessage = error ? t('Currently unavailable.', 'अभी उपलब्ध नहीं है।') : t('Loading…', 'लोड हो रहा है…');
@@ -94,8 +102,14 @@ export default function PatientOverview({ name, timeZone }: { name?: string; tim
   if (therapy) {
     step = { title: therapy.therapyName, description: formatVisit(therapy.reservation.startsAt), target: 'portal-journey', link: t('View therapy schedule', 'चिकित्सा कार्यक्रम देखें') };
   }
-  if (name === '') {
-    step = { title: t('Complete your profile', 'अपनी प्रोफ़ाइल पूरी करें'), description: t('Add your name and time zone for your care dashboard.', 'देखभाल डैशबोर्ड के लिए अपना नाम और समय क्षेत्र जोड़ें।'), target: 'portal-profile', link: t('Open profile', 'प्रोफ़ाइल खोलें') };
+  if (bookingStatus === 'PROFILE_REQUIRED') {
+    step = { title: t('Complete your profile', 'अपनी प्रोफ़ाइल पूरी करें'), description: t('Add your date of birth and check your profile details.', 'अपनी जन्म तिथि जोड़ें और प्रोफ़ाइल विवरण जाँचें।'), target: 'portal-profile', link: t('Open profile', 'प्रोफ़ाइल खोलें') };
+  }
+  if (bookingStatus === 'GUARDIAN_REVIEW_REQUIRED' && !appointment && !pending && !therapy) {
+    step = { title: t('Guardian review required', 'अभिभावक की समीक्षा आवश्यक है'), description: t('Contact your clinic before booking a new visit.', 'नया परामर्श बुक करने से पहले अपने क्लिनिक से संपर्क करें।'), target: 'portal-appointments', link: t('View booking information', 'बुकिंग की जानकारी देखें') };
+  }
+  if (!bookingStatus && !appointment && !pending && !therapy) {
+    step = { title: t('Check booking eligibility', 'बुकिंग की पात्रता जाँचें'), description: t('Open your profile to review your booking details.', 'बुकिंग के विवरण देखने के लिए अपनी प्रोफ़ाइल खोलें।'), target: 'portal-profile', link: t('Open profile', 'प्रोफ़ाइल खोलें') };
   }
 
   return <div className="patient-overview">
@@ -106,14 +120,14 @@ export default function PatientOverview({ name, timeZone }: { name?: string; tim
       <section className="patient-next-step">
         <Leaf className="patient-next-leaf" size={144} strokeWidth={0.8} aria-hidden="true"/>
         <h4>{t('Your Next Step', 'आपका अगला कदम')}</h4>
-        {data || name === '' ? <><p className="patient-next-title">{step.title}</p><p>{step.description}</p>
+        {data?.appointments || pending || therapy || bookingStatus === 'PROFILE_REQUIRED' ? <><p className="patient-next-title">{step.title}</p><p>{step.description}</p>
           <HomeLink target={step.target}>{step.link}</HomeLink></> : <p>{stateMessage}</p>}
       </section>
       <div className="patient-home-care">
         <HomeCard title={t('Today’s Care', 'आज की देखभाल')} icon={ClipboardList}>
           {activities.length ? <ul className="patient-care-list">{activities.slice(0, 4).map(activity => <li key={activity.id}>
             <span>{activity.title}</span><span className="patient-status">{activity.completedAt ? <><Check size={15} aria-hidden="true"/>{t('Done', 'पूर्ण')}</> : activity.skippedAt ? t('Skipped', 'छोड़ा गया') : t('To do', 'बाकी')}</span>
-          </li>)}</ul> : <p>{data ? t('No activities assigned for today.', 'आज कोई गतिविधि निर्धारित नहीं है।') : stateMessage}</p>}
+          </li>)}</ul> : <p>{data?.care ? t('No activities assigned for today.', 'आज कोई गतिविधि निर्धारित नहीं है।') : stateMessage}</p>}
           <HomeLink target="portal-daily">{t('View care activities', 'देखभाल गतिविधियाँ देखें')}</HomeLink>
         </HomeCard>
       </div>
@@ -122,9 +136,9 @@ export default function PatientOverview({ name, timeZone }: { name?: string; tim
           {upcoming.length ? <ul className="patient-care-list">{upcoming.slice(0, 2).map(visit => <li key={visit.id}>
             <div><strong>{visit.counterpartName ?? t('Consultation', 'परामर्श')}</strong><time dateTime={visit.startsAt}>{formatVisit(visit.startsAt)}</time></div>
             <span className="patient-status">{visit.status === 'CONFIRMED' ? t('Confirmed', 'पुष्ट') : t('Requested', 'अनुरोधित')}</span>
-          </li>)}</ul> : <p>{data ? t('No upcoming appointments.', 'कोई आगामी अपॉइंटमेंट नहीं है।') : stateMessage}</p>}
+          </li>)}</ul> : <p>{data?.appointments ? t('No upcoming appointments.', 'कोई आगामी अपॉइंटमेंट नहीं है।') : stateMessage}</p>}
           {minutesToVisit !== undefined && minutesToVisit < 1440 && <small>{t('Next confirmed visit in', 'अगला पुष्ट परामर्श')} {durationFormat.format(minutesToVisit < 60 ? minutesToVisit : Math.floor(minutesToVisit / 60))}</small>}
-          <HomeLink target="portal-appointments">{data && !appointment ? t('Book a visit', 'परामर्श बुक करें') : t('Manage appointments', 'अपॉइंटमेंट प्रबंधित करें')}</HomeLink>
+          <HomeLink target="portal-appointments">{bookingStatus === 'READY' && data?.appointments && !appointment ? t('Book a visit', 'परामर्श बुक करें') : t('Manage appointments', 'अपॉइंटमेंट प्रबंधित करें')}</HomeLink>
         </HomeCard>
       </div>
       <div className="patient-home-progress">
@@ -132,7 +146,7 @@ export default function PatientOverview({ name, timeZone }: { name?: string; tim
           {progress?.milestoneCount ? <>
             <p>{progress.completedMilestones} / {progress.milestoneCount} {t('milestones completed', 'पड़ाव पूरे हुए')}</p>
             <progress aria-label={t('Milestones completed', 'पूरे हुए पड़ाव')} max={progress.milestoneCount} value={progress.completedMilestones}/>
-          </> : <p>{data ? t('No milestones recorded yet.', 'अभी कोई पड़ाव दर्ज नहीं है।') : stateMessage}</p>}
+          </> : <p>{progress ? t('No milestones recorded yet.', 'अभी कोई पड़ाव दर्ज नहीं है।') : stateMessage}</p>}
           {!!progress?.upcomingSessions && <p>{t('Upcoming therapy sessions', 'आगामी चिकित्सा सत्र')} · {progress.upcomingSessions}</p>}
           <HomeLink target="portal-journey">{t('View treatment journey', 'उपचार यात्रा देखें')}</HomeLink>
         </HomeCard>

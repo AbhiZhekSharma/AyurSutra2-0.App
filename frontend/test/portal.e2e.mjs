@@ -24,6 +24,7 @@ assert.ok(['postgresql:', 'postgres:'].includes(databaseUrl.protocol) && databas
 databaseUrl.pathname = '/ayursutra_test';
 process.env.DATABASE_URL = databaseUrl.href;
 process.env.NODE_ENV = 'test';
+process.env.ACCOUNT_MAIL_MODE = 'inbox';
 const origin = 'http://127.0.0.1:8180';
 process.env.APP_ORIGIN = origin;
 const password = randomUUID();
@@ -225,6 +226,7 @@ async function runPatientAcceptance(browser, db) {
       const profile = profileDetails.locator('form');
       await profile.locator('input[name="displayName"]').fill(displayName);
       await profile.locator('input[name="timeZone"]').fill('UTC');
+      await profile.getByLabel('Date of birth').fill('2000-01-02');
       const save = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/profiles/patient'));
       await profile.getByRole('button', { name: 'Save profile', exact: true }).click();
       assert.equal((await save).status(), 200);
@@ -232,6 +234,7 @@ async function runPatientAcceptance(browser, db) {
       await page.reload();
       await profile.locator('input[name="displayName"]').waitFor({ state: 'attached' });
       assert.equal(await profile.locator('input[name="displayName"]').inputValue(), displayName);
+      assert.equal(await profile.getByLabel('Date of birth').inputValue(), '2000-01-02');
       await page.getByRole('navigation', { name: 'Portal navigation' }).getByRole('link', { name: 'Home', exact: true }).click();
       const daily = page.getByRole('region', { name: 'Daily wellness' });
       await daily.getByRole('button', { name: 'Good', exact: true }).click();
@@ -566,10 +569,15 @@ async function runPortalRegression(db) {
     await login(incomplete, mailboxUser.email, 'Patient', resetPassword);
     await incomplete.getByText('Complete your profile', { exact: true }).waitFor();
     if (process.env.PATIENT_UX_CAPTURE) await screenshot(incomplete, 'patient-stitch-incomplete-390');
-    await incomplete.getByRole('link', { name: 'Open profile', exact: true }).click();
+    await incomplete.getByRole('link', { name: 'Manage appointments', exact: true }).click();
+    const booking = incomplete.locator('#portal-appointments');
+    await booking.getByText('Complete your profile before booking.').waitFor();
+    assert.equal(await booking.getByLabel('Verified practitioner').count(), 0);
+    await booking.getByRole('link', { name: 'My profile', exact: true }).click();
     const profileForm = incomplete.locator('#portal-profile details[open] form');
     await profileForm.locator('input[name="displayName"]').fill('Synthetic Profile Save');
     await profileForm.locator('input[name="timeZone"]').fill('Asia/Calcutta');
+    await profileForm.getByLabel('Date of birth').fill('2000-01-02');
     await profileForm.locator('input[name="phone"]').fill('+1 (202) 555-0119');
     const saved = incomplete.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/profiles/patient'));
     await profileForm.getByRole('button',{name:'Save profile',exact:true}).click();
@@ -695,7 +703,9 @@ async function runPortalRegression(db) {
   await patient.getByRole('checkbox', { name: /uses my name and email/ }).check();
   const registration = await action(patient, patient.getByRole('button', { name: 'Create patient account' }), '/auth/register', 202);
   assert.deepEqual(registration, { status: 'accepted' });
+  assert.equal(new URL(await mailbox.takeLink(patientEmail, 'verify')).pathname, '/account/verify');
   const enrolled = await db.user.findUniqueOrThrow({ where: { email: patientEmail }, include: { patientProfile: true } });
+  await db.patientProfile.update({ where: { userId: enrolled.id }, data: { dateOfBirth: new Date('2000-01-02') } });
   assert.equal(enrolled.role, 'PATIENT');
   assert.equal(enrolled.patientProfile.displayName, 'Synthetic browser patient');
   await login(patient, patientEmail, 'Patient');
@@ -758,8 +768,15 @@ async function runPortalRegression(db) {
   await action(doctor, doctor.getByRole('button', { name: 'Approve' }), '/status');
   await doctor.getByRole('button', { name: 'Refresh treatment journey' }).click();
   await doctor.locator('select[name="appointmentId"]').selectOption(visit.id);
-  await doctor.getByLabel('Plan title').fill('Synthetic care journey');
+  await doctor.getByLabel('Plan title').fill('Synthetic intake plan');
   const plan = await action(doctor, doctor.getByRole('button', { name: 'Create plan' }), '/care');
+  const intake = doctor.locator('article').filter({ has: doctor.getByRole('heading', { name: 'Synthetic intake plan' }) });
+  await intake.getByText(/Synthetic browser patient · \d+ yrs?/).waitFor();
+  await intake.getByText('Rename treatment plan', { exact: true }).click();
+  await intake.getByLabel('Plan title').fill('Synthetic care journey');
+  const renamed = doctor.waitForResponse(response => response.request().method() === 'PUT' && response.url().endsWith('/title'));
+  await intake.getByRole('button', { name: 'Save title' }).click();
+  assert.equal((await renamed).status(), 200);
   const journey = doctor.locator('article').filter({ has: doctor.getByRole('heading', { name: 'Synthetic care journey' }) });
   const editor = journey.locator('section').filter({ has: doctor.getByRole('heading', { name: /Pradhanakarma/i }) }).locator('details').first();
   await editor.locator('summary').click();
@@ -855,13 +872,13 @@ async function runPortalRegression(db) {
     await patient.getByRole('heading',{name:'Upcoming appointments'}).waitFor();
     await patient.locator('.patient-next-step').getByText(therapy.name,{exact:true}).waitFor();
     await patient.getByRole('progressbar',{name:'Milestones completed'}).waitFor();
-    for (const width of [1440, 768, 390]) {
+    for (const width of [1440, 768, 430, 390, 320]) {
       await patient.setViewportSize({ width, height: 900 });
       await patient.screenshot({ path: `${screenshots}patient-${process.env.PATIENT_UX_CAPTURE}-${width}.png`, animations: 'disabled' });
       const dimensions = await patient.evaluate(() => ({ viewport: innerWidth, document: document.documentElement.scrollWidth }));
       assert.equal(dimensions.document, dimensions.viewport, 'patient overview width '+width);
       const targets = await patientNav.getByRole('link').evaluateAll(links => links.map(link=>[link.offsetWidth,link.offsetHeight]));
-      assert.equal(targets.length,4);
+      assert.equal(targets.length, width <= 900 ? 4 : 5);
       assert.ok(targets.every(([w,h])=>w>=44&&h>=44));
       const sosBounds = await patient.getByRole('button',{name:'SOS · Emergency help'}).boundingBox();
       const ayuraiBounds = await patient.getByRole('button',{name:'Open AyurAI'}).boundingBox();
@@ -875,7 +892,7 @@ async function runPortalRegression(db) {
         return {x,y,width};
       }));
       assert.equal(layout.length,5);
-      if (width === 390) assert.ok(layout.every(card=>card.x===layout[0].x && card.width===layout[0].width));
+      if (width <= 560) assert.ok(layout.every(card=>card.x===layout[0].x && card.width===layout[0].width));
       else {
         assert.equal(layout[0].y,layout[2].y);
         assert.equal(layout[1].y,layout[3].y);
@@ -932,6 +949,11 @@ async function runPortalRegression(db) {
   await composer.fill('Kab hai?');
   await composer.press('Enter');
   await chat.getByText('Aapki agli appointments',{exact:true}).waitFor();
+  await composer.fill("I can't breathe");
+  await composer.press('Enter');
+  const emergency = chat.getByRole('link', { name: 'Call 112 in India' });
+  await emergency.waitFor();
+  assert.equal(await emergency.getAttribute('href'), 'tel:112');
   await chat.getByLabel('Your question').fill('Change appointment');
   await chat.getByRole('button',{name:'Ask AyurAI'}).click();
   await chat.getByRole('link',{name:'Review and confirm in the portal'}).click();
@@ -974,8 +996,11 @@ async function runPortalRegression(db) {
   for (const role of ['Patient', 'Doctor', 'Admin']) {
     const page = pages[role];
     await page.bringToFront();
+    for (const width of [320, 390, 430, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), role + ' width ' + width);
+    }
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), role + ' mobile width');
     const metrics = page.locator('.summary-stats[tabindex="0"]');
     const overview = page.getByRole('region', { name: 'Overview' });
     if (role !== 'Patient') {

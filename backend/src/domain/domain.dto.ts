@@ -27,6 +27,9 @@ export class PatientProfileDto extends DisplayNameDto {
   @IsTimeZone()
   timeZone!: string;
 
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  dateOfBirth!: string;
+
   @IsOptional()
   @Transform(normalizePatientPhone)
   @Matches(/^\+[1-9]\d{6,14}$/)

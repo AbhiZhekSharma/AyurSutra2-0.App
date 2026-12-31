@@ -88,7 +88,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const passwordHash = await hashPassword(password);
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        await this.db.$transaction(async (tx) => {
+        return await this.db.$transaction(async (tx) => {
           const pendingInvitation = await tx.accountInvitation.findFirst({
             where: { email, acceptedAt: null, expiresAt: { gt: new Date() } }, select: { id: true },
           });
@@ -103,8 +103,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
             select: { id: true },
           });
           await audit(tx, 'PATIENT_REGISTERED', user.id, user.id);
+          return { id: user.id, email };
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-        return;
       } catch (error) {
         if (!(error instanceof Prisma.PrismaClientKnownRequestError)) throw error;
         const target = error.meta?.target;
@@ -184,15 +184,6 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService, private readonly throttle: AuthThrottle) {}
-
-  @Post('register')
-  @HttpCode(202)
-  @Header('Cache-Control', 'no-store')
-  async register(@Req() req: IncomingMessage, @Body() body: PatientRegistrationDto) {
-    this.throttle.register(req.socket.remoteAddress ?? 'unknown');
-    await this.auth.register(body);
-    return { status: 'accepted' };
-  }
 
   @Post('login')
   @HttpCode(200)

@@ -220,6 +220,7 @@ model PatientProfile {
   displayName String
   timeZone    String
   phone       String?
+  dateOfBirth DateTime? @db.Date
 }
 
 model EmergencyContactList {

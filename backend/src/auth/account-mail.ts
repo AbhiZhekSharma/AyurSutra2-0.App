@@ -5,6 +5,10 @@ export type LinkPurpose = 'reset' | 'verify' | 'verify-code';
 type MailPurpose = LinkPurpose | 'doctor-invite';
 type MailConfig = { mode: 'disabled' } | { mode: 'inbox' } | { mode: 'resend'; key: string; sender: string };
 
+class ProviderRejection extends Error {
+  constructor(readonly status: number) { super('Account mail delivery failed'); }
+}
+
 export function mailConfig(env: NodeJS.ProcessEnv = process.env): MailConfig {
   const mode = env.ACCOUNT_MAIL_MODE ?? (env.NODE_ENV === 'production' ? 'disabled' : 'inbox');
   if (mode === 'disabled') return { mode };
@@ -44,7 +48,7 @@ export async function sendAccountEmail(config: Extract<MailConfig, { mode: 'rese
     signal: AbortSignal.timeout(5000),
   });
   await response.body?.cancel();
-  if (!response.ok) throw new Error('Account mail delivery failed');
+  if (!response.ok) throw new ProviderRejection(response.status);
 }
 
 @Injectable()
@@ -70,15 +74,16 @@ export class AccountMail implements OnModuleDestroy {
     try {
       await send;
       return true;
-    } catch {
-      this.logger.warn({ event: 'account_mail_failed', purpose: 'doctor-invite' });
+    } catch (error) {
+      this.logFailure('doctor-invite', 'request', error);
       return false;
     } finally {
       this.invitationSends.delete(send);
     }
   }
 
-  async accept(origin: string, purpose: LinkPurpose, email: string, issue: () => Promise<string | undefined>) {
+  async accept(origin: string, purpose: LinkPurpose, email: string, issue: () => Promise<string | undefined>,
+    source: 'registration' | 'request' = 'request') {
     const config = this.config;
     if (config.mode === 'disabled' || this.stopping) throw new ServiceUnavailableException('Email delivery unavailable');
     if (config.mode === 'inbox') {
@@ -97,9 +102,14 @@ export class AccountMail implements OnModuleDestroy {
     this.queue = this.queue.then(async () => {
       const token = await issue();
       if (token) await sendAccountEmail(config, email, purpose, this.link(origin, purpose, token));
-    }).catch(() => {
-      this.logger.warn({ event: 'account_mail_failed', purpose });
+    }).catch(error => {
+      this.logFailure(purpose, source, error);
     }).finally(() => { this.pending--; });
+  }
+
+  private logFailure(purpose: MailPurpose, source: 'registration' | 'request', error: unknown) {
+    this.logger.warn({ event: 'account_mail_failed', purpose, source,
+      ...(error instanceof ProviderRejection ? { providerStatus: error.status } : {}) });
   }
 
   async onModuleDestroy() {
